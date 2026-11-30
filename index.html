@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Assignació docent · INS Miquel Biada</title>
+  <link rel="stylesheet" href="estils.css">
+  <script src="config.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="barra">
+    <div class="marca">
+      <span class="marca-titol">Assignació docent</span>
+      <span class="marca-sub">INS Miquel Biada · Formació Professional</span>
+    </div>
+    <div id="usuari" class="usuari" hidden>
+      <div class="usuari-dades">
+        <span id="usuari-nom" class="usuari-nom"></span>
+        <span id="usuari-rols" class="usuari-rols"></span>
+      </div>
+      <button id="boto-sortir" class="boto boto-secundari" type="button">Tanca la sessió</button>
+    </div>
+  </header>
+
+  <main id="contingut">
+    <section id="pantalla-entrada" class="entrada">
+      <h1>Benvingut/da</h1>
+      <p>Inicia la sessió amb el teu compte de Google del centre (<strong>@biada.net</strong>).</p>
+      <div id="boto-google" class="boto-google"></div>
+      <p id="missatge-entrada" class="missatge" role="alert" hidden></p>
+    </section>
+
+    <section id="pantalla-app" hidden>
+      <div id="avisos"></div>
+      <div class="capcalera-seccio">
+        <div>
+          <h1>Dades del full</h1>
+          <p class="subtitol" id="estat-lectura">Carregant…</p>
+        </div>
+        <button id="boto-recarregar" class="boto boto-secundari" type="button">Torna a llegir el full</button>
+      </div>
+      <div id="targetes" class="targetes"></div>
+
+      <div id="visor" class="visor" hidden>
+        <div class="visor-capcalera">
+          <h2 id="visor-titol"></h2>
+          <input id="visor-cerca" class="cerca" type="search" placeholder="Cerca en aquesta pestanya…" aria-label="Cerca">
+          <button id="visor-tanca" class="boto boto-secundari" type="button">Tanca</button>
+        </div>
+        <p id="visor-info" class="subtitol"></p>
+        <div class="taula-contenidor"><table id="visor-taula"></table></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="carregant" class="carregant" hidden><div class="roda"></div><span id="carregant-text">Carregant…</span></div>
+</body>
+</html>
