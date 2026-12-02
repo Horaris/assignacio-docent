@@ -448,6 +448,12 @@ function validaBloc_(b) {
   if (!(durada > 0) || durada > 30) throw errorPublic_('La durada ha de ser un número d\'hores més gran que 0.', 'valor');
   var modalitat = net(b.Modalitat) || 'Sol';
   if (LLISTES['Modalitat'].indexOf(modalitat) < 0) throw errorPublic_('Modalitat no vàlida: ' + modalitat, 'valor');
+  if (modalitat !== 'Sol') {
+    var g = llegirPestanya_('Grups').files.filter(function (f) { return String(f.ID) === grup; })[0];
+    var fm = g && llegirPestanya_('Mòduls').files.filter(function (f) { return String(f.ID) === g.Cicle + '-' + modul; })[0];
+    var hd = fm ? Number(String(fm['Hores desdoblament assignades'] == null ? '' : fm['Hores desdoblament assignades']).replace(',', '.')) || 0 : 0;
+    if (!(hd > 0)) throw errorPublic_('El mòdul ' + modul + ' no té hores de desdoblament o codocència assignades: només es pot fer en modalitat Sol.', 'valor');
+  }
 
   var docents = {};
   llegirPestanya_('Professorat').files.forEach(function (f) { if (f.Actiu !== false) docents[String(f['Acrònim'])] = true; });
@@ -473,7 +479,7 @@ function validaBloc_(b) {
   };
   if (modalitat !== 'Sol') {
     out['Docent 2'] = docent(b['Docent 2'], 'Docent 2');
-    out['Espais 2'] = llistaEspais(b['Espais 2'], 'Espais 2');
+    out['Espais 2'] = modalitat === 'Desdoblament' ? llistaEspais(b['Espais 2'], 'Espais 2') : '';
     if (out['Docent 1'] && out['Docent 1'] === out['Docent 2']) throw errorPublic_('Els dos docents del bloc no poden ser el mateix.', 'valor');
   }
   if (modalitat === 'Desdoblament') {

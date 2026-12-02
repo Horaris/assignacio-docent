@@ -69,8 +69,10 @@
       var d = docents[a];
       d.lectOcupades = d.classes + d.cLect;
       d.lectDisp = d.lect - d.lectOcupades;
+      d.pendL = d.lectDisp;
+      d.dedNL = d.cDed + d.reunio;
       d.dedDisp = d.ded - d.cDed - d.reunio;
-      d.guardies = d.fix - d.lectOcupades - (d.cDed + d.reunio);
+      d.guardies = d.lect - d.cLect - d.classes - d.dedNL;
       d.centreDisp = d.centre - d.cCentre;
     });
     return { cfg: cfg, grups: grups, moduls: moduls, deps: deps, mpg: mpg, depDe: depDe, docents: docents, blocs: blocs };
@@ -320,15 +322,14 @@
     var altres = Object.keys(ctx.docents).map(function (a) { return ctx.docents[a]; })
       .filter(function (d) { return d.dep !== dep && d.perDep[dep]; });
     var taula = el('table', { class: 'resum' }, [el('thead', {}, [el('tr', {}, [
-      th('Docent'), th('Jornada', 'Jornada'), th('Lect.', 'Hores lectives de la jornada'), th('Càrr.', 'Hores lectives de càrrecs'),
-      th('Aquí', 'Hores de classe en aquest departament'), th('Altres', 'Hores de classe en altres departaments'),
-      th('Lliures', 'Hores lectives que encara té disponibles'), th('Ded.', 'Hores de dedicació disponibles (base − càrrecs − reunió)'),
-      th('Guàrd.', 'Hores de guàrdia = total fix − lectives ocupades − dedicació ocupada'), th('Centre', 'Hores al centre per a tasques puntuals disponibles')
+      th('Docent'), th('LectL.', 'Hores lectives de la jornada'), th('DedL.', 'Hores de dedicació lectiva (càrrecs)'),
+      th('AsigL.', 'Hores de classe adjudicades (tots els departaments)'), th('PendL.', 'Hores lectives pendents d\'adjudicar = LectL. − DedL. − AsigL.'),
+      th('Ded.', 'Hores de dedicació no lectiva (càrrecs + reunió de departament)'), th('Guàrd.', 'Guàrdies = LectL. − DedL. − AsigL. − Ded.')
     ])])]);
     var cos = el('tbody');
     propis.forEach(function (d) { cos.appendChild(filaDocent(d, dep)); });
     if (altres.length) {
-      cos.appendChild(el('tr', { class: 'separador' }, [el('td', { colspan: '10', text: 'D\'altres departaments que fan hores aquí' })]));
+      cos.appendChild(el('tr', { class: 'separador' }, [el('td', { colspan: '7', text: 'D\'altres departaments que fan hores aquí' })]));
       altres.forEach(function (d) { cos.appendChild(filaDocent(d, dep)); });
     }
     taula.appendChild(cos);
@@ -340,17 +341,17 @@
   }
   function th(t, titol) { return el('th', { text: t, title: titol || null }); }
   function filaDocent(d, dep) {
-    var aqui = d.perDep[dep] || 0, altres = d.classes - aqui;
+    var aqui = d.perDep[dep] || 0;
     var jor = d.jornada === 1 ? 'Completa' : d.jornada === 0.5 ? 'Mitja' : fmt(d.jornada);
     function c(v, neg) { return el('td', { class: 'n' + (neg && v < 0 ? ' negatiu' : '') + (v === 0 ? ' zero' : ''), text: fmt(v) }); }
-    var titol = d.nom + (d.vacant ? ' (vacant)' : '') + ' · especialitats: ' + (d.esp.join(', ') || '—')
+    var titol = d.nom + (d.vacant ? ' (vacant)' : '') + ' · jornada ' + jor + (d.lect === 16 ? ' 55+' : '')
+      + '\nEspecialitats: ' + (d.esp.join(', ') || '—')
+      + '\nClasses en aquest departament: ' + fmt(aqui) + ' h · en altres: ' + fmt(d.classes - aqui) + ' h'
       + (d.carrecs.length ? '\nCàrrecs: ' + d.carrecs.map(function (x) { return x['Càrrec']; }).join(', ') : '')
       + (d.reunioId ? '\nReunió: ' + d.reunioId + ' (' + fmt(d.reunio) + ' h)' : '');
-    return el('tr', { class: d.lectDisp < 0 || d.guardies < 0 ? 'excedit' : '' }, [
+    return el('tr', { class: d.pendL < 0 || d.guardies < 0 ? 'excedit' : '' }, [
       el('td', { class: 'nom', title: titol }, [el('strong', { text: d.acr }), ' ', el('span', { class: 'suau', text: d.vacant ? 'Vacant' : d.nom.split(' ')[0] })]),
-      el('td', { class: 'suau', text: jor + (d.lect === 16 ? ' 55+' : '') }),
-      c(d.lect), c(d.cLect), c(aqui), c(altres), c(d.lectDisp, true), c(d.dedDisp, true), c(Math.max(d.guardies, 0), false),
-      c(d.centreDisp, true)
+      c(d.lect), c(d.cLect), c(d.classes), c(d.pendL, true), c(d.dedNL), c(d.guardies, true)
     ]);
   }
 
@@ -372,9 +373,11 @@
     var durada = el('input', { type: 'number', min: '0.5', step: '0.5', required: 'required', value: String(b.Durada || 1) });
     form.appendChild(camp('Durada (h)', durada, 'camp-curt'));
 
+    var potDesd = num(m && m['Hores desdoblament assignades']) > 0;
     var mods = el('div', { class: 'segmentat' });
     ['Sol', 'Desdoblament', 'Codocència'].forEach(function (mo) {
       var bt = el('button', { type: 'button', class: mo === estatEd.modalitat ? 'actiu' : '', text: mo });
+      if (mo !== 'Sol' && !potDesd) { bt.disabled = true; bt.title = 'Aquest mòdul no té hores de desdoblament o codocència assignades'; }
       bt.addEventListener('click', function () { estatEd.modalitat = mo; actualitza(); });
       mods.appendChild(bt);
     });
@@ -421,7 +424,8 @@
       Array.prototype.forEach.call(mods.childNodes, function (bt) { bt.classList.toggle('actiu', bt.textContent === estatEd.modalitat); });
       grup2.hidden = estatEd.modalitat === 'Sol';
       campMod2.hidden = estatEd.modalitat !== 'Desdoblament';
-      explicacio.textContent = estatEd.modalitat === 'Sol' ? 'Un docent amb tot el grup.'
+      e2.hidden = estatEd.modalitat !== 'Desdoblament';
+      explicacio.textContent = estatEd.modalitat === 'Sol' ? 'Un docent amb tot el grup.' + (potDesd ? '' : ' (Aquest mòdul no té hores de desdoblament ni codocència.)')
         : estatEd.modalitat === 'Desdoblament' ? 'El grup es parteix en dues meitats, cadascuna amb un docent (el mateix mòdul o un altre). Les hores compten senceres per a cada docent.'
         : 'Dos docents alhora amb tot el grup. Les hores compten senceres per a cada docent.';
       d2.refresca();
@@ -436,7 +440,7 @@
       var bloc = {
         Grup: g, 'Mòdul': codi, Durada: durada.value, Modalitat: estatEd.modalitat,
         'Docent 1': v1.valor, 'Espais 1': estatEd.espais1.join('; '),
-        'Docent 2': v2.valor, 'Espais 2': estatEd.modalitat === 'Sol' ? '' : estatEd.espais2.join('; '),
+        'Docent 2': v2.valor, 'Espais 2': estatEd.modalitat === 'Desdoblament' ? estatEd.espais2.join('; ') : '',
         'Mòdul 2': estatEd.modalitat === 'Desdoblament' ? selMod2.value : ''
       };
       envia('desaBloc', { id: nou ? '' : b.ID, versio: nou ? '' : b['Versió'], bloc: bloc }, nou ? 'Bloc afegit' : 'Bloc desat');

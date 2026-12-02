@@ -210,7 +210,7 @@ kbd { font-family: inherit; font-size: 11px; border: 1px solid var(--vora); bord
 .commutador input:checked + .pista::after { left: 15px; }
 .commutador.desactivat { opacity: .55; cursor: not-allowed; }
 
-.assignacio { display: grid; grid-template-columns: minmax(0, 1fr) 470px; gap: 14px; align-items: start; }
+.assignacio { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 14px; align-items: start; }
 .eines-grups { display: flex; justify-content: flex-end; margin-bottom: 6px; }
 .grup { background: #fff; border: 1px solid var(--vora); border-radius: 12px; margin-bottom: 10px; overflow: hidden; }
 .grup-cap { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: #f5f8fc; cursor: pointer; border-bottom: 1px solid var(--vora); }
@@ -293,3 +293,5 @@ button.bloc:hover { border-color: var(--accent); background: #f2f7fd; }
   .panell-docents { position: static; }
   .meitats { grid-template-columns: 1fr; }
 }
+.segmentat button:disabled { color: #c3c9d2; cursor: not-allowed; background: #f7f8fa; }
+.panell-docents { overflow: hidden; }
