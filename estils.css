@@ -305,3 +305,5 @@ button.bloc:hover { border-color: var(--accent); background: #f2f7fd; }
 .progres-avis { position: fixed; top: 72px; left: 50%; transform: translateX(-50%); z-index: 60; background: var(--blau); color: #fff; padding: 8px 16px; border-radius: 999px; font-size: 13px; display: flex; align-items: center; gap: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.2); }
 .roda { width: 14px; height: 14px; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: roda .8s linear infinite; }
 @keyframes roda { to { transform: rotate(360deg); } }
+.tot-professorat { font-size: 12px; color: var(--accent, #2b6cb0); display: inline-flex; align-items: center; gap: 5px; cursor: pointer; user-select: none; }
+.camp .tot-professorat input { padding: 0; margin: 0; width: auto; }

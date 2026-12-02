@@ -35,6 +35,8 @@
         esp: [], vacant: f.Vacant === true, jornada: 0, lect: 0, ded: 0, fix: 0, centre: 0,
         cLect: 0, cDed: 0, cCentre: 0, reunio: 0, classes: 0, perDep: {}, carrecs: []
       });
+      if (!d.deps) d.deps = [];
+      if (f.Departament && d.deps.indexOf(f.Departament) < 0) d.deps.push(f.Departament);
       [f['Especialitat 1'], f['Especialitat 2'], f['Especialitat 3']].forEach(function (e) { if (e && d.esp.indexOf(String(e)) < 0) d.esp.push(String(e)); });
       var j = num(f.Jornada), k = j === 1 ? (f['Aplica reducció 55+'] === true ? 'reduccio55' : 'jornada_1') : j === 0.75 ? 'jornada_075' : j === 0.5 ? 'jornada_05' : null;
       d.jornada += j;
@@ -341,9 +343,9 @@
   /* ----- Resum de docents ----- */
   function resumDocents(ctx, dep) {
     var propis = Object.keys(ctx.docents).map(function (a) { return ctx.docents[a]; })
-      .filter(function (d) { return d.dep === dep; }).sort(function (a, b) { return a.acr.localeCompare(b.acr, 'ca'); });
+      .filter(function (d) { return (d.deps || [d.dep]).indexOf(dep) >= 0; }).sort(function (a, b) { return a.acr.localeCompare(b.acr, 'ca'); });
     var altres = Object.keys(ctx.docents).map(function (a) { return ctx.docents[a]; })
-      .filter(function (d) { return d.dep !== dep && d.perDep[dep]; });
+      .filter(function (d) { return (d.deps || [d.dep]).indexOf(dep) < 0 && d.perDep[dep]; });
     var taula = el('table', { class: 'resum' }, [el('thead', {}, [el('tr', {}, [
       th('Docent'), th('LectL.', 'Hores lectives de la jornada'), th('DedL.', 'Hores de dedicació lectiva (càrrecs)'),
       th('AsigL.', 'Hores de classe adjudicades (tots els departaments)'), th('PendL.', 'Hores lectives pendents d\'adjudicar = LectL. − DedL. − AsigL.'),
@@ -517,14 +519,19 @@
     var dl = el('datalist', { id: id });
     var inp = el('input', { type: 'text', list: id, placeholder: 'Escriu el nom o l\'acrònim…' });
     var info = el('span', { class: 'info-docent' });
-    function etiqueta(d) { return d.acr + ' · ' + d.nom + ' — ' + fmt(d.lectDisp) + ' h lliures'; }
+    var dep = vista.dep;
+    function delDep(d) { return (d.deps || [d.dep]).indexOf(dep) >= 0; }
+    var totsCheck = el('input', { type: 'checkbox' });
+    var interruptorTots = el('label', { class: 'tot-professorat' }, [totsCheck, ' Mostra tot el professorat (d\'altres departaments)']);
+    function etiqueta(d) { return d.acr + ' · ' + d.nom + ' — ' + fmt(d.lectDisp) + ' h lliures' + (delDep(d) ? '' : ' · ' + d.dep); }
     function omple() {
       dl.innerHTML = '';
-      var codi = codiFn(), dep = vista.dep;
-      var tots = Object.keys(ctx.docents).map(function (a) { return ctx.docents[a]; });
-      var rang = function (d) { var i = idoneitat(ctx, d.acr, g, codi); return (d.dep === dep ? 0 : 2) + (i === 'ok' ? 0 : 1); };
-      tots.sort(function (a, b) { return rang(a) - rang(b) || a.acr.localeCompare(b.acr, 'ca'); });
-      tots.forEach(function (d) { dl.appendChild(el('option', { value: etiqueta(d) })); });
+      var codi = codiFn();
+      var llista = Object.keys(ctx.docents).map(function (a) { return ctx.docents[a]; })
+        .filter(function (d) { return totsCheck.checked || delDep(d); });
+      var rang = function (d) { var i = idoneitat(ctx, d.acr, g, codi); return (delDep(d) ? 0 : 2) + (i === 'ok' ? 0 : 1); };
+      llista.sort(function (a, b) { return rang(a) - rang(b) || a.acr.localeCompare(b.acr, 'ca'); });
+      llista.forEach(function (d) { dl.appendChild(el('option', { value: etiqueta(d) })); });
     }
     function acrDe(text) {
       var t = text.trim();
@@ -536,27 +543,39 @@
       });
       return cands.length === 1 ? cands[0] : null;
     }
+    function text() { return inp.value || (inp.dataset.intacte === '1' ? inp.dataset.original : ''); }
     function pintaEstat() {
-      var a = acrDe(inp.value);
+      var a = acrDe(text());
       inp.classList.remove('idoni', 'no-idoni', 'neutre', 'invalid');
       if (a === null) { inp.classList.add('invalid'); info.textContent = 'Tria un docent de la llista'; return; }
       if (!a) { info.textContent = ''; return; }
       var id = idoneitat(ctx, a, g, codiFn()), d = ctx.docents[a];
       inp.classList.add(id === 'ok' ? 'idoni' : id === 'no' ? 'no-idoni' : 'neutre');
       info.textContent = (id === 'ok' ? '✓ Especialitat idònia' : id === 'no' ? '✗ No té cap especialitat idònia' : 'El mòdul no té especialitats definides')
-        + ' · ' + fmt(d.lectDisp) + ' h lectives lliures';
+        + ' · ' + fmt(d.lectDisp) + ' h lectives lliures' + (delDep(d) ? '' : ' · departament ' + d.dep);
     }
-    if (valorInicial && ctx.docents[valorInicial]) inp.value = etiqueta(ctx.docents[valorInicial]);
-    else inp.value = valorInicial || '';
-    inp.addEventListener('input', pintaEstat);
-    inp.addEventListener('focus', function () { inp.select(); });
+    if (valorInicial && ctx.docents[valorInicial]) {
+      inp.value = etiqueta(ctx.docents[valorInicial]);
+      if (!delDep(ctx.docents[valorInicial])) totsCheck.checked = true;
+    } else inp.value = valorInicial || '';
+    // En entrar al camp, el valor actual passa a text de fons perquè la llista mostri totes les opcions.
+    inp.addEventListener('focus', function () {
+      if (inp.value) { inp.dataset.original = inp.value; inp.dataset.intacte = '1'; inp.placeholder = inp.value; inp.value = ''; }
+    });
+    inp.addEventListener('input', function () { inp.dataset.intacte = ''; pintaEstat(); });
+    inp.addEventListener('blur', function () {
+      if (!inp.value && inp.dataset.intacte === '1') inp.value = inp.dataset.original;
+      inp.dataset.intacte = ''; inp.placeholder = 'Escriu el nom o l\'acrònim…';
+      pintaEstat();
+    });
+    totsCheck.addEventListener('change', function () { omple(); inp.focus(); });
     omple(); pintaEstat();
     return {
-      node: el('label', { class: 'camp' }, [el('span', { text: 'Docent' }), inp, dl, info]),
+      node: el('div', { class: 'camp' }, [el('span', { text: 'Docent' }), inp, dl, info, interruptorTots]),
       refresca: function () { omple(); pintaEstat(); },
       valor: function () {
-        var a = acrDe(inp.value);
-        return a === null ? { ok: false, error: 'Docent: tria una persona de la llista ("' + inp.value + '" no coincideix).' } : { ok: true, valor: a };
+        var a = acrDe(text());
+        return a === null ? { ok: false, error: 'Docent: tria una persona de la llista ("' + text() + '" no coincideix).' } : { ok: true, valor: a };
       }
     };
   }
