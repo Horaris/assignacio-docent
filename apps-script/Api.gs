@@ -348,7 +348,7 @@ function valida_(nom, col, valor, refs) {
     return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
   }
   var txt = net(s);
-  if (txt && def.llista && LLISTES[def.llista].map(String).indexOf(txt) < 0)
+  if (txt && def.llista && LLISTES_OBERTES.indexOf(def.llista) < 0 && LLISTES[def.llista].map(String).indexOf(txt) < 0)
     throw errorPublic_(col + ': "' + txt + '" no és a la llista (' + LLISTES[def.llista].join(', ') + ').', 'valor');
   if (txt && def.ref) {
     var clau = def.ref + '|' + (def.refCol || 'ID');
@@ -549,12 +549,15 @@ function llegirFilaPerId_(nom, id) {
 }
 
 /** Descripció de les columnes (tipus, referències i llistes) perquè la web pugui fer desplegables i validar. */
+/** Llistes que només suggereixen valors: s'hi pot escriure qualsevol altra cosa. */
+var LLISTES_OBERTES = ['Torn'];
+
 function esquemaPublic_(noms) {
   var o = {};
   noms.forEach(function (nom) {
     if (!ESQUEMA[nom]) return;
     o[nom] = columnesDe(nom).map(function (c) {
-      return { nom: c.nom, tipus: c.tipus, ref: c.ref || null, refCol: c.refCol || null, llista: c.llista || null, min: c.min, sensible: !!c.sensible };
+      return { nom: c.nom, tipus: c.tipus, ref: c.ref || null, refCol: c.refCol || null, llista: c.llista || null, obert: LLISTES_OBERTES.indexOf(c.llista) >= 0, min: c.min, sensible: !!c.sensible };
     });
   });
   return o;

@@ -295,3 +295,13 @@ button.bloc:hover { border-color: var(--accent); background: #f2f7fd; }
 }
 .segmentat button:disabled { color: #c3c9d2; cursor: not-allowed; background: #f7f8fa; }
 .panell-docents { overflow: hidden; }
+.eines-grups { align-items: center; }
+.boto-plega { font: inherit; font-size: 13px; background: #fff; border: 1px solid var(--vora); border-radius: 7px; padding: 4px 10px; cursor: pointer; color: var(--blau); }
+.boto-plega:hover { background: #f2f7fd; }
+.progres-desa[hidden] { display: none; }
+.progres-barra { position: fixed; top: 0; left: 0; right: 0; height: 4px; z-index: 60; overflow: hidden; background: var(--blau-clar); }
+.progres-barra::before { content: ''; position: absolute; top: 0; bottom: 0; width: 35%; background: var(--accent, #2b6cb0); animation: progres 1.1s ease-in-out infinite; }
+@keyframes progres { from { left: -35%; } to { left: 100%; } }
+.progres-avis { position: fixed; top: 72px; left: 50%; transform: translateX(-50%); z-index: 60; background: var(--blau); color: #fff; padding: 8px 16px; border-radius: 999px; font-size: 13px; display: flex; align-items: center; gap: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.2); }
+.roda { width: 14px; height: 14px; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: roda .8s linear infinite; }
+@keyframes roda { to { transform: rotate(360deg); } }

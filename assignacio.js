@@ -197,7 +197,13 @@
     filtre.firstChild.addEventListener('change', function () { vista.nomesProblemes = this.checked; pinta(); });
 
     var cos = el('div', { class: 'assignacio' });
-    var esquerra = el('div', { class: 'grups' }, [el('div', { class: 'eines-grups' }, [filtre])]);
+    var algunObert = ordre.some(function (g) { return !vista.plegats[g]; });
+    var plega = el('button', { type: 'button', class: 'boto-plega', text: algunObert ? '▸ Plega tots els grups' : '▾ Desplega tots els grups' });
+    plega.addEventListener('click', function () {
+      ordre.forEach(function (g) { vista.plegats[g] = algunObert; });
+      pinta();
+    });
+    var esquerra = el('div', { class: 'grups' }, [el('div', { class: 'eines-grups' }, [plega, el('span', { class: 'espai' }), filtre])]);
     ordre.forEach(function (g) { esquerra.appendChild(targetaGrup(ctx, g, perGrup[g], editable)); });
     cos.appendChild(esquerra);
     cos.appendChild(resumDocents(ctx, dep));
@@ -228,12 +234,29 @@
   }
   function canviEstat(dep, params) {
     params.departament = dep;
+    progres(true, 'Desant…');
     return A.api('estatDepartament', params).then(function (r) {
+      progres(false);
       var vella = A.estat.pestanyes.Departaments.files.filter(function (f) { return f.ID === dep; })[0];
       A.substitueixFila('Departaments', vella, r.departament);
       A.toast('Desat');
       pinta();
-    }).catch(function (e) { if (!A.errorSessio(e)) A.toast(e.message, 'error'); pinta(); });
+    }).catch(function (e) { progres(false); if (!A.errorSessio(e)) A.toast(e.message, 'error'); pinta(); });
+  }
+
+  /** Barra de progrés a dalt de tot i avís flotant mentre es parla amb el servidor. */
+  var pendents = 0;
+  function progres(on, text) {
+    var b = $('progres-desa');
+    if (!b) {
+      b = el('div', { id: 'progres-desa', class: 'progres-desa', hidden: 'hidden' }, [
+        el('div', { class: 'progres-barra' }), el('div', { class: 'progres-avis' }, [el('span', { class: 'roda' }), el('span', { class: 'progres-text' })])
+      ]);
+      document.body.appendChild(b);
+    }
+    pendents = Math.max(0, pendents + (on ? 1 : -1));
+    if (on) b.querySelector('.progres-text').textContent = text || 'Desant…';
+    b.hidden = pendents === 0;
   }
 
   /* ----- Grups i mòduls ----- */
@@ -448,7 +471,10 @@
 
     function envia(accio, params, missatge) {
       desa.disabled = true;
+      fons.hidden = true;
+      progres(true, accio === 'esborraBloc' ? 'Esborrant el bloc…' : 'Desant el bloc…');
       A.api(accio, params).then(function (r) {
+        progres(false);
         var t = A.estat.pestanyes.Blocs;
         if (r.esborrat) t.files = t.files.filter(function (f) { return String(f.ID) !== String(r.esborrat); });
         else {
@@ -460,6 +486,8 @@
         pinta();
         A.refrescaDades();
       }).catch(function (e) {
+        progres(false);
+        fons.hidden = false;
         desa.disabled = false;
         if (!A.errorSessio(e)) A.toast(e.message, 'error');
       });

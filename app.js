@@ -464,7 +464,16 @@
       var ops = opcionsDe(def), o = ops.mapa[String(valor == null ? '' : valor)];
       inp = el('input', { type: 'text', list: datalistPer(def), autocomplete: 'off', placeholder: 'Escriu per cercar…' });
       inp.value = valor == null || valor === '' ? '' : (o && o.etiqueta ? o.valor + ' · ' + o.etiqueta : String(valor));
-      inp.addEventListener('focus', function () { inp.select(); });
+      // Amb un valor escrit, el navegador només suggereix les opcions que hi coincideixen.
+      // En entrar-hi, el valor passa a ser el text de fons perquè es vegin totes les opcions.
+      var original = inp.value;
+      if (original) {
+        inp.placeholder = original;
+        inp.value = '';
+        inp.dataset.intacte = '1';
+        inp.dataset.original = original;
+      }
+      inp.addEventListener('input', function () { inp.dataset.intacte = ''; });
       return inp;
     }
     if (def.tipus === 'num' || def.tipus === 'pct') {
@@ -487,10 +496,16 @@
     var def = defCol(pestanya, col);
     if (def.tipus === 'bool') return inp.checked;
     var raw = inp.value.trim();
+    if (!raw && inp.dataset && inp.dataset.intacte === '1') raw = inp.dataset.original;
     if (def.ref || def.llista) {
       if (!raw) return '';
       var codi = raw.split(' · ')[0].trim(), ops = opcionsDe(def);
       if (def.llista === 'Jornada') codi = codi.replace(',', '.');
+      var obert = def.obert || def.llista === 'Torn';
+      if (!ops.mapa[codi] && obert) {
+        var igual = ops.filter(function (o) { return normalitza(o.valor) === normalitza(raw); })[0];
+        return igual ? igual.valor : raw;
+      }
       if (!ops.mapa[codi]) {
         var cands = ops.filter(function (o) { return normalitza(o.valor + ' ' + o.etiqueta).indexOf(normalitza(raw)) >= 0; });
         if (cands.length === 1) return cands[0].valor;
