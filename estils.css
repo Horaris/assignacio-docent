@@ -137,6 +137,7 @@ kbd { font-family: inherit; font-size: 11px; border: 1px solid var(--vora); bord
 }
 .alerta-cela { margin-left: 5px; color: var(--taronja); cursor: help; }
 .cadenat { margin-left: 4px; font-size: 11px; cursor: help; }
+.herencia { color: var(--molt-suau); font-weight: 600; }
 
 /* Edició */
 .taula.editable td.pot-editar { cursor: pointer; }

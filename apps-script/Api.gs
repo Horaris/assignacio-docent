@@ -95,6 +95,8 @@ var ACCIONS = {
         nova[col] = nous[col];
       });
       comprovaFila_(nom, nova);
+      var derivats = [];
+      if (nom === 'Càrrecs') derivats = preparaCarrecs_(valors, cap, r, actual, nous, nova);
 
       // 2. Escriure només el que canvia
       var fet = [];
@@ -110,8 +112,22 @@ var ACCIONS = {
         if (jm >= 0) sh.getRange(r + 1, jm + 1).setValue(majorDe55_(nova['Naixement']));
       }
       if (fet.length) marcaControl_(sh, cap, r + 1, u, versio + 1);
+
+      // 3. Places derivades: hereten el docent de la plaça mare (en cascada)
+      var jDoc = cap.indexOf('Docent'), jVer = cap.indexOf('Versió'), altres = [];
+      derivats.forEach(function (k) {
+        var abans = valors[k][jDoc];
+        if (iguals_(abans, nova['Docent'])) return;
+        sh.getRange(k + 1, jDoc + 1).setValue(nova['Docent']);
+        marcaControl_(sh, cap, k + 1, u, (Number(valors[k][jVer]) || 0) + 1);
+        altres.push(String(valors[k][iId]));
+        registres.push([u, 'Modificació en cascada: Docent (de ' + p.id + ')', nom, valors[k][iId], mostra_(abans), mostra_(nova['Docent'])]);
+      });
       SpreadsheetApp.flush();
-      resultat = { fila: llegirFilaPerId_(nom, p.id), canviades: fet };
+      resultat = {
+        fila: llegirFilaPerId_(nom, p.id), canviades: fet,
+        altres: altres.length ? llegirPestanya_(nom).files.filter(function (f) { return altres.indexOf(String(f.ID)) >= 0; }) : []
+      };
     } finally {
       lock.releaseLock();
       registres.forEach(function (x) { registrar_.apply(null, x); });
@@ -149,6 +165,11 @@ var ACCIONS = {
       fila.ID = id;
       if (!('Actiu' in fila)) fila.Actiu = true;
       if (nom === 'Professorat' && fila['Naixement']) fila['Major de 55 a 1/9'] = majorDe55_(fila['Naixement']);
+      if (nom === 'Càrrecs' && fila['Plaça mare']) {
+        var iMare = -1, jD = cap.indexOf('Docent');
+        for (var q = 1; q < valors.length; q++) if (String(valors[q][iId]) === fila['Plaça mare']) { iMare = q; break; }
+        fila['Docent'] = iMare > 0 ? valors[iMare][jD] : '';
+      }
       comprovaFila_(nom, fila);
       fila['Darrera modificació'] = new Date(); fila['Modificat per'] = u.email; fila['Versió'] = 1;
 
@@ -238,6 +259,45 @@ function comprovaFila_(nom, f) {
   }
   if (nom === 'Correus' && f.Rol === 'Cap de departament' && !net(f.Departament))
     throw errorPublic_('Un cap de departament ha de tenir el departament indicat.', 'valor');
+}
+
+/**
+ * Càrrecs: regles de les places derivades (columna "Plaça mare").
+ * - El docent d'una plaça derivada no es tria: és el de la plaça mare.
+ * - Si canvia el docent d'una plaça, canvia a totes les que en depenen (en cascada).
+ * - Si es posa o es canvia la plaça mare, la plaça agafa el docent de la nova mare.
+ * Retorna les files (índex dins de valors) de les places derivades que s'han d'actualitzar.
+ */
+function preparaCarrecs_(valors, cap, r, actual, nous, nova) {
+  var iId = cap.indexOf('ID'), jMare = cap.indexOf('Plaça mare'), jDoc = cap.indexOf('Docent');
+  var perId = {}, fills = {};
+  for (var i = 1; i < valors.length; i++) {
+    var id = String(valors[i][iId]), m = String(valors[i][jMare] || '');
+    perId[id] = i;
+    if (m) (fills[m] = fills[m] || []).push(i);
+  }
+  var idFila = String(actual.ID), mare = String(nova['Plaça mare'] || '');
+  if ('Docent' in nous && mare && !('Plaça mare' in nous))
+    throw errorPublic_('Aquesta plaça depèn de ' + mare + ': el docent es canvia a la plaça mare i s\'actualitza sol.', 'derivada');
+  if ('Plaça mare' in nous && mare) {
+    if (mare === idFila) throw errorPublic_('Una plaça no pot dependre d\'ella mateixa.', 'valor');
+    var m2 = mare, passos = 0;
+    while (m2 && passos++ < 1000) {
+      if (m2 === idFila) throw errorPublic_('No pot dependre de ' + mare + ': es crearia un cercle (' + mare + ' ja depèn d\'aquesta plaça).', 'valor');
+      m2 = perId[m2] !== undefined ? String(valors[perId[m2]][jMare] || '') : '';
+    }
+    nova['Docent'] = perId[mare] !== undefined ? valors[perId[mare]][jDoc] : '';
+    nous['Docent'] = nova['Docent'];
+  }
+  // Totes les descendents
+  var out = [], cua = (fills[idFila] || []).slice(), vist = {};
+  while (cua.length) {
+    var k = cua.shift();
+    if (vist[k]) continue;
+    vist[k] = true; out.push(k);
+    (fills[String(valors[k][iId])] || []).forEach(function (x) { cua.push(x); });
+  }
+  return out;
 }
 
 function configuracio_(clau, perDefecte) {

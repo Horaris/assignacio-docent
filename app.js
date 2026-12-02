@@ -185,7 +185,10 @@
   function pestanyaEditable(pestanya) {
     return estat.potEditar && PESTANYES_NO_EDITABLES.indexOf(pestanya) < 0 && !!estat.esquema[pestanya];
   }
+  /** Càrrecs: una plaça derivada hereta el docent de la seva plaça mare. */
+  function esDerivada(pestanya, f) { return pestanya === 'Càrrecs' && !!f['Plaça mare']; }
   function celaEditable(pestanya, f, col) {
+    if (col === 'Docent' && esDerivada(pestanya, f)) return false;
     return pestanyaEditable(pestanya) && COLS_NO_EDITABLES.indexOf(col) < 0 && !filaProtegida(pestanya, f);
   }
   function columnesOrdenades(t) {
@@ -341,6 +344,10 @@
       nodes.push(document.createTextNode(txt));
     }
     if (problema) nodes.push(el('span', { class: 'alerta-cela', title: problema, text: '⚠' }));
+    if (col === 'Docent' && esDerivada(pestanya, f)) {
+      nodes.unshift(el('span', { class: 'herencia', text: '⤷ ' }));
+      titol = 'Hereta el docent de la plaça ' + f['Plaça mare'] + '. Per canviar-lo, canvia la plaça mare.' + (titol ? ' (' + titol + ')' : '');
+    }
     return { nodes: nodes, titol: problema || titol };
   }
 
@@ -528,7 +535,13 @@
     var canvis = {}; canvis[col] = valor;
     api('desa', { pestanya: nom, id: f.ID, versio: f['Versió'], canvis: canvis }).then(function (r) {
       substitueixFila(nom, f, r.fila);
-      toast(r.canviades && r.canviades.length ? 'Desat: ' + col : 'Sense canvis');
+      (r.altres || []).forEach(function (nova) {
+        var vella = estat.pestanyes[nom].files.filter(function (x) { return String(x.ID) === String(nova.ID); })[0];
+        if (vella) substitueixFila(nom, vella, nova);
+      });
+      toast(r.canviades && r.canviades.length
+        ? 'Desat: ' + col + (r.altres && r.altres.length ? ' · també s\'han actualitzat ' + r.altres.length + ' places que en depenen' : '')
+        : 'Sense canvis');
       pintaTaula();
     }).catch(function (err) {
       td.classList.remove('desant');
