@@ -1,0 +1,197 @@
+/**
+ * Esquema del full "Gestio horaris" (estructura objectiu aprovada a la fase 0).
+ *
+ * Aquest fitxer és la referència única de pestanyes i columnes. El fan servir
+ * la migració i, més endavant, l'API de l'aplicació. Les columnes es llegeixen
+ * sempre pel NOM de la capçalera, mai per la lletra.
+ *
+ * Tipus de columna:
+ *   text  → format de text pla (conserva zeros inicials: 0232, 501…)
+ *   num   → número
+ *   pct   → percentatge (es desa 0,71 i es mostra 71 %)
+ *   data  → data (dd/mm/aaaa)
+ *   datahora → data i hora
+ *   bool  → casella de selecció
+ *
+ * ref: validació amb desplegable contra la columna ID (o la indicada) d'una altra pestanya.
+ * llista: validació contra una columna de la pestanya oculta "Llistes".
+ */
+
+var COLS_COMUNES = [
+  { nom: 'ID', tipus: 'text' },
+  { nom: 'Actiu', tipus: 'bool' },
+  { nom: 'Darrera modificació', tipus: 'datahora' },
+  { nom: 'Modificat per', tipus: 'text' },
+  { nom: 'Versió', tipus: 'num' }
+];
+
+var LLISTES = {
+  'Jornada': [1, 0.75, 0.5, 0],
+  'Situació': ['D', 'CS', 'I', 'L', 'PP'],
+  'Modalitat': ['Sol', 'Desdoblament', 'Codocència'],
+  'Tipus d\'espai': ['Taller', 'Aula de teoria', 'Laboratori', 'Altres'],
+  'Rol': ['Administrador', 'Equip directiu', 'Coordinació', 'Cap de departament'],
+  'Torn': ['Matí', 'Tarda']
+};
+
+var ESQUEMA = {
+  'Configuració': { comunes: true, cols: [
+    { nom: 'Valor', tipus: 'text' },
+    { nom: 'Descripció', tipus: 'text' }
+  ]},
+  'Departaments': { comunes: true, cols: [
+    { nom: 'Nom', tipus: 'text' },
+    { nom: 'Àlies', tipus: 'text' },
+    { nom: 'Publicat al professorat', tipus: 'bool' },
+    { nom: 'Edició bloquejada', tipus: 'bool' }
+  ]},
+  'Reunions': { comunes: true, cols: [
+    { nom: 'Departament', tipus: 'text', ref: 'Departaments' },
+    { nom: 'Nom', tipus: 'text' }
+  ]},
+  'Especialitats': { comunes: true, cols: [
+    { nom: 'Nom', tipus: 'text' }
+  ]},
+  'Ensenyaments': { comunes: true, cols: [
+    { nom: 'Nom', tipus: 'text' }
+  ]},
+  'Cicles': { comunes: true, cols: [
+    { nom: 'Codi Generalitat', tipus: 'text' },
+    { nom: 'Ensenyament', tipus: 'text', ref: 'Ensenyaments' },
+    { nom: 'Nom', tipus: 'text' }
+  ]},
+  'Grups': { comunes: true, cols: [
+    { nom: 'Cicle', tipus: 'text', ref: 'Cicles' },
+    { nom: 'Curs', tipus: 'text' },
+    { nom: 'Nom', tipus: 'text' },
+    { nom: 'Torn', tipus: 'text', llista: 'Torn' }
+  ]},
+  'Mòduls': { comunes: true, cols: [
+    { nom: 'Cicle', tipus: 'text', ref: 'Cicles' },
+    { nom: 'Mòdul', tipus: 'text' },
+    { nom: 'Nom', tipus: 'text' },
+    { nom: 'Departament', tipus: 'text', ref: 'Departaments' },
+    { nom: 'Hores setmana', tipus: 'num', min: 0 },
+    { nom: '% desdoblament currículum', tipus: 'pct', min: 0 },
+    { nom: 'Hores desdoblament currículum', tipus: 'num', min: 0 },
+    { nom: 'Hores desdoblament assignades', tipus: 'num', min: 0 },
+    { nom: 'Hores empresa', tipus: 'num', min: 0 },
+    { nom: 'Hores curriculars anuals', tipus: 'num', min: 0 },
+    { nom: 'Hores desdoblament anuals', tipus: 'num', min: 0 },
+    { nom: 'Especialitat 1', tipus: 'text', ref: 'Especialitats' },
+    { nom: 'Especialitat 2', tipus: 'text', ref: 'Especialitats' },
+    { nom: 'Especialitat 3', tipus: 'text', ref: 'Especialitats' },
+    { nom: 'Especialitat 4', tipus: 'text', ref: 'Especialitats' }
+  ]},
+  'RAs': { comunes: true, cols: [
+    { nom: 'Codi Generalitat', tipus: 'text' },
+    { nom: 'Mòdul', tipus: 'text' },
+    { nom: 'RA', tipus: 'text' },
+    { nom: 'Nom del RA', tipus: 'text' }
+  ]},
+  'Mòduls per grup': { comunes: true, cols: [
+    { nom: 'Grup', tipus: 'text', ref: 'Grups' },
+    { nom: 'Mòdul', tipus: 'text', ref: 'Mòduls', refCol: 'Mòdul' },
+    { nom: 'Departament', tipus: 'text', ref: 'Departaments' }
+  ]},
+  'Professorat': { comunes: true, cols: [
+    { nom: 'Acrònim', tipus: 'text' },
+    { nom: 'Nom', tipus: 'text' },
+    { nom: 'Cognom 1', tipus: 'text' },
+    { nom: 'Cognom 2', tipus: 'text' },
+    { nom: 'Vacant', tipus: 'bool' },
+    { nom: 'Departament', tipus: 'text', ref: 'Departaments' },
+    { nom: 'Especialitat 1', tipus: 'text', ref: 'Especialitats' },
+    { nom: 'Especialitat 2', tipus: 'text', ref: 'Especialitats' },
+    { nom: 'Especialitat 3', tipus: 'text', ref: 'Especialitats' },
+    { nom: 'Jornada', tipus: 'num', llista: 'Jornada' },
+    { nom: 'Situació', tipus: 'text', llista: 'Situació' },
+    { nom: 'Correu biada', tipus: 'text' },
+    { nom: 'Correu XTEC', tipus: 'text' },
+    { nom: 'Naixement', tipus: 'data', sensible: true },
+    { nom: 'Major de 55 a 1/9', tipus: 'bool' },
+    { nom: 'Aplica reducció 55+', tipus: 'bool' },
+    { nom: 'DNI', tipus: 'text', sensible: true },
+    { nom: 'Mòbil', tipus: 'text', sensible: true }
+  ]},
+  'Professorat no actiu': { comunes: true, colsDe: 'Professorat', colsExtra: [
+    { nom: 'Data de baixa', tipus: 'data' },
+    { nom: 'Motiu', tipus: 'text' }
+  ]},
+  'Càrrecs': { comunes: true, cols: [
+    { nom: 'Grup de càrrecs', tipus: 'text' },
+    { nom: 'Càrrec', tipus: 'text' },
+    { nom: 'Nom a la llegenda', tipus: 'text' },
+    { nom: 'Acrònim horari', tipus: 'text' },
+    { nom: 'Acrònim per al cap', tipus: 'text' },
+    { nom: 'Hores lectives', tipus: 'num', min: 0 },
+    { nom: 'Hores dedicació', tipus: 'num', min: 0 },
+    { nom: 'Hores centre', tipus: 'num', min: 0 },
+    { nom: 'Docent', tipus: 'text', ref: 'Professorat', refCol: 'Acrònim' },
+    { nom: 'Text original', tipus: 'text' },
+    { nom: 'Plaça mare', tipus: 'text', ref: 'Càrrecs' }
+  ]},
+  'Espais': { comunes: true, cols: [
+    { nom: 'Nom', tipus: 'text' },
+    { nom: 'Tipus', tipus: 'text', llista: 'Tipus d\'espai' },
+    { nom: 'Assignable a classes', tipus: 'bool' },
+    { nom: 'Superfície (m²)', tipus: 'num', min: 0 },
+    { nom: 'Aforament', tipus: 'num', min: 0 }
+  ]},
+  'Correus': { comunes: true, cols: [
+    { nom: 'Correu', tipus: 'text' },
+    { nom: 'Rol', tipus: 'text', llista: 'Rol' },
+    { nom: 'Càrrec', tipus: 'text' },
+    { nom: 'Departament', tipus: 'text', ref: 'Departaments' }
+  ]},
+  'Blocs': { comunes: true, cols: [
+    { nom: 'Grup', tipus: 'text', ref: 'Grups' },
+    { nom: 'Mòdul', tipus: 'text', ref: 'Mòduls', refCol: 'Mòdul' },
+    { nom: 'Durada', tipus: 'num', min: 0 },
+    { nom: 'Modalitat', tipus: 'text', llista: 'Modalitat' },
+    { nom: 'Docent 1', tipus: 'text', ref: 'Professorat', refCol: 'Acrònim' },
+    { nom: 'Mòdul 1', tipus: 'text', ref: 'Mòduls', refCol: 'Mòdul' },
+    { nom: 'Espais 1', tipus: 'text' },
+    { nom: 'Docent 2', tipus: 'text', ref: 'Professorat', refCol: 'Acrònim' },
+    { nom: 'Mòdul 2', tipus: 'text', ref: 'Mòduls', refCol: 'Mòdul' },
+    { nom: 'Espais 2', tipus: 'text' }
+  ]},
+  'Registre': { comunes: false, cols: [
+    { nom: 'Data i hora', tipus: 'datahora' },
+    { nom: 'Usuari real', tipus: 'text' },
+    { nom: 'Usuari suplantat', tipus: 'text' },
+    { nom: 'Rol', tipus: 'text' },
+    { nom: 'Acció', tipus: 'text' },
+    { nom: 'Pestanya', tipus: 'text' },
+    { nom: 'ID de fila', tipus: 'text' },
+    { nom: 'Valor anterior', tipus: 'text' },
+    { nom: 'Valor nou', tipus: 'text' }
+  ]}
+};
+
+/** Ordre de les pestanyes al full. */
+var ORDRE_PESTANYES = [
+  'Configuració', 'Professorat', 'Càrrecs', 'Blocs', 'Mòduls per grup', 'Mòduls',
+  'Grups', 'Cicles', 'Ensenyaments', 'Departaments', 'Reunions', 'Especialitats',
+  'Espais', 'Correus', 'RAs', 'Professorat no actiu', 'Registre', 'Llistes'
+];
+
+/** Columnes completes (capçalera) d'una pestanya. */
+function columnesDe(nomPestanya) {
+  var def = ESQUEMA[nomPestanya];
+  var cols = def.colsDe ? ESQUEMA[def.colsDe].cols.concat(def.colsExtra || []) : def.cols;
+  return (def.comunes ? COLS_COMUNES : []).concat(cols);
+}
+
+/** Normalitza per comparar: minúscules, sense accents, apòstrofs unificats, espais simples. */
+function normalitza(s) {
+  return String(s == null ? '' : s)
+    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/[’`´]/g, "'")
+    .toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+/** Text net: retalla i col·lapsa espais. */
+function net(s) {
+  return String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+}
