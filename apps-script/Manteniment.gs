@@ -19,12 +19,17 @@ function moureColumnesControl() {
       if (!ESQUEMA[nom].comunes) return;
       var sh = ss.getSheetByName(nom);
       if (!sh) { Logger.log('No hi ha la pestanya ' + nom + ' (s\'omet)'); return; }
+      // Google no deixa moure una columna més enllà de l'última: s'afegeix una columna buida
+      // temporal al final, es mouen les columnes just davant seu i després s'esborra.
+      sh.insertColumnAfter(sh.getMaxColumns());
+      var buida = sh.getMaxColumns();
       finals.forEach(function (col) {
-        var cap = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (c) { return String(c).trim(); });
+        var cap = sh.getRange(1, 1, 1, buida).getValues()[0].map(function (c) { return String(c).trim(); });
         var j = cap.indexOf(col);
         if (j < 0) { Logger.log(nom + ': no hi ha la columna "' + col + '"'); return; }
-        sh.moveColumns(sh.getRange(1, j + 1, 1, 1), sh.getLastColumn() + 1);
+        if (j + 1 < buida) sh.moveColumns(sh.getRange(1, j + 1, 1, 1), buida);
       });
+      sh.deleteColumn(sh.getMaxColumns());
       Logger.log(nom + ': columnes de control al final');
     });
     SpreadsheetApp.flush();
