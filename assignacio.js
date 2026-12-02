@@ -393,7 +393,11 @@
     var esp = especialitatsModul(m);
     form.appendChild(el('p', { class: 'ajuda', text: 'Especialitats idònies: ' + (esp.length ? esp.join(', ') : 'cap definida') + ' · ' + fmt(num(m && m['Hores setmana'])) + ' h setmanals' }));
 
-    var durada = el('input', { type: 'number', min: '0.5', step: '0.5', required: 'required', value: String(b.Durada || 1) });
+    var actual = num(b.Durada) || 1, maxim = Math.max(Math.ceil(num(m && m['Hores setmana'])), Math.ceil(actual), 1);
+    var durada = el('select');
+    for (var h = 1; h <= maxim; h++) durada.appendChild(el('option', { value: String(h), text: h + (h === 1 ? ' hora' : ' hores') }));
+    if (actual !== Math.round(actual)) durada.appendChild(el('option', { value: String(actual), text: fmt(actual) + ' hores' }));
+    durada.value = String(actual);
     form.appendChild(camp('Durada (h)', durada, 'camp-curt'));
 
     var potDesd = num(m && m['Hores desdoblament assignades']) > 0;

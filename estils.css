@@ -271,7 +271,7 @@ button.bloc:hover { border-color: var(--accent); background: #f2f7fd; }
 .modal h3 { margin: 0; font-size: 15px; display: flex; align-items: center; gap: 8px; }
 .modal .ajuda { margin: 0; }
 .modal .camp input, .modal .camp select { font: inherit; font-size: 13px; padding: 5px 8px; border: 1px solid var(--vora); border-radius: 7px; background: #fff; }
-.camp-curt input { width: 110px; }
+.camp-curt input, .camp-curt select { width: 120px; }
 .segmentat { display: inline-flex; border: 1px solid var(--vora); border-radius: 8px; overflow: hidden; width: max-content; }
 .segmentat button { font: inherit; font-size: 13px; border: none; background: #fff; padding: 5px 14px; cursor: pointer; color: var(--suau); }
 .segmentat button + button { border-left: 1px solid var(--vora); }
