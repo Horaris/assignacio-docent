@@ -162,6 +162,7 @@
       estat.llistes = d.llistes || {};
       estat.potEditar = !!d.potEditar;
       estat.rolsProtegits = d.rolsProtegits || [];
+      estat.departamentsEditables = d.departamentsEditables || [];
       estat.opcions = {};
       carregant(false);
       pintaApp(d);
@@ -275,6 +276,20 @@
       nav.appendChild(b);
     });
     obreVisor(estat.actual && d.pestanyes[estat.actual] ? estat.actual : (d.pestanyes['Professorat'] ? 'Professorat' : noms[0]));
+    var potAssignar = !!(window.Assignacio && window.Assignacio.disponible());
+    $('modes').hidden = !potAssignar;
+    if (!estat.mode) estat.mode = potAssignar ? 'assignacio' : 'dades';
+    canviaMode(potAssignar ? estat.mode : 'dades');
+  }
+
+  function canviaMode(mode) {
+    estat.mode = mode;
+    $('vista-dades').hidden = mode !== 'dades';
+    $('vista-assignacio').hidden = mode !== 'assignacio';
+    Array.prototype.forEach.call(document.querySelectorAll('.mode'), function (b) {
+      b.classList.toggle('actiu', b.getAttribute('data-mode') === mode);
+    });
+    if (mode === 'assignacio' && window.Assignacio) window.Assignacio.pinta();
   }
 
   function obreVisor(nom) {
@@ -619,6 +634,13 @@
     if (primer) primer.focus();
   }
 
+  /* ================= Utilitats compartides amb assignacio.js ================= */
+  window.App = {
+    estat: estat, api: api, el: el, toast: toast, normalitza: normalitza, color: color,
+    carregant: carregant, errorSessio: errorSessio, opcionsDe: opcionsDe, etiquetaRef: etiquetaRef,
+    substitueixFila: substitueixFila, refrescaDades: function () { if (estat.actual) pintaTaula(); }
+  };
+
   /* ================= Esdeveniments ================= */
   document.addEventListener('DOMContentLoaded', function () {
     $('boto-sortir').addEventListener('click', function () { surt(''); });
@@ -627,6 +649,9 @@
     $('visor-cerca').addEventListener('input', function () { clearTimeout(temps); temps = setTimeout(pintaTaula, 150); });
     $('visor-inactius').addEventListener('change', function () { estat.inactius = this.checked; pintaTaula(); });
     $('visor-afegeix').addEventListener('click', obreFormulariNou);
+    Array.prototype.forEach.call(document.querySelectorAll('.mode'), function (b) {
+      b.addEventListener('click', function () { canviaMode(b.getAttribute('data-mode')); });
+    });
     $('visor-plega').addEventListener('click', function () {
       var nom = estat.actual, t = estat.pestanyes[nom];
       var algunObert = t.files.some(function (f) { return !estat.plegats[nom][clauGrup(nom, f)]; });

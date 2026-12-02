@@ -2,7 +2,8 @@
  * API de l'aplicació d'assignació docent (fase 1: sessió, rols, lectura i edició de dades per l'administrador).
  *
  * La web (GitHub Pages) envia peticions POST amb Content-Type text/plain i un JSON al cos:
- *   { "accio": "sessio" | "dades" | "desa" | "afegeix", "token": "<ID token de Google>", "params": {...} }
+ *   { "accio": "sessio" | "dades" | "desa" | "afegeix" | "desaBloc" | "esborraBloc" | "estatDepartament",
+ *     "token": "<ID token de Google>", "params": {...} }
  * Resposta: { "ok": true, "dades": ... }  o  { "ok": false, "error": "missatge en català", "codi": "..." }
  *
  * Configuració (Propietats de l'script):
@@ -56,8 +57,120 @@ var ACCIONS = {
     return {
       perfil: perfilPublic_(u), pestanyes: out, llegitA: new Date().toISOString(),
       esquema: esquemaPublic_(Object.keys(out)), llistes: LLISTES, potEditar: te_(u, 'Administrador'),
-      rolsProtegits: ROLS_GESTIONATS_AL_FULL
+      rolsProtegits: ROLS_GESTIONATS_AL_FULL,
+      departamentsEditables: departamentsEditables_(u)
     };
+  },
+
+  /**
+   * Fase 2 · Crea o modifica un bloc d'hores d'un mòdul.
+   * params: { id (buit si és nou), versio, bloc: { Grup, Mòdul, Durada, Modalitat, Docent 1, Espais 1, Docent 2, Mòdul 2, Espais 2 } }
+   */
+  desaBloc: function (u, p) {
+    var registres = [], resultat;
+    var lock = LockService.getDocumentLock();
+    lock.waitLock(20000);
+    try {
+      var sh = full_('Blocs'), valors = sh.getDataRange().getValues(), cap = capcalera_(valors), iId = cap.indexOf('ID');
+      var r = -1, actual = null;
+      if (p.id) {
+        for (var i = 1; i < valors.length; i++) if (String(valors[i][iId]) === String(p.id)) { r = i; break; }
+        if (r < 0) throw errorPublic_('Aquest bloc ja no existeix. Torna a carregar les dades.', 'no_trobat');
+        actual = filaObjecte_(cap, valors[r]);
+        comprovaEdicioBloc_(u, actual.Grup, actual['Mòdul']);
+        var versio = Number(actual['Versió']) || 0;
+        if (p.versio !== undefined && p.versio !== null && p.versio !== '' && Number(p.versio) !== versio)
+          throw errorPublic_('Algú altre ha modificat aquest bloc mentre l\'editaves. Torna a carregar les dades.', 'conflicte');
+      }
+      var b = validaBloc_(p.bloc || {});
+      comprovaEdicioBloc_(u, b.Grup, b['Mòdul']);
+      var fila = {};
+      Object.keys(b).forEach(function (k) { fila[k] = b[k]; });
+      fila['Mòdul 1'] = b['Mòdul'];
+      fila['Darrera modificació'] = new Date(); fila['Modificat per'] = u.email;
+      if (r < 0) {
+        var existents = {};
+        for (var q = 1; q < valors.length; q++) existents[String(valors[q][iId])] = true;
+        fila.ID = idAutomatic_('Blocs', fila, existents); fila.Actiu = true; fila['Versió'] = 1;
+        var n = valors.length + 1;
+        sh.getRange(n, 1, 1, cap.length).setValues([cap.map(function (c) { return c in fila ? fila[c] : ''; })]);
+        var ja = cap.indexOf('Actiu');
+        if (ja >= 0) sh.getRange(n, ja + 1).insertCheckboxes().setValue(true);
+        registres.push([u, 'Bloc nou', 'Blocs', fila.ID, '', resumBloc_(fila)]);
+      } else {
+        fila.ID = actual.ID; fila.Actiu = actual.Actiu; fila['Versió'] = (Number(actual['Versió']) || 0) + 1;
+        sh.getRange(r + 1, 1, 1, cap.length).setValues([cap.map(function (c) { return c in fila ? fila[c] : valors[r][cap.indexOf(c)]; })]);
+        registres.push([u, 'Bloc modificat', 'Blocs', fila.ID, resumBloc_(actual), resumBloc_(fila)]);
+      }
+      SpreadsheetApp.flush();
+      resultat = { bloc: llegirFilaPerId_('Blocs', fila.ID) };
+    } finally {
+      lock.releaseLock();
+      registres.forEach(function (x) { registrar_.apply(null, x); });
+    }
+    return resultat;
+  },
+
+  /** Fase 2 · Esborra un bloc. params: { id } */
+  esborraBloc: function (u, p) {
+    var registres = [];
+    var lock = LockService.getDocumentLock();
+    lock.waitLock(20000);
+    try {
+      var sh = full_('Blocs'), valors = sh.getDataRange().getValues(), cap = capcalera_(valors), iId = cap.indexOf('ID');
+      for (var i = 1; i < valors.length; i++) {
+        if (String(valors[i][iId]) !== String(p.id)) continue;
+        var actual = filaObjecte_(cap, valors[i]);
+        comprovaEdicioBloc_(u, actual.Grup, actual['Mòdul']);
+        sh.deleteRow(i + 1);
+        registres.push([u, 'Bloc esborrat', 'Blocs', p.id, resumBloc_(actual), '']);
+        return { esborrat: p.id };
+      }
+      throw errorPublic_('Aquest bloc ja no existeix. Torna a carregar les dades.', 'no_trobat');
+    } finally {
+      lock.releaseLock();
+      registres.forEach(function (x) { registrar_.apply(null, x); });
+    }
+  },
+
+  /**
+   * Fase 2 · Publicar al professorat (cap del departament, equip directiu, administrador)
+   * i bloquejar l'edició (només administrador).
+   * params: { departament, publicat?: bool, bloquejat?: bool }
+   */
+  estatDepartament: function (u, p) {
+    var canvis = {};
+    if ('publicat' in p) {
+      var potPublicar = te_(u, 'Administrador') || te_(u, 'Equip directiu') || (te_(u, 'Cap de departament') && u.departaments.indexOf(p.departament) >= 0);
+      if (!potPublicar) throw errorPublic_('No pots publicar aquest departament.', 'permis');
+      canvis['Publicat al professorat'] = p.publicat === true;
+    }
+    if ('bloquejat' in p) {
+      if (!te_(u, 'Administrador')) throw errorPublic_('Només l\'administrador pot bloquejar o desbloquejar un departament.', 'permis');
+      canvis['Edició bloquejada'] = p.bloquejat === true;
+    }
+    var registres = [];
+    var lock = LockService.getDocumentLock();
+    lock.waitLock(20000);
+    try {
+      var sh = full_('Departaments'), valors = sh.getDataRange().getValues(), cap = capcalera_(valors), iId = cap.indexOf('ID');
+      for (var i = 1; i < valors.length; i++) {
+        if (String(valors[i][iId]) !== String(p.departament)) continue;
+        Object.keys(canvis).forEach(function (c) {
+          var j = cap.indexOf(c);
+          if (j < 0 || valors[i][j] === canvis[c]) return;
+          sh.getRange(i + 1, j + 1).setValue(canvis[c]);
+          registres.push([u, 'Modificació: ' + c, 'Departaments', p.departament, String(valors[i][j]), String(canvis[c])]);
+        });
+        marcaControl_(sh, cap, i + 1, u, (Number(valors[i][cap.indexOf('Versió')]) || 0) + 1);
+        SpreadsheetApp.flush();
+        return { departament: llegirFilaPerId_('Departaments', p.departament) };
+      }
+      throw errorPublic_('Departament desconegut: ' + p.departament, 'no_trobat');
+    } finally {
+      lock.releaseLock();
+      registres.forEach(function (x) { registrar_.apply(null, x); });
+    }
   },
 
   /**
@@ -298,6 +411,83 @@ function preparaCarrecs_(valors, cap, r, actual, nous, nova) {
     (fills[String(valors[k][iId])] || []).forEach(function (x) { cua.push(x); });
   }
   return out;
+}
+
+/* ---------------- Fase 2: blocs d'hores ---------------- */
+
+/** Departaments on l'usuari pot assignar blocs ('*' = tots). */
+function departamentsEditables_(u) {
+  if (te_(u, 'Administrador') || te_(u, 'Equip directiu')) return ['*'];
+  if (te_(u, 'Cap de departament')) return u.departaments.slice();
+  return [];
+}
+
+/** Comprova que l'usuari pot editar els blocs del mòdul (segons el departament que l'imparteix al grup). */
+function comprovaEdicioBloc_(u, grup, modul) {
+  var mpg = llegirPestanya_('Mòduls per grup').files.filter(function (f) {
+    return String(f.Grup) === String(grup) && String(f['Mòdul']) === String(modul) && f.Actiu !== false;
+  })[0];
+  if (!mpg) throw errorPublic_('El mòdul ' + modul + ' no és del grup ' + grup + '.', 'valor');
+  var dep = mpg.Departament;
+  if (te_(u, 'Administrador') || te_(u, 'Equip directiu')) return dep;
+  if (!te_(u, 'Cap de departament') || u.departaments.indexOf(dep) < 0)
+    throw errorPublic_('Només pots assignar els mòduls del teu departament (' + modul + ' és de ' + dep + ').', 'permis');
+  var d = llegirPestanya_('Departaments').files.filter(function (f) { return f.ID === dep; })[0];
+  if (d && d['Edició bloquejada'] === true)
+    throw errorPublic_('L\'administrador ha bloquejat l\'edició del departament ' + dep + '.', 'bloquejat');
+  return dep;
+}
+
+/** Valida un bloc i el retorna normalitzat. */
+function validaBloc_(b) {
+  var grup = net(b.Grup), modul = net(b['Mòdul']);
+  var modulsGrup = llegirPestanya_('Mòduls per grup').files.filter(function (f) { return String(f.Grup) === grup && f.Actiu !== false; })
+    .map(function (f) { return String(f['Mòdul']); });
+  if (modulsGrup.indexOf(modul) < 0) throw errorPublic_('El mòdul ' + modul + ' no és del grup ' + grup + '.', 'valor');
+  var durada = Number(String(b.Durada == null ? '' : b.Durada).replace(',', '.'));
+  if (!(durada > 0) || durada > 30) throw errorPublic_('La durada ha de ser un número d\'hores més gran que 0.', 'valor');
+  var modalitat = net(b.Modalitat) || 'Sol';
+  if (LLISTES['Modalitat'].indexOf(modalitat) < 0) throw errorPublic_('Modalitat no vàlida: ' + modalitat, 'valor');
+
+  var docents = {};
+  llegirPestanya_('Professorat').files.forEach(function (f) { if (f.Actiu !== false) docents[String(f['Acrònim'])] = true; });
+  var espais = {};
+  llegirPestanya_('Espais').files.forEach(function (f) { if (f.Actiu !== false) espais[String(f.ID)] = f['Assignable a classes'] !== false; });
+  function docent(x, camp) {
+    x = net(x);
+    if (x && !docents[x]) throw errorPublic_(camp + ': el docent ' + x + ' no existeix o no està actiu.', 'valor');
+    return x;
+  }
+  function llistaEspais(x, camp) {
+    var ids = String(x == null ? '' : x).split(/[;,]/).map(net).filter(Boolean), vist = {};
+    ids.forEach(function (id) {
+      if (!(id in espais)) throw errorPublic_(camp + ': l\'espai ' + id + ' no existeix.', 'valor');
+      if (!espais[id]) throw errorPublic_(camp + ': l\'espai ' + id + ' no està marcat com a assignable a classes.', 'valor');
+    });
+    return ids.filter(function (id) { if (vist[id]) return false; vist[id] = true; return true; }).join('; ');
+  }
+  var out = {
+    Grup: grup, 'Mòdul': modul, Durada: durada, Modalitat: modalitat,
+    'Docent 1': docent(b['Docent 1'], 'Docent 1'), 'Espais 1': llistaEspais(b['Espais 1'], 'Espais 1'),
+    'Docent 2': '', 'Mòdul 2': '', 'Espais 2': ''
+  };
+  if (modalitat !== 'Sol') {
+    out['Docent 2'] = docent(b['Docent 2'], 'Docent 2');
+    out['Espais 2'] = llistaEspais(b['Espais 2'], 'Espais 2');
+    if (out['Docent 1'] && out['Docent 1'] === out['Docent 2']) throw errorPublic_('Els dos docents del bloc no poden ser el mateix.', 'valor');
+  }
+  if (modalitat === 'Desdoblament') {
+    var m2 = net(b['Mòdul 2']);
+    if (m2 && modulsGrup.indexOf(m2) < 0) throw errorPublic_('Mòdul 2: ' + m2 + ' no és del grup ' + grup + '.', 'valor');
+    out['Mòdul 2'] = m2 || modul;
+  }
+  return out;
+}
+
+function resumBloc_(b) {
+  return [b.Grup, b['Mòdul'], (b.Durada || '') + 'h', b.Modalitat, b['Docent 1'], b['Espais 1'],
+    b['Docent 2'] ? '/ ' + b['Docent 2'] : '', b['Mòdul 2'] && b['Mòdul 2'] !== b['Mòdul'] ? '(' + b['Mòdul 2'] + ')' : '', b['Espais 2']]
+    .filter(function (x) { return x !== '' && x != null; }).join(' · ');
 }
 
 function configuracio_(clau, perDefecte) {

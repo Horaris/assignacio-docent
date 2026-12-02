@@ -8,6 +8,7 @@
   <script src="config.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="app.js" defer></script>
+  <script src="assignacio.js" defer></script>
 </head>
 <body>
   <header class="barra">
@@ -34,6 +35,14 @@
 
     <section id="pantalla-app" hidden>
       <div id="avisos"></div>
+      <nav id="modes" class="modes" hidden>
+        <button class="mode" type="button" data-mode="assignacio">Assignació de mòduls</button>
+        <button class="mode" type="button" data-mode="dades">Dades del full</button>
+      </nav>
+
+      <div id="vista-assignacio" hidden></div>
+
+      <div id="vista-dades">
       <div class="capcalera-seccio">
         <div>
           <h1>Dades del full</h1>
@@ -57,6 +66,7 @@
         <p id="visor-ajuda" class="ajuda" hidden>Clica una cel·la per modificar-la. <kbd>Intro</kbd> desa · <kbd>Esc</kbd> cancel·la. Les caselles es canvien amb un clic.</p>
         <form id="formulari-nou" class="formulari-nou" hidden></form>
         <div class="taula-contenidor"><table id="visor-taula" class="taula"></table></div>
+      </div>
       </div>
     </section>
   </main>
