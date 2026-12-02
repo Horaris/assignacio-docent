@@ -1,31 +1,61 @@
-/* Assignació docent · INS Miquel Biada — fase 1: sessió, rols i lectura del full */
+/* Assignació docent · INS Miquel Biada — fase 1: sessió, rols, lectura i edició de dades (administrador) */
 (function () {
   'use strict';
 
   var CFG = window.CONFIG || {};
   var CLAU_TOKEN = 'assignacio_token';
-  var MAX_FILES_VISOR = 300;
-  var estat = { token: null, perfil: null, pestanyes: {}, actual: null };
+  var MAX_FILES = 600;               // files que es pinten com a màxim (per rapidesa)
+  var PLEGAT_SI_MES_DE = 150;        // per defecte, grups plegats si la pestanya té més files
+
+  /** Columnes de control: ID i Actiu al principi; aquestes al final (Versió no es mostra). */
+  var COLS_INICI = ['ID', 'Actiu'];
+  var COLS_FINAL = ['Darrera modificació', 'Modificat per'];
+  var COLS_OCULTES = ['Versió'];
+  var COLS_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
+  var PESTANYES_NO_EDITABLES = ['Registre'];
+
+  /** Agrupació de files per pestanya. */
+  var AGRUPA_PER = {
+    'Professorat': 'Departament', 'Professorat no actiu': 'Departament', 'Càrrecs': 'Grup de càrrecs',
+    'Mòduls': 'Cicle', 'Mòduls per grup': 'Grup', 'Grups': 'Cicle', 'Cicles': 'Ensenyament',
+    'RAs': 'Codi Generalitat', 'Correus': 'Rol', 'Espais': 'Tipus', 'Blocs': 'Grup', 'Reunions': 'Departament'
+  };
+  /** Columnes que es mostren com a etiqueta de color. */
+  var COLS_ETIQUETA = ['Departament', 'Rol', 'Jornada', 'Situació', 'Tipus', 'Modalitat', 'Ensenyament', 'Torn',
+    'Especialitat 1', 'Especialitat 2', 'Especialitat 3', 'Especialitat 4', 'Cicle', 'Grup de càrrecs'];
+  var NOMS_JORNADA = { '1': 'Completa', '0.75': '0,75', '0.5': 'Mitja', '0': '0' };
+
+  var estat = {
+    token: null, perfil: null, pestanyes: {}, esquema: {}, llistes: {}, potEditar: false, rolsProtegits: [],
+    actual: null, plegats: {}, inactius: false, editant: null, opcions: {}
+  };
 
   var $ = function (id) { return document.getElementById(id); };
 
-  /* ---------- Utilitats ---------- */
+  /* ================= Utilitats ================= */
   function normalitza(s) {
     return String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   }
   function el(etiqueta, attrs, fills) {
     var e = document.createElement(etiqueta);
     Object.keys(attrs || {}).forEach(function (k) {
+      if (attrs[k] === undefined || attrs[k] === null) return;
       if (k === 'text') e.textContent = attrs[k];
       else if (k === 'class') e.className = attrs[k];
       else e.setAttribute(k, attrs[k]);
     });
-    (fills || []).forEach(function (f) { if (f) e.appendChild(f); });
+    (fills || []).forEach(function (f) { if (f) e.appendChild(typeof f === 'string' ? document.createTextNode(f) : f); });
     return e;
   }
   function carregant(on, text) {
     $('carregant').hidden = !on;
     $('carregant-text').textContent = text || 'Carregant…';
+  }
+  function toast(text, tipus) {
+    var t = el('div', { class: 'toast toast-' + (tipus || 'ok'), text: text });
+    $('toasts').appendChild(t);
+    setTimeout(function () { t.classList.add('fora'); }, tipus === 'error' ? 6000 : 2500);
+    setTimeout(function () { t.remove(); }, tipus === 'error' ? 6600 : 3100);
   }
   function decodificaJwt(token) {
     try {
@@ -37,8 +67,14 @@
     var p = token && decodificaJwt(token);
     return !!(p && p.exp * 1000 > Date.now() + 60000);
   }
+  /** Color estable per a un text (etiquetes). */
+  function color(text) {
+    var h = 0, s = String(text);
+    for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360;
+    return { fons: 'hsl(' + h + ',70%,92%)', text: 'hsl(' + h + ',55%,28%)', vora: 'hsl(' + h + ',45%,80%)' };
+  }
 
-  /* ---------- API ---------- */
+  /* ================= API ================= */
   function api(accio, params) {
     return fetch(CFG.API_URL, {
       method: 'POST',
@@ -59,7 +95,7 @@
     });
   }
 
-  /* ---------- Sessió ---------- */
+  /* ================= Sessió ================= */
   function iniciaGoogle() {
     if (!window.google || !google.accounts || !google.accounts.id) { setTimeout(iniciaGoogle, 150); return; }
     if (!CFG.CLIENT_ID || /POSA_AQUI/.test(CFG.CLIENT_ID)) {
@@ -111,18 +147,27 @@
     $('missatge-entrada').textContent = missatge || '';
   }
 
-  /* ---------- Dades ---------- */
+  function errorSessio(err) {
+    if (['token', 'sense_sessio', 'sense_rol'].indexOf(err.codi) >= 0) { surt(err.message); return true; }
+    return false;
+  }
+
+  /* ================= Dades ================= */
   function carregaDades() {
     carregant(true, 'Llegint el full…');
     return api('dades').then(function (d) {
       estat.perfil = d.perfil;
       estat.pestanyes = d.pestanyes;
+      estat.esquema = d.esquema || {};
+      estat.llistes = d.llistes || {};
+      estat.potEditar = !!d.potEditar;
+      estat.rolsProtegits = d.rolsProtegits || [];
+      estat.opcions = {};
       carregant(false);
       pintaApp(d);
     }).catch(function (err) {
       carregant(false);
-      if (['token', 'sense_sessio', 'sense_rol'].indexOf(err.codi) >= 0) surt(err.message);
-      else avis('error', err.message);
+      if (!errorSessio(err)) avis('error', err.message);
     });
   }
 
@@ -130,7 +175,71 @@
     $('avisos').appendChild(el('div', { class: 'avis avis-' + tipus, role: tipus === 'error' ? 'alert' : 'status', text: text }));
   }
 
-  /* ---------- Pintar ---------- */
+  /* ----- Esquema i permisos ----- */
+  function defCol(pestanya, col) {
+    return (estat.esquema[pestanya] || []).filter(function (c) { return c.nom === col; })[0] || { nom: col, tipus: 'text' };
+  }
+  function filaProtegida(pestanya, f) {
+    return pestanya === 'Correus' && estat.rolsProtegits.indexOf(f.Rol) >= 0;
+  }
+  function pestanyaEditable(pestanya) {
+    return estat.potEditar && PESTANYES_NO_EDITABLES.indexOf(pestanya) < 0 && !!estat.esquema[pestanya];
+  }
+  function celaEditable(pestanya, f, col) {
+    return pestanyaEditable(pestanya) && COLS_NO_EDITABLES.indexOf(col) < 0 && !filaProtegida(pestanya, f);
+  }
+  function columnesOrdenades(t) {
+    var cols = t.columnes.filter(function (c) { return COLS_OCULTES.indexOf(c) < 0; });
+    var inici = COLS_INICI.filter(function (c) { return cols.indexOf(c) >= 0; });
+    var finals = COLS_FINAL.filter(function (c) { return cols.indexOf(c) >= 0; });
+    var mig = cols.filter(function (c) { return inici.indexOf(c) < 0 && finals.indexOf(c) < 0; });
+    return inici.concat(mig).concat(finals);
+  }
+
+  /* ----- Opcions dels desplegables ----- */
+  function etiquetaRef(ref, f) {
+    if (!f) return '';
+    if (ref === 'Professorat') return [f.Nom, f['Cognom 1'], f['Cognom 2']].filter(Boolean).join(' ');
+    return f.Nom || f['Càrrec'] || f.Correu || f['Nom del RA'] || '';
+  }
+  /** Llista d'opcions [{valor, etiqueta}] per a una columna amb referència o llista. */
+  function opcionsDe(def) {
+    var clau = def.ref ? 'ref|' + def.ref + '|' + (def.refCol || 'ID') : def.llista ? 'llista|' + def.llista : null;
+    if (!clau) return null;
+    if (estat.opcions[clau]) return estat.opcions[clau];
+    var out = [], vist = {};
+    if (def.ref) {
+      var t = estat.pestanyes[def.ref];
+      (t ? t.files : []).forEach(function (f) {
+        if (f.Actiu === false) return;
+        var v = String(f[def.refCol || 'ID'] == null ? '' : f[def.refCol || 'ID']);
+        if (!v || vist[v]) return;
+        vist[v] = true;
+        out.push({ valor: v, etiqueta: etiquetaRef(def.ref, f) });
+      });
+    } else {
+      (estat.llistes[def.llista] || []).forEach(function (v) {
+        out.push({ valor: String(v), etiqueta: def.llista === 'Jornada' ? (NOMS_JORNADA[String(v)] || '') : '' });
+      });
+    }
+    out.mapa = {};
+    out.forEach(function (o) { out.mapa[o.valor] = o; });
+    estat.opcions[clau] = out;
+    return out;
+  }
+  function datalistPer(def) {
+    var ops = opcionsDe(def);
+    if (!ops) return null;
+    var id = 'dl-' + normalitza((def.ref || def.llista) + '-' + (def.refCol || '')).replace(/[^a-z0-9]/g, '-');
+    if (!$(id)) {
+      var dl = el('datalist', { id: id });
+      ops.forEach(function (o) { dl.appendChild(el('option', { value: o.etiqueta ? o.valor + ' · ' + o.etiqueta : o.valor })); });
+      $('opcions-llistes').appendChild(dl);
+    }
+    return id;
+  }
+
+  /* ================= Pintar ================= */
   function pintaApp(d) {
     var p = d.perfil;
     $('pantalla-entrada').hidden = true;
@@ -148,74 +257,370 @@
 
     var noms = Object.keys(d.pestanyes);
     var hora = new Date(d.llegitA).toLocaleTimeString('ca-ES', { hour: '2-digit', minute: '2-digit' });
-    $('estat-lectura').textContent = 'S\'han llegit ' + noms.length + ' pestanyes a les ' + hora + '. Clica una pestanya per veure\'n el contingut.';
+    $('estat-lectura').textContent = noms.length + ' pestanyes llegides a les ' + hora
+      + (estat.potEditar ? ' · Com a administrador/a, pots modificar les dades.' : '');
 
-    var cont = $('targetes'); cont.innerHTML = '';
+    var nav = $('pestanyes'); nav.innerHTML = '';
     noms.forEach(function (nom) {
       var t = d.pestanyes[nom];
-      var b = el('button', { class: 'targeta', type: 'button', 'data-pestanya': nom }, [
-        el('span', { class: 'targeta-nom', text: nom }),
-        el('span', { class: 'targeta-num', text: String(t.files.length) }),
-        el('span', { class: 'targeta-peu', text: t.files.length === 1 ? 'fila' : 'files' })
+      var actius = t.files.filter(function (f) { return f.Actiu !== false; }).length;
+      var b = el('button', { class: 'pestanya', type: 'button', 'data-pestanya': nom, title: t.files.length + ' files' }, [
+        el('span', { class: 'pestanya-nom', text: nom }),
+        el('span', { class: 'pestanya-num', text: String(actius) })
       ]);
       b.addEventListener('click', function () { obreVisor(nom); });
-      cont.appendChild(b);
+      nav.appendChild(b);
     });
-    if (estat.actual && d.pestanyes[estat.actual]) obreVisor(estat.actual);
-    else $('visor').hidden = true;
+    obreVisor(estat.actual && d.pestanyes[estat.actual] ? estat.actual : (d.pestanyes['Professorat'] ? 'Professorat' : noms[0]));
   }
 
   function obreVisor(nom) {
+    if (!nom) return;
+    var canvi = estat.actual !== nom;
     estat.actual = nom;
-    Array.prototype.forEach.call(document.querySelectorAll('.targeta'), function (t) {
+    Array.prototype.forEach.call(document.querySelectorAll('.pestanya'), function (t) {
       t.classList.toggle('activa', t.getAttribute('data-pestanya') === nom);
     });
     $('visor').hidden = false;
     $('visor-titol').textContent = nom;
-    $('visor-cerca').value = '';
+    if (canvi) { $('visor-cerca').value = ''; $('formulari-nou').hidden = true; }
+    var editable = pestanyaEditable(nom);
+    $('visor-afegeix').hidden = !editable;
+    $('visor-ajuda').hidden = !editable;
+    if (!(nom in estat.plegats)) {
+      estat.plegats[nom] = {};
+      var t = estat.pestanyes[nom];
+      if (AGRUPA_PER[nom] && t.files.length > PLEGAT_SI_MES_DE)
+        t.files.forEach(function (f) { estat.plegats[nom][clauGrup(nom, f)] = true; });
+    }
     pintaTaula();
-    $('visor').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  function format(v) {
+  function clauGrup(nom, f) {
+    var c = AGRUPA_PER[nom];
+    return c ? String(f[c] == null || f[c] === '' ? '(sense ' + c.toLowerCase() + ')' : f[c]) : '';
+  }
+
+  /* ----- Format de cel·les ----- */
+  function textCela(pestanya, col, v) {
+    var def = defCol(pestanya, col);
     if (v === true) return '✓';
-    if (v === false || v == null) return '';
+    if (v === false || v == null || v === '') return '';
+    if (def.tipus === 'pct' && typeof v === 'number') return Math.round(v * 100) + ' %';
+    if (col === 'Jornada') return NOMS_JORNADA[String(v)] || String(v).replace('.', ',');
     if (typeof v === 'number') return String(Math.round(v * 100) / 100).replace('.', ',');
     var m = /^(\d{4})-(\d{2})-(\d{2})(T(\d{2}):(\d{2}))?/.exec(v);
     if (m) return m[3] + '/' + m[2] + '/' + m[1] + (m[4] ? ' ' + m[5] + ':' + m[6] : '');
     return String(v);
   }
-
-  function pintaTaula() {
-    var t = estat.pestanyes[estat.actual];
-    var cerca = normalitza($('visor-cerca').value.trim());
-    var files = !cerca ? t.files : t.files.filter(function (f) {
-      return t.columnes.some(function (c) { return normalitza(format(f[c])).indexOf(cerca) >= 0; });
-    });
-    var mostrades = files.slice(0, MAX_FILES_VISOR);
-    $('visor-info').textContent = (cerca ? files.length + ' coincidències de ' + t.files.length : t.files.length + ' files')
-      + (files.length > MAX_FILES_VISOR ? ' · se\'n mostren les primeres ' + MAX_FILES_VISOR : '');
-
-    var taula = $('visor-taula'); taula.innerHTML = '';
-    var thead = el('thead', {}, [el('tr', {}, t.columnes.map(function (c) { return el('th', { text: c }); }))]);
-    var tbody = el('tbody');
-    mostrades.forEach(function (f) {
-      tbody.appendChild(el('tr', {}, t.columnes.map(function (c) {
-        return el('td', { class: typeof f[c] === 'number' ? 'num' : '', text: format(f[c]) });
-      })));
-    });
-    taula.appendChild(thead); taula.appendChild(tbody);
+  function textCerca(pestanya, f) {
+    return normalitza(Object.keys(f).map(function (c) {
+      var def = defCol(pestanya, c), ops = def.ref ? opcionsDe(def) : null;
+      var extra = ops && ops.mapa[String(f[c])] ? ' ' + ops.mapa[String(f[c])].etiqueta : '';
+      return textCela(pestanya, c, f[c]) + extra;
+    }).join(' '));
   }
 
-  /* ---------- Esdeveniments ---------- */
+  function contingutCela(pestanya, f, col) {
+    var v = f[col], def = defCol(pestanya, col), txt = textCela(pestanya, col, v);
+    var ops = (def.ref || def.llista) ? opcionsDe(def) : null;
+    var nodes = [], titol = null, problema = null;
+    if (ops && txt && def.ref && !ops.mapa[String(v)]) problema = '"' + v + '" no existeix a ' + def.ref;
+    if (ops && ops.mapa[String(v)] && ops.mapa[String(v)].etiqueta) titol = ops.mapa[String(v)].etiqueta;
+    if (pestanya === 'Càrrecs' && col === 'Docent' && !v && f['Text original'])
+      problema = '"' + f['Text original'] + '" no coincideix amb cap docent';
+
+    if (def.tipus === 'bool') {
+      nodes.push(el('span', { class: 'casella' + (v === true ? ' marcada' : ''), 'aria-label': v === true ? 'Sí' : 'No' }));
+    } else if (txt && COLS_ETIQUETA.indexOf(col) >= 0) {
+      var c = color(col === 'Jornada' ? 'j' + v : v);
+      var x = el('span', { class: 'xip', text: txt });
+      x.style.background = c.fons; x.style.color = c.text; x.style.borderColor = c.vora;
+      nodes.push(x);
+    } else {
+      nodes.push(document.createTextNode(txt));
+    }
+    if (problema) nodes.push(el('span', { class: 'alerta-cela', title: problema, text: '⚠' }));
+    return { nodes: nodes, titol: problema || titol };
+  }
+
+  /* ----- Taula ----- */
+  function pintaTaula() {
+    var nom = estat.actual, t = estat.pestanyes[nom];
+    if (!t) return;
+    var contenidor = document.querySelector('.taula-contenidor'), scroll = contenidor.scrollTop;
+    var cerca = normalitza($('visor-cerca').value.trim());
+    var cols = columnesOrdenades(t);
+    var teActiu = t.columnes.indexOf('Actiu') >= 0;
+    var files = t.files.filter(function (f) {
+      if (teActiu && f.Actiu === false && !estat.inactius) return false;
+      return !cerca || textCerca(nom, f).indexOf(cerca) >= 0;
+    });
+    var inactius = teActiu ? t.files.filter(function (f) { return f.Actiu === false; }).length : 0;
+    $('visor-info').textContent = (cerca ? files.length + ' de ' + t.files.length : files.length) + ' files'
+      + (inactius && !estat.inactius ? ' · ' + inactius + ' inactives amagades' : '');
+    $('visor-inactius').parentNode.hidden = !teActiu;
+    $('visor-plega').hidden = !AGRUPA_PER[nom];
+
+    var taula = $('visor-taula'); taula.innerHTML = '';
+    var editable = pestanyaEditable(nom);
+    taula.classList.toggle('editable', editable);
+    taula.appendChild(el('thead', {}, [el('tr', {}, cols.map(function (c) {
+      return el('th', { class: (COLS_FINAL.indexOf(c) >= 0 ? 'ctrl' : '') + (COLS_NO_EDITABLES.indexOf(c) >= 0 ? '' : ''), text: c });
+    }))]));
+
+    var grups = [], perGrup = {};
+    files.forEach(function (f) {
+      var g = clauGrup(nom, f);
+      if (!perGrup[g]) { perGrup[g] = []; grups.push(g); }
+      perGrup[g].push(f);
+    });
+    if (AGRUPA_PER[nom]) grups.sort(function (a, b) { return a.localeCompare(b, 'ca'); });
+
+    var tbody = el('tbody'), pintades = 0, tallat = false;
+    grups.forEach(function (g) {
+      var plegat = !cerca && estat.plegats[nom] && estat.plegats[nom][g];
+      if (AGRUPA_PER[nom]) {
+        var defG = defCol(nom, AGRUPA_PER[nom]), opsG = (defG.ref || defG.llista) ? opcionsDe(defG) : null;
+        var nomG = opsG && opsG.mapa[g] && opsG.mapa[g].etiqueta ? opsG.mapa[g].etiqueta : '';
+        var cg = color(AGRUPA_PER[nom] === 'Jornada' ? 'j' + g : g);
+        var marca = el('span', { class: 'xip', text: g });
+        marca.style.background = cg.fons; marca.style.color = cg.text; marca.style.borderColor = cg.vora;
+        var cap = el('tr', { class: 'fila-grup' + (plegat ? ' plegat' : '') }, [el('td', { colspan: String(cols.length) }, [
+          el('span', { class: 'fletxa', text: plegat ? '▸' : '▾' }), marca,
+          nomG ? el('span', { class: 'grup-nom', text: nomG }) : null,
+          el('span', { class: 'grup-num', text: perGrup[g].length + (perGrup[g].length === 1 ? ' fila' : ' files') })
+        ])]);
+        cap.addEventListener('click', function () {
+          estat.plegats[nom][g] = !estat.plegats[nom][g];
+          pintaTaula();
+        });
+        tbody.appendChild(cap);
+      }
+      if (plegat) return;
+      perGrup[g].forEach(function (f) {
+        if (pintades >= MAX_FILES) { tallat = true; return; }
+        pintades++;
+        tbody.appendChild(filaHtml(nom, f, cols));
+      });
+    });
+    if (tallat) tbody.appendChild(el('tr', {}, [el('td', { colspan: String(cols.length), class: 'nota', text: 'Es mostren les primeres ' + MAX_FILES + ' files. Fes servir el cercador o plega grups per veure la resta.' })]));
+    if (!files.length) tbody.appendChild(el('tr', {}, [el('td', { colspan: String(cols.length), class: 'nota', text: 'No hi ha cap fila que coincideixi.' })]));
+    taula.appendChild(tbody);
+    contenidor.scrollTop = scroll;
+  }
+
+  function filaHtml(nom, f, cols) {
+    var protegida = filaProtegida(nom, f);
+    var tr = el('tr', { class: (f.Actiu === false ? 'inactiva ' : '') + (protegida ? 'protegida' : ''), 'data-id': f.ID == null ? '' : String(f.ID) });
+    cols.forEach(function (c) {
+      var cont = contingutCela(nom, f, c), def = defCol(nom, c);
+      var classes = [];
+      if (COLS_FINAL.indexOf(c) >= 0) classes.push('ctrl');
+      if ((def.tipus === 'num' || def.tipus === 'pct') && COLS_ETIQUETA.indexOf(c) < 0) classes.push('num');
+      if (c === 'ID') classes.push('id');
+      var pot = celaEditable(nom, f, c);
+      if (pot) classes.push('pot-editar');
+      var td = el('td', { class: classes.join(' '), title: cont.titol }, cont.nodes);
+      if (c === 'ID' && protegida) td.appendChild(el('span', { class: 'cadenat', title: 'Només es pot modificar directament al full', text: '🔒' }));
+      if (pot) td.addEventListener('click', function () { editaCela(td, nom, f, c); });
+      tr.appendChild(td);
+    });
+    return tr;
+  }
+
+  /* ================= Edició ================= */
+  /** Crea el control d'entrada adequat per a una columna. */
+  function controlPer(pestanya, col, valor) {
+    var def = defCol(pestanya, col), inp;
+    if (def.tipus === 'bool') {
+      inp = el('input', { type: 'checkbox' });
+      inp.checked = valor === true;
+      return inp;
+    }
+    if (def.ref || def.llista) {
+      var ops = opcionsDe(def), o = ops.mapa[String(valor == null ? '' : valor)];
+      inp = el('input', { type: 'text', list: datalistPer(def), autocomplete: 'off', placeholder: 'Escriu per cercar…' });
+      inp.value = valor == null || valor === '' ? '' : (o && o.etiqueta ? o.valor + ' · ' + o.etiqueta : String(valor));
+      inp.addEventListener('focus', function () { inp.select(); });
+      return inp;
+    }
+    if (def.tipus === 'num' || def.tipus === 'pct') {
+      inp = el('input', { type: 'number', step: 'any', min: String(def.min || 0) });
+      inp.value = valor === '' || valor == null ? '' : (def.tipus === 'pct' ? Math.round(valor * 10000) / 100 : valor);
+      return inp;
+    }
+    if (def.tipus === 'data') {
+      inp = el('input', { type: 'date' });
+      inp.value = valor ? String(valor).slice(0, 10) : '';
+      return inp;
+    }
+    inp = el('input', { type: 'text' });
+    inp.value = valor == null ? '' : String(valor);
+    return inp;
+  }
+
+  /** Converteix el que hi ha al control al valor que s'envia; llança error si no és vàlid. */
+  function valorDe(pestanya, col, inp) {
+    var def = defCol(pestanya, col);
+    if (def.tipus === 'bool') return inp.checked;
+    var raw = inp.value.trim();
+    if (def.ref || def.llista) {
+      if (!raw) return '';
+      var codi = raw.split(' · ')[0].trim(), ops = opcionsDe(def);
+      if (def.llista === 'Jornada') codi = codi.replace(',', '.');
+      if (!ops.mapa[codi]) {
+        var cands = ops.filter(function (o) { return normalitza(o.valor + ' ' + o.etiqueta).indexOf(normalitza(raw)) >= 0; });
+        if (cands.length === 1) return cands[0].valor;
+        throw new Error(col + ': tria una opció de la llista' + (cands.length > 1 ? ' (n\'hi ha ' + cands.length + ' que coincideixen)' : '') + '.');
+      }
+      return codi;
+    }
+    if (def.tipus === 'num' || def.tipus === 'pct') {
+      if (raw === '') return '';
+      var n = Number(raw.replace(',', '.'));
+      if (isNaN(n)) throw new Error(col + ': ha de ser un número.');
+      if (n < (def.min || 0)) throw new Error(col + ': ha de ser ≥ ' + (def.min || 0) + '.');
+      return def.tipus === 'pct' ? n / 100 : n;
+    }
+    return raw;
+  }
+
+  function iguals(a, b) {
+    if ((a === '' || a == null) && (b === '' || b == null)) return true;
+    if (a === '' || a == null || b === '' || b == null) return false;
+    if (typeof a === 'number' || typeof b === 'number') return Number(a) === Number(b);
+    return String(a) === String(b);
+  }
+
+  function editaCela(td, nom, f, col) {
+    if (estat.editant || td.classList.contains('desant')) return;
+    var def = defCol(nom, col);
+    if (def.tipus === 'bool') { desa(td, nom, f, col, f[col] !== true); return; }
+    estat.editant = td;
+    var inp = controlPer(nom, col, f[col]);
+    inp.className = 'editor';
+    td.innerHTML = '';
+    td.classList.add('editant');
+    td.appendChild(inp);
+    inp.focus();
+    var acabat = false;
+    function tanca() { acabat = true; estat.editant = null; td.classList.remove('editant'); }
+    function cancel() { if (acabat) return; tanca(); pintaTaula(); }
+    function commit() {
+      if (acabat) return;
+      var v;
+      try { v = valorDe(nom, col, inp); }
+      catch (e) { toast(e.message, 'error'); inp.focus(); return; }
+      tanca();
+      if (iguals(v, f[col])) { pintaTaula(); return; }
+      desa(td, nom, f, col, v);
+    }
+    inp.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); commit(); }
+      else if (e.key === 'Escape') { e.preventDefault(); cancel(); }
+    });
+    inp.addEventListener('blur', function () { setTimeout(function () { if (!acabat && document.activeElement !== inp) commit(); }, 120); });
+  }
+
+  function desa(td, nom, f, col, valor) {
+    td.classList.add('desant');
+    var canvis = {}; canvis[col] = valor;
+    api('desa', { pestanya: nom, id: f.ID, versio: f['Versió'], canvis: canvis }).then(function (r) {
+      substitueixFila(nom, f, r.fila);
+      toast(r.canviades && r.canviades.length ? 'Desat: ' + col : 'Sense canvis');
+      pintaTaula();
+    }).catch(function (err) {
+      td.classList.remove('desant');
+      if (errorSessio(err)) return;
+      toast(err.message, 'error');
+      pintaTaula();
+    });
+  }
+
+  function substitueixFila(nom, vella, nova) {
+    var t = estat.pestanyes[nom];
+    if (!nova) return;
+    var i = t.files.indexOf(vella);
+    var neta = {};
+    t.columnes.forEach(function (c) { neta[c] = nova[c]; });
+    if (i >= 0) t.files[i] = neta; else t.files.push(neta);
+    estat.opcions = {};                       // les llistes de desplegables poden haver canviat
+    $('opcions-llistes').innerHTML = '';
+    var b = document.querySelector('.pestanya[data-pestanya="' + nom + '"] .pestanya-num');
+    if (b) b.textContent = String(t.files.filter(function (f) { return f.Actiu !== false; }).length);
+  }
+
+  /* ----- Fila nova ----- */
+  var AMB_ID_AUTOMATIC = ['Professorat', 'Professorat no actiu', 'Càrrecs', 'Correus', 'Blocs', 'Mòduls', 'Mòduls per grup', 'RAs'];
+
+  function obreFormulariNou() {
+    var nom = estat.actual, t = estat.pestanyes[nom], form = $('formulari-nou');
+    if (!form.hidden) { form.hidden = true; return; }
+    form.innerHTML = '';
+    var controls = {};
+    var cols = columnesOrdenades(t).filter(function (c) { return COLS_NO_EDITABLES.indexOf(c) < 0 || c === 'ID'; });
+    cols.forEach(function (c) {
+      var def = defCol(nom, c), inp;
+      if (c === 'ID') {
+        inp = el('input', { type: 'text', placeholder: AMB_ID_AUTOMATIC.indexOf(nom) >= 0 ? 'automàtic' : 'obligatori' });
+      } else {
+        inp = controlPer(nom, c, c === 'Actiu' ? true : '');
+      }
+      if (nom === 'Correus' && c === 'Rol') inp.placeholder = 'Coordinació o Cap de departament';
+      controls[c] = inp;
+      var lab = el('label', { class: 'camp' + (def.tipus === 'bool' ? ' camp-bool' : '') }, [el('span', { text: c }), inp]);
+      form.appendChild(lab);
+    });
+    var accions = el('div', { class: 'accions' }, [
+      el('button', { type: 'submit', class: 'boto boto-petit', text: 'Desa la fila nova' }),
+      el('button', { type: 'button', class: 'boto boto-secundari boto-petit', text: 'Cancel·la' })
+    ]);
+    accions.lastChild.addEventListener('click', function () { form.hidden = true; });
+    form.appendChild(accions);
+    form.onsubmit = function (e) {
+      e.preventDefault();
+      var valors = {};
+      try {
+        Object.keys(controls).forEach(function (c) {
+          if (c === 'ID') { if (controls.ID.value.trim()) valors.ID = controls.ID.value.trim(); return; }
+          var v = valorDe(nom, c, controls[c]);
+          if (v !== '' || defCol(nom, c).tipus === 'bool') valors[c] = v;
+        });
+      } catch (err) { toast(err.message, 'error'); return; }
+      carregant(true, 'Desant…');
+      api('afegeix', { pestanya: nom, valors: valors }).then(function (r) {
+        carregant(false);
+        substitueixFila(nom, null, r.fila);
+        form.hidden = true;
+        toast('Fila nova desada: ' + (r.fila && r.fila.ID));
+        if (estat.plegats[nom]) estat.plegats[nom][clauGrup(nom, r.fila)] = false;
+        pintaTaula();
+      }).catch(function (err) {
+        carregant(false);
+        if (!errorSessio(err)) toast(err.message, 'error');
+      });
+    };
+    form.hidden = false;
+    var primer = form.querySelector('input:not([type=checkbox])');
+    if (primer) primer.focus();
+  }
+
+  /* ================= Esdeveniments ================= */
   document.addEventListener('DOMContentLoaded', function () {
     $('boto-sortir').addEventListener('click', function () { surt(''); });
     $('boto-recarregar').addEventListener('click', function () { carregaDades(); });
-    $('visor-tanca').addEventListener('click', function () {
-      $('visor').hidden = true; estat.actual = null;
-      Array.prototype.forEach.call(document.querySelectorAll('.targeta'), function (t) { t.classList.remove('activa'); });
+    var temps = null;
+    $('visor-cerca').addEventListener('input', function () { clearTimeout(temps); temps = setTimeout(pintaTaula, 150); });
+    $('visor-inactius').addEventListener('change', function () { estat.inactius = this.checked; pintaTaula(); });
+    $('visor-afegeix').addEventListener('click', obreFormulariNou);
+    $('visor-plega').addEventListener('click', function () {
+      var nom = estat.actual, t = estat.pestanyes[nom];
+      var algunObert = t.files.some(function (f) { return !estat.plegats[nom][clauGrup(nom, f)]; });
+      t.files.forEach(function (f) { estat.plegats[nom][clauGrup(nom, f)] = algunObert; });
+      this.textContent = algunObert ? 'Desplega-ho tot' : 'Plega-ho tot';
+      pintaTaula();
     });
-    $('visor-cerca').addEventListener('input', pintaTaula);
     iniciaGoogle();
   });
 })();

@@ -39,22 +39,30 @@
           <h1>Dades del full</h1>
           <p class="subtitol" id="estat-lectura">Carregant…</p>
         </div>
-        <button id="boto-recarregar" class="boto boto-secundari" type="button">Torna a llegir el full</button>
+        <button id="boto-recarregar" class="boto boto-secundari" type="button">↻ Torna a llegir el full</button>
       </div>
-      <div id="targetes" class="targetes"></div>
+
+      <nav id="pestanyes" class="pestanyes" aria-label="Pestanyes del full"></nav>
 
       <div id="visor" class="visor" hidden>
-        <div class="visor-capcalera">
+        <div class="eines">
           <h2 id="visor-titol"></h2>
-          <input id="visor-cerca" class="cerca" type="search" placeholder="Cerca en aquesta pestanya…" aria-label="Cerca">
-          <button id="visor-tanca" class="boto boto-secundari" type="button">Tanca</button>
+          <span id="visor-info" class="info"></span>
+          <span class="espai"></span>
+          <input id="visor-cerca" class="cerca" type="search" placeholder="Cerca…" aria-label="Cerca en aquesta pestanya">
+          <label class="interruptor"><input id="visor-inactius" type="checkbox"> Mostra inactius</label>
+          <button id="visor-plega" class="boto boto-secundari boto-petit" type="button">Plega-ho tot</button>
+          <button id="visor-afegeix" class="boto boto-petit" type="button" hidden>+ Afegeix</button>
         </div>
-        <p id="visor-info" class="subtitol"></p>
-        <div class="taula-contenidor"><table id="visor-taula"></table></div>
+        <p id="visor-ajuda" class="ajuda" hidden>Clica una cel·la per modificar-la. <kbd>Intro</kbd> desa · <kbd>Esc</kbd> cancel·la. Les caselles es canvien amb un clic.</p>
+        <form id="formulari-nou" class="formulari-nou" hidden></form>
+        <div class="taula-contenidor"><table id="visor-taula" class="taula"></table></div>
       </div>
     </section>
   </main>
 
   <div id="carregant" class="carregant" hidden><div class="roda"></div><span id="carregant-text">Carregant…</span></div>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <div id="opcions-llistes" hidden></div>
 </body>
 </html>

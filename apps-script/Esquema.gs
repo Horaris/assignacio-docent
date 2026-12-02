@@ -17,13 +17,17 @@
  * llista: validació contra una columna de la pestanya oculta "Llistes".
  */
 
-var COLS_COMUNES = [
+/** Columnes de control: ID i Actiu al principi; Darrera modificació, Modificat per i Versió al final. */
+var COLS_INICI = [
   { nom: 'ID', tipus: 'text' },
-  { nom: 'Actiu', tipus: 'bool' },
+  { nom: 'Actiu', tipus: 'bool' }
+];
+var COLS_FINAL = [
   { nom: 'Darrera modificació', tipus: 'datahora' },
   { nom: 'Modificat per', tipus: 'text' },
   { nom: 'Versió', tipus: 'num' }
 ];
+var COLS_COMUNES = COLS_INICI.concat(COLS_FINAL);
 
 var LLISTES = {
   'Jornada': [1, 0.75, 0.5, 0],
@@ -180,7 +184,7 @@ var ORDRE_PESTANYES = [
 function columnesDe(nomPestanya) {
   var def = ESQUEMA[nomPestanya];
   var cols = def.colsDe ? ESQUEMA[def.colsDe].cols.concat(def.colsExtra || []) : def.cols;
-  return (def.comunes ? COLS_COMUNES : []).concat(cols);
+  return def.comunes ? COLS_INICI.concat(cols).concat(COLS_FINAL) : cols;
 }
 
 /** Normalitza per comparar: minúscules, sense accents, apòstrofs unificats, espais simples. */

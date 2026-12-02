@@ -1,8 +1,8 @@
 /**
- * API de l'aplicació d'assignació docent (fase 1: sessió, rols i lectura).
+ * API de l'aplicació d'assignació docent (fase 1: sessió, rols, lectura i edició de dades per l'administrador).
  *
  * La web (GitHub Pages) envia peticions POST amb Content-Type text/plain i un JSON al cos:
- *   { "accio": "sessio" | "dades", "token": "<ID token de Google>", "params": {...} }
+ *   { "accio": "sessio" | "dades" | "desa" | "afegeix", "token": "<ID token de Google>", "params": {...} }
  * Resposta: { "ok": true, "dades": ... }  o  { "ok": false, "error": "missatge en català", "codi": "..." }
  *
  * Configuració (Propietats de l'script):
@@ -53,9 +53,256 @@ var ACCIONS = {
         files: files.map(function (f) { var o = {}; cols.forEach(function (c) { o[c] = f[c]; }); return o; })
       };
     });
-    return { perfil: perfilPublic_(u), pestanyes: out, llegitA: new Date().toISOString() };
+    return {
+      perfil: perfilPublic_(u), pestanyes: out, llegitA: new Date().toISOString(),
+      esquema: esquemaPublic_(Object.keys(out)), llistes: LLISTES, potEditar: te_(u, 'Administrador'),
+      rolsProtegits: ROLS_GESTIONATS_AL_FULL
+    };
+  },
+
+  /**
+   * Modifica cel·les d'una fila existent.
+   * params: { pestanya, id, versio, canvis: { "Nom de columna": valor, ... } }
+   */
+  desa: function (u, p) {
+    comprovaEscriptura_(u, p.pestanya);
+    var nom = p.pestanya, canvis = p.canvis || {};
+    var registres = [], resultat;
+    var lock = LockService.getDocumentLock();
+    lock.waitLock(20000);
+    try {
+      var sh = full_(nom), valors = sh.getDataRange().getValues(), cap = capcalera_(valors);
+      var iId = cap.indexOf('ID'), r = -1;
+      for (var i = 1; i < valors.length; i++) if (String(valors[i][iId]) === String(p.id)) { r = i; break; }
+      if (r < 0) throw errorPublic_('No trobo la fila ' + p.id + ' a ' + nom + '. Torna a carregar les dades.', 'no_trobat');
+      var actual = filaObjecte_(cap, valors[r]);
+
+      if (filaProtegida_(nom, actual) || rolProtegit_(nom, canvis)) {
+        registres.push([u, 'Intent denegat: modificar fila protegida', nom, p.id, '', JSON.stringify(canvis)]);
+        throw errorPublic_('Les files amb rol Administrador o Equip directiu només es poden modificar directament al full.', 'protegida');
+      }
+      var versio = Number(actual['Versió']) || 0;
+      if (p.versio !== undefined && p.versio !== null && p.versio !== '' && Number(p.versio) !== versio)
+        throw errorPublic_('Algú altre ha modificat aquesta fila mentre l\'editaves. Torna a carregar les dades i repeteix el canvi.', 'conflicte');
+
+      // 1. Validar-ho tot abans d'escriure res
+      var refs = {}, nous = {}, nova = {};
+      Object.keys(actual).forEach(function (c) { nova[c] = actual[c]; });
+      Object.keys(canvis).forEach(function (col) {
+        if (COLUMNES_NO_EDITABLES.indexOf(col) >= 0) throw errorPublic_('La columna "' + col + '" no es pot modificar.', 'no_editable');
+        if (cap.indexOf(col) < 0) throw errorPublic_('A ' + nom + ' no hi ha la columna "' + col + '".', 'columna');
+        nous[col] = valida_(nom, col, canvis[col], refs);
+        nova[col] = nous[col];
+      });
+      comprovaFila_(nom, nova);
+
+      // 2. Escriure només el que canvia
+      var fet = [];
+      Object.keys(nous).forEach(function (col) {
+        var j = cap.indexOf(col), abans = valors[r][j];
+        if (iguals_(abans, nous[col])) return;
+        sh.getRange(r + 1, j + 1).setValue(nous[col]);
+        fet.push(col);
+        registres.push([u, 'Modificació: ' + col, nom, p.id, mostra_(abans), mostra_(nous[col])]);
+      });
+      if (nom === 'Professorat' && (fet.indexOf('Naixement') >= 0)) {
+        var jm = cap.indexOf('Major de 55 a 1/9');
+        if (jm >= 0) sh.getRange(r + 1, jm + 1).setValue(majorDe55_(nova['Naixement']));
+      }
+      if (fet.length) marcaControl_(sh, cap, r + 1, u, versio + 1);
+      SpreadsheetApp.flush();
+      resultat = { fila: llegirFilaPerId_(nom, p.id), canviades: fet };
+    } finally {
+      lock.releaseLock();
+      registres.forEach(function (x) { registrar_.apply(null, x); });
+    }
+    return resultat;
+  },
+
+  /**
+   * Afegeix una fila nova.
+   * params: { pestanya, valors: { "Nom de columna": valor, ... } }  (l'ID es genera si la pestanya ho permet)
+   */
+  afegeix: function (u, p) {
+    comprovaEscriptura_(u, p.pestanya);
+    var nom = p.pestanya, entrada = p.valors || {};
+    var registres = [], resultat;
+    var lock = LockService.getDocumentLock();
+    lock.waitLock(20000);
+    try {
+      var sh = full_(nom), valors = sh.getDataRange().getValues(), cap = capcalera_(valors);
+      if (rolProtegit_(nom, entrada)) {
+        registres.push([u, 'Intent denegat: afegir fila protegida', nom, '', '', JSON.stringify(entrada)]);
+        throw errorPublic_('Els rols Administrador i Equip directiu només es poden afegir directament al full.', 'protegida');
+      }
+      var refs = {}, fila = {};
+      Object.keys(entrada).forEach(function (col) {
+        if (col === 'ID' || COLUMNES_NO_EDITABLES.indexOf(col) >= 0) return;
+        if (cap.indexOf(col) < 0) throw errorPublic_('A ' + nom + ' no hi ha la columna "' + col + '".', 'columna');
+        fila[col] = valida_(nom, col, entrada[col], refs);
+      });
+      var existents = {}, iId = cap.indexOf('ID');
+      for (var i = 1; i < valors.length; i++) existents[String(valors[i][iId])] = true;
+      var id = net(entrada.ID) || idAutomatic_(nom, fila, existents);
+      if (!id) throw errorPublic_('Cal indicar el codi (ID) de la fila nova.', 'id');
+      if (existents[id]) throw errorPublic_('Ja hi ha una fila amb el codi ' + id + ' a ' + nom + '.', 'id');
+      fila.ID = id;
+      if (!('Actiu' in fila)) fila.Actiu = true;
+      if (nom === 'Professorat' && fila['Naixement']) fila['Major de 55 a 1/9'] = majorDe55_(fila['Naixement']);
+      comprovaFila_(nom, fila);
+      fila['Darrera modificació'] = new Date(); fila['Modificat per'] = u.email; fila['Versió'] = 1;
+
+      var n = valors.length + 1;
+      sh.getRange(n, 1, 1, cap.length).setValues([cap.map(function (c) { return c in fila ? fila[c] : ''; })]);
+      columnesDe(nom).forEach(function (c) {
+        var j = cap.indexOf(c.nom);
+        if (c.tipus === 'bool' && j >= 0) sh.getRange(n, j + 1).insertCheckboxes().setValue(fila[c.nom] === true);
+      });
+      SpreadsheetApp.flush();
+      registres.push([u, 'Fila nova', nom, id, '', JSON.stringify(fila)]);
+      resultat = { fila: llegirFilaPerId_(nom, id) };
+    } finally {
+      lock.releaseLock();
+      registres.forEach(function (x) { registrar_.apply(null, x); });
+    }
+    return resultat;
   }
 };
+
+/* ---------------- Escriptura ---------------- */
+
+var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
+var PESTANYES_NO_EDITABLES = ['Registre'];
+var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-' };
+
+function comprovaEscriptura_(u, nom) {
+  if (!te_(u, 'Administrador')) throw errorPublic_('Només l\'administrador pot modificar dades.', 'permis');
+  if (!ESQUEMA[nom]) throw errorPublic_('Pestanya desconeguda: ' + nom, 'pestanya');
+  if (PESTANYES_NO_EDITABLES.indexOf(nom) >= 0) throw errorPublic_('La pestanya ' + nom + ' no es pot modificar.', 'no_editable');
+}
+
+function filaProtegida_(nom, f) { return nom === 'Correus' && ROLS_GESTIONATS_AL_FULL.indexOf(f.Rol) >= 0; }
+function rolProtegit_(nom, valors) { return nom === 'Correus' && ROLS_GESTIONATS_AL_FULL.indexOf(net(valors.Rol)) >= 0; }
+
+function full_(nom) {
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(nom);
+  if (!sh) throw errorPublic_('Al full no hi ha la pestanya "' + nom + '".', 'estructura');
+  return sh;
+}
+function capcalera_(valors) { return (valors[0] || []).map(function (c) { return String(c).trim(); }); }
+function filaObjecte_(cap, fila) { var o = {}; cap.forEach(function (c, j) { if (c) o[c] = fila[j]; }); return o; }
+
+/** Valida i converteix el valor d'una cel·la segons l'esquema. */
+function valida_(nom, col, valor, refs) {
+  var def = columnesDe(nom).filter(function (c) { return c.nom === col; })[0];
+  if (!def) throw errorPublic_('La columna "' + col + '" no és a l\'esquema de ' + nom + '.', 'columna');
+  var t = def.tipus, s = valor === null || valor === undefined ? '' : valor;
+  if (t === 'bool') return s === true || s === 'true';
+  if (t === 'num' || t === 'pct') {
+    if (String(s).trim() === '') return '';
+    var n = Number(String(s).replace(',', '.'));
+    if (isNaN(n)) throw errorPublic_(col + ': "' + s + '" no és un número.', 'valor');
+    if (n < (def.min || 0)) throw errorPublic_(col + ': ha de ser un número ≥ ' + (def.min || 0) + '.', 'valor');
+    if (def.llista && LLISTES[def.llista].indexOf(n) < 0)
+      throw errorPublic_(col + ': el valor ' + n + ' no és a la llista (' + LLISTES[def.llista].join(', ') + ').', 'valor');
+    return n;
+  }
+  if (t === 'data') {
+    if (String(s).trim() === '') return '';
+    var m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) throw errorPublic_(col + ': data no vàlida.', 'valor');
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  }
+  var txt = net(s);
+  if (txt && def.llista && LLISTES[def.llista].map(String).indexOf(txt) < 0)
+    throw errorPublic_(col + ': "' + txt + '" no és a la llista (' + LLISTES[def.llista].join(', ') + ').', 'valor');
+  if (txt && def.ref) {
+    var clau = def.ref + '|' + (def.refCol || 'ID');
+    if (!refs[clau]) {
+      refs[clau] = {};
+      llegirPestanya_(def.ref).files.forEach(function (f) { refs[clau][String(f[def.refCol || 'ID'])] = true; });
+    }
+    if (!refs[clau][txt]) throw errorPublic_(col + ': "' + txt + '" no existeix a la pestanya ' + def.ref + '.', 'valor');
+  }
+  if (col === 'Correu' || col === 'Correu biada') txt = txt.toLowerCase();
+  return txt;
+}
+
+/** Comprovacions que depenen de més d'una columna de la fila. */
+function comprovaFila_(nom, f) {
+  if (nom === 'Professorat' || nom === 'Professorat no actiu') {
+    if (f['Aplica reducció 55+'] === true) {
+      if (Number(f['Jornada']) !== 1) throw errorPublic_('La reducció de més de 55 anys només es pot aplicar amb jornada completa.', 'valor');
+      if (!majorDe55_(f['Naixement'])) throw errorPublic_('La reducció de més de 55 anys només es pot aplicar si té 55 anys o més a l\'inici de curs.', 'valor');
+    }
+  }
+  if (nom === 'Correus' && f.Rol === 'Cap de departament' && !net(f.Departament))
+    throw errorPublic_('Un cap de departament ha de tenir el departament indicat.', 'valor');
+}
+
+function configuracio_(clau, perDefecte) {
+  var f = llegirPestanya_('Configuració').files.filter(function (x) { return x.ID === clau; })[0];
+  return f && f.Valor !== '' && f.Valor !== undefined ? f.Valor : perDefecte;
+}
+
+function majorDe55_(naix) {
+  if (!naix) return false;
+  var d = naix instanceof Date ? naix : new Date(String(naix).slice(0, 10) + 'T00:00:00');
+  if (isNaN(d)) return false;
+  var ref = new Date(String(configuracio_('data_inici_curs', '')).slice(0, 10) + 'T00:00:00');
+  if (isNaN(ref)) { var ara = new Date(); ref = new Date(ara.getMonth() >= 8 ? ara.getFullYear() : ara.getFullYear() - 1, 8, 1); }
+  var e = ref.getFullYear() - d.getFullYear();
+  if (ref.getMonth() < d.getMonth() || (ref.getMonth() === d.getMonth() && ref.getDate() < d.getDate())) e--;
+  return e >= Number(String(configuracio_('edat_reduccio', '55')).replace(',', '.'));
+}
+
+function idAutomatic_(nom, f, existents) {
+  if (PREFIX_ID[nom]) {
+    var max = 0, pre = PREFIX_ID[nom];
+    Object.keys(existents).forEach(function (id) {
+      if (id.indexOf(pre) === 0) { var n = Number(id.slice(pre.length)); if (n > max) max = n; }
+    });
+    var amplada = pre === 'COR-' ? 3 : 4;
+    return pre + ('0000' + (max + 1)).slice(-amplada);
+  }
+  if (nom === 'Mòduls' && f['Cicle'] && f['Mòdul']) return f['Cicle'] + '-' + f['Mòdul'];
+  if (nom === 'Mòduls per grup' && f['Grup'] && f['Mòdul']) return f['Grup'] + '-' + f['Mòdul'];
+  if (nom === 'RAs' && f['Codi Generalitat'] && f['Mòdul'] && f['RA']) return f['Codi Generalitat'] + '-' + f['Mòdul'] + '-' + f['RA'];
+  return '';
+}
+
+function marcaControl_(sh, cap, n, u, versio) {
+  [['Darrera modificació', new Date()], ['Modificat per', u.email], ['Versió', versio]].forEach(function (x) {
+    var j = cap.indexOf(x[0]);
+    if (j >= 0) sh.getRange(n, j + 1).setValue(x[1]);
+  });
+}
+
+function iguals_(a, b) {
+  if (a instanceof Date && b instanceof Date) return a.getTime() === b.getTime();
+  if (a instanceof Date || b instanceof Date) return false;
+  return String(a) === String(b);
+}
+function mostra_(x) {
+  if (x instanceof Date) return Utilities.formatDate(x, Session.getScriptTimeZone(), 'dd/MM/yyyy');
+  return x === null || x === undefined ? '' : String(x);
+}
+
+function llegirFilaPerId_(nom, id) {
+  return llegirPestanya_(nom).files.filter(function (f) { return String(f.ID) === String(id); })[0] || null;
+}
+
+/** Descripció de les columnes (tipus, referències i llistes) perquè la web pugui fer desplegables i validar. */
+function esquemaPublic_(noms) {
+  var o = {};
+  noms.forEach(function (nom) {
+    if (!ESQUEMA[nom]) return;
+    o[nom] = columnesDe(nom).map(function (c) {
+      return { nom: c.nom, tipus: c.tipus, ref: c.ref || null, refCol: c.refCol || null, llista: c.llista || null, min: c.min, sensible: !!c.sensible };
+    });
+  });
+  return o;
+}
 
 /* ---------------- Autenticació ---------------- */
 

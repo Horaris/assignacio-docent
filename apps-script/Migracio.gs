@@ -549,6 +549,9 @@ function escriureLlistes_(ss) {
 
 function escriurePestanya_(ss, nom, files) {
   var cols = columnesDe(nom);
+  // transformar() genera les files amb les 5 columnes comunes al principi; l'esquema posa
+  // Darrera modificació, Modificat per i Versió al final: es reordenen aquí.
+  if (ESQUEMA[nom].comunes) files = files.map(function (r) { return r.slice(0, 2).concat(r.slice(5)).concat(r.slice(2, 5)); });
   var sh = ss.insertSheet(nom);
   var nFiles = Math.max(files.length + 1, 2);
   if (sh.getMaxRows() < nFiles + 50) sh.insertRowsAfter(sh.getMaxRows(), nFiles + 50 - sh.getMaxRows());
