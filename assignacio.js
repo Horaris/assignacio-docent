@@ -664,16 +664,16 @@
   var CAP_RESUM = ['Acrònim', 'Nom', 'Jornada', 'Places de càrrec',
     'Lectives base', 'Lectives càrrecs', 'Lectives aquí', 'Lectives altres dep.', 'Lectives disponibles',
     'Dedicació base', 'Dedicació càrrecs', 'Reunions', 'Dedicació disponible', 'Guàrdies',
-    'Centre base', 'Centre càrrecs', 'Centre disponible'];
+    'Puntuals al centre base', 'Puntuals al centre càrrecs', 'Puntuals al centre disponible'];
 
   function pintaResum(ctx, dep) {
     var r = docentsDelResum(ctx, dep);
     var t = el('table', { class: 'taula-resum' });
     t.appendChild(el('thead', {}, [
-      el('tr', {}, [el('th', { colspan: '4', text: '' }), el('th', { colspan: '5', class: 'grup-col', text: 'Hores lectives' }),
-        el('th', { colspan: '4', class: 'grup-col', text: 'Hores de dedicació' }), el('th', { class: 'grup-col', text: '' }), el('th', { colspan: '3', class: 'grup-col', text: 'Hores al centre' })]),
+      el('tr', {}, [el('th', { colspan: '4', text: '' }), el('th', { colspan: '5', class: 'grup-col', text: 'Hores lectives (0h-18h)' }),
+        el('th', { colspan: '5', class: 'grup-col', text: 'Hores de dedicació (19h-24h)' }), el('th', { colspan: '3', class: 'grup-col', text: 'Hores puntuals al centre (25h-30h)' })]),
       el('tr', {}, ['Docent', '', 'Jornada', 'Places de càrrec', 'Base', 'Càrrecs', 'Aquí', 'Altres', 'Disponibles', 'Base', 'Càrrecs', 'Reunió', 'Disponibles', 'Guàrdies', 'Base', 'Càrrecs', 'Disponibles']
-        .map(function (x, i) { return el('th', { class: i >= 4 ? 'n' + ([4, 9, 13, 14].indexOf(i) >= 0 ? ' sep' : '') : '', text: x }); }))
+        .map(function (x, i) { return el('th', { class: i >= 4 ? 'n' + ([4, 9, 14].indexOf(i) >= 0 ? ' sep' : '') : '', text: x }); }))
     ]));
     var cos = el('tbody');
     function afegeix(llista) {
@@ -707,7 +707,7 @@
     return el('tr', { class: classe || '' }, f.map(function (v, i) {
       if (i === 0) return el('td', { class: 'nom' }, [el('strong', { text: v })]);
       if (i < 4) return el('td', { class: i === 3 ? 'carrecs-cel' : 'suau', text: String(v) + (i === 1 && nota ? nota : ''), title: i === 3 ? String(v) : null });
-      return el('td', { class: 'n' + (v < 0 ? ' negatiu' : '') + (v === 0 ? ' zero' : '') + ([4, 9, 13, 14].indexOf(i) >= 0 ? ' sep' : ''), text: fmt(v) });
+      return el('td', { class: 'n' + (v < 0 ? ' negatiu' : '') + (v === 0 ? ' zero' : '') + ([4, 9, 14].indexOf(i) >= 0 ? ' sep' : ''), text: fmt(v) });
     }));
   }
 
