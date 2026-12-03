@@ -22,7 +22,9 @@
 
   /** Índexs que es recalculen cada vegada que es pinta. */
   function context() {
-    var cfg = config(), grups = perId('Grups'), moduls = perId('Mòduls'), deps = perId('Departaments');
+    var cfg = config(), grups = perId('Grups'), deps = perId('Departaments');
+    var moduls = {};
+    ['Mòduls', 'Matèries ESO', 'Matèries Batxillerat'].forEach(function (n) { files(n).forEach(function (f) { moduls[String(f.ID)] = f; }); });
     var mpg = files('Mòduls per grup');
     var depDe = {};                                        // 'grup|mòdul' → departament
     mpg.forEach(function (f) { depDe[f.Grup + '|' + f['Mòdul']] = f.Departament; });
@@ -333,6 +335,7 @@
   function pastillaBloc(ctx, g, codi, b, editable) {
     var aliena = String(b['Mòdul']) !== String(codi);       // bloc de desdoblament d'un altre mòdul que inclou aquest
     var parts = [el('span', { class: 'bloc-durada', text: fmt(num(b.Durada)) + ' h' })];
+    if (b.Dia) parts.push(el('span', { class: 'bloc-hora', title: b.Dia + ' de ' + (b.Inici || '') + ' a ' + (b.Final || ''), text: ({ Dilluns: 'Dl', Dimarts: 'Dt', Dimecres: 'Dc', Dijous: 'Dj', Divendres: 'Dv' }[b.Dia] || b.Dia) + ' ' + (b.Inici || '') }));
     if (b.Modalitat !== 'Sol') parts.push(el('span', { class: 'bloc-modalitat', text: b.Modalitat === 'Desdoblament' ? 'Desd.' : 'Codoc.' }));
     parts.push(docentXip(ctx, b['Docent 1'], g, b['Mòdul']));
     if (b['Espais 1']) parts.push(el('span', { class: 'bloc-espai', text: b['Espais 1'] }));
@@ -411,6 +414,7 @@
     var form = el('form', { class: 'modal', autocomplete: 'off' });
     form.appendChild(el('h3', {}, [xip(g, (ctx.grups[g] || {}).Cicle), ' ', el('span', { text: codi + ' · ' + (m ? m.Nom : '') })]));
     var esp = especialitatsModul(m);
+    if (b.Dia) form.appendChild(el('p', { class: 'ajuda', text: '🕘 Horari: ' + b.Dia + ' de ' + (b.Inici || '?') + ' a ' + (b.Final || '?') }));
     form.appendChild(el('p', { class: 'ajuda', text: 'Especialitats idònies: ' + (esp.length ? esp.join(', ') : 'cap definida') + ' · ' + fmt(num(m && m['Hores setmana'])) + ' h setmanals' }));
 
     var actual = num(b.Durada) || 1, maxim = Math.max(Math.ceil(num(m && m['Hores setmana'])), Math.ceil(actual), 1);
@@ -807,6 +811,7 @@
     departaments: function () { A = window.App; return departamentsVisibles(context()); },
     analisi: function (dep) { A = window.App; return analisiDepartament(context(), dep); },
     especialitatsModul: especialitatsModul,
+    materia: function (grup, codi) { A = window.App; return modulDe(context(), grup, codi); },
     obre: function (dep, sub) { vista.dep = dep; vista.sub = sub || 'assignacio'; window.App.canviaMode('assignacio'); }
   };
 })();

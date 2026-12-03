@@ -16,7 +16,7 @@
     arrel.innerHTML = '';
     var ctx = window.Assignacio.context(), acrs = A.estat.perfil.acronims || [];
     var moduls = {}, grups = {};
-    files('Mòduls').forEach(function (m) { moduls[m.ID] = m; });
+    ['Mòduls', 'Matèries ESO', 'Matèries Batxillerat'].forEach(function (n) { files(n).forEach(function (m) { moduls[m.ID] = m; }); });
     files('Grups').forEach(function (g) { grups[g.ID] = g; });
 
     if (nomesProfessorat()) arrel.appendChild(avisPublicats(ctx));
@@ -44,8 +44,8 @@
 
       // Classes
       var blocs = ctx.blocs.filter(function (b) { return String(b['Docent 1']) === acr || String(b['Docent 2']) === acr; })
-        .sort(function (a, b) { return (a.Grup + a['Mòdul']).localeCompare(b.Grup + b['Mòdul'], 'ca'); });
-      var tc = el('table', { class: 'taula-gestio' }, [el('thead', {}, [el('tr', {}, ['Grup', 'Mòdul', 'Hores', 'Modalitat', 'Amb', 'Espais'].map(function (x) { return el('th', { text: x, class: x === 'Hores' ? 'n' : null }); }))])]);
+        .sort(function (a, b) { return (dies(a) + a.Grup + a['Mòdul']).localeCompare(dies(b) + b.Grup + b['Mòdul'], 'ca'); });
+      var tc = el('table', { class: 'taula-gestio' }, [el('thead', {}, [el('tr', {}, ['Horari', 'Grup', 'Mòdul', 'Hores', 'Modalitat', 'Amb', 'Espais'].map(function (x) { return el('th', { text: x, class: x === 'Hores' ? 'n' : null }); }))])]);
       var cos = el('tbody');
       blocs.forEach(function (b) {
         var soc2 = String(b['Docent 2']) === acr;
@@ -53,14 +53,15 @@
         var g = grups[b.Grup], m = g ? moduls[g.Cicle + '-' + codi] : null;
         var company = soc2 ? b['Docent 1'] : b['Docent 2'];
         cos.appendChild(el('tr', {}, [
+          el('td', { class: 'id-petit', text: b.Dia ? b.Dia + ' ' + (b.Inici || '') + '–' + (b.Final || '') : '—' }),
           el('td', { text: b.Grup }), el('td', {}, [el('span', { class: 'id-petit', text: codi + ' ' }), m ? m.Nom : '']),
           el('td', { class: 'n', text: fmt(num(b.Durada)) }), el('td', { class: 'suau', text: b.Modalitat }),
           el('td', { text: b.Modalitat === 'Sol' ? '' : (company || '—') }),
           el('td', { class: 'suau', text: (soc2 && b.Modalitat === 'Desdoblament' ? b['Espais 2'] : b['Espais 1']) || '' })
         ]));
       });
-      if (!blocs.length) cos.appendChild(el('tr', {}, [el('td', { colspan: '6', class: 'buit', text: 'Encara no tens cap bloc de classe assignat (o el departament encara no l\'ha publicat).' })]));
-      else cos.appendChild(el('tr', { class: 'fila-total' }, [el('td', { colspan: '2', text: 'Total' }), el('td', { class: 'n', text: fmt(d.classes) }), el('td', { colspan: '3' })]));
+      if (!blocs.length) cos.appendChild(el('tr', {}, [el('td', { colspan: '7', class: 'buit', text: 'Encara no tens cap bloc de classe assignat (o el departament encara no l\'ha publicat).' })]));
+      else cos.appendChild(el('tr', { class: 'fila-total' }, [el('td', { colspan: '3', text: 'Total' }), el('td', { class: 'n', text: fmt(d.classes) }), el('td', { colspan: '3' })]));
       tc.appendChild(cos);
       arrel.appendChild(el('section', { class: 'seccio-meva' }, [el('h2', { text: 'Les meves classes' }), el('div', { class: 'gestio-taula' }, [tc])]));
 
@@ -81,6 +82,7 @@
     });
   }
 
+  function dies(b) { var i = ['Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres'].indexOf(b.Dia); return (i < 0 ? 9 : i) + (b.Inici || '99:99'); }
   function indicador(valor, text, tipus) {
     return el('div', { class: 'indicador ' + tipus }, [el('span', { class: 'valor', text: valor }), el('span', { class: 'text', text: text })]);
   }

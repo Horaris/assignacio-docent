@@ -35,8 +35,12 @@ var LLISTES = {
   'Modalitat': ['Sol', 'Desdoblament', 'Codocència'],
   'Tipus d\'espai': ['Taller', 'Aula de teoria', 'Laboratori', 'Altres'],
   'Rol': ['Administrador', 'Equip directiu', 'Coordinació', 'Cap de departament'],
-  'Torn': ['Matí', 'Tarda']
+  'Torn': ['Matí', 'Tarda'],
+  'Dia': ['Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres']
 };
+
+/** Pestanyes on es busquen les matèries d'un grup: FP (Mòduls) i ESO / Batxillerat. */
+var PESTANYES_MATERIES = ['Mòduls', 'Matèries ESO', 'Matèries Batxillerat'];
 
 var ESQUEMA = {
   'Configuració': { comunes: true, cols: [
@@ -95,7 +99,7 @@ var ESQUEMA = {
   ]},
   'Mòduls per grup': { comunes: true, cols: [
     { nom: 'Grup', tipus: 'text', ref: 'Grups' },
-    { nom: 'Mòdul', tipus: 'text', ref: 'Mòduls', refCol: 'Mòdul' },
+    { nom: 'Mòdul', tipus: 'text', ref: 'Mòduls', refCol: 'Mòdul', refAlt: ['Matèries ESO', 'Matèries Batxillerat'] },
     { nom: 'Departament', tipus: 'text', ref: 'Departaments' }
   ]},
   'Professorat': { comunes: true, cols: [
@@ -150,15 +154,35 @@ var ESQUEMA = {
   ]},
   'Blocs': { comunes: true, cols: [
     { nom: 'Grup', tipus: 'text', ref: 'Grups' },
-    { nom: 'Mòdul', tipus: 'text', ref: 'Mòduls', refCol: 'Mòdul' },
+    { nom: 'Mòdul', tipus: 'text', ref: 'Mòduls', refCol: 'Mòdul', refAlt: ['Matèries ESO', 'Matèries Batxillerat'] },
     { nom: 'Durada', tipus: 'num', min: 0 },
     { nom: 'Modalitat', tipus: 'text', llista: 'Modalitat' },
     { nom: 'Docent 1', tipus: 'text', ref: 'Professorat', refCol: 'Acrònim' },
-    { nom: 'Mòdul 1', tipus: 'text', ref: 'Mòduls', refCol: 'Mòdul' },
+    { nom: 'Mòdul 1', tipus: 'text', ref: 'Mòduls', refCol: 'Mòdul', refAlt: ['Matèries ESO', 'Matèries Batxillerat'] },
     { nom: 'Espais 1', tipus: 'text' },
     { nom: 'Docent 2', tipus: 'text', ref: 'Professorat', refCol: 'Acrònim' },
-    { nom: 'Mòdul 2', tipus: 'text', ref: 'Mòduls', refCol: 'Mòdul' },
-    { nom: 'Espais 2', tipus: 'text' }
+    { nom: 'Mòdul 2', tipus: 'text', ref: 'Mòduls', refCol: 'Mòdul', refAlt: ['Matèries ESO', 'Matèries Batxillerat'] },
+    { nom: 'Espais 2', tipus: 'text' },
+    { nom: 'Dia', tipus: 'text', llista: 'Dia' },
+    { nom: 'Inici', tipus: 'text' },
+    { nom: 'Final', tipus: 'text' }
+  ]},
+  'Matèries ESO': { comunes: true, colsDe: 'Mòduls' },
+  'Matèries Batxillerat': { comunes: true, colsDe: 'Mòduls' },
+  'Altres sessions': { comunes: true, cols: [
+    { nom: 'Dia', tipus: 'text', llista: 'Dia' },
+    { nom: 'Inici', tipus: 'text' },
+    { nom: 'Final', tipus: 'text' },
+    { nom: 'Tipus', tipus: 'text' },
+    { nom: 'Codi', tipus: 'text' },
+    { nom: 'Nom', tipus: 'text' },
+    { nom: 'Docent', tipus: 'text', ref: 'Professorat', refCol: 'Acrònim' },
+    { nom: 'Espai', tipus: 'text' },
+    { nom: 'Grup', tipus: 'text' }
+  ]},
+  'Franges horàries': { comunes: true, cols: [
+    { nom: 'Inici', tipus: 'text' },
+    { nom: 'Final', tipus: 'text' }
   ]},
   'Registre': { comunes: false, cols: [
     { nom: 'Data i hora', tipus: 'datahora' },
@@ -175,7 +199,8 @@ var ESQUEMA = {
 
 /** Ordre de les pestanyes al full. */
 var ORDRE_PESTANYES = [
-  'Configuració', 'Professorat', 'Càrrecs', 'Blocs', 'Mòduls per grup', 'Mòduls',
+  'Configuració', 'Professorat', 'Càrrecs', 'Blocs', 'Altres sessions', 'Mòduls per grup', 'Mòduls',
+  'Matèries ESO', 'Matèries Batxillerat', 'Franges horàries',
   'Grups', 'Cicles', 'Ensenyaments', 'Departaments', 'Reunions', 'Especialitats',
   'Espais', 'Correus', 'RAs', 'Professorat no actiu', 'Registre', 'Llistes'
 ];

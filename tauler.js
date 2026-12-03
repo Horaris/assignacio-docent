@@ -97,7 +97,9 @@
       A.estat.esquema[nom].forEach(function (def) {
         if (!def.ref || !A.estat.pestanyes[def.ref]) return;
         var valids = {};
-        files(def.ref).forEach(function (r) { var v = r[def.refCol || 'ID']; if (v !== '' && v != null) valids[String(v)] = true; });
+        [def.ref].concat(def.refAlt || []).forEach(function (n) {
+          files(n).forEach(function (r) { var v = r[def.refCol || 'ID']; if (v !== '' && v != null) valids[String(v)] = true; });
+        });
         files(nom).forEach(function (f) {
           var v = f[def.nom];
           if (v === '' || v == null) return;
@@ -116,11 +118,11 @@
     // 2. Mòduls per grup sense nom o sense hores, i departament diferent
     var grups = {}, moduls = {};
     files('Grups').forEach(function (g) { grups[g.ID] = g; });
-    files('Mòduls').forEach(function (m) { moduls[m.ID] = m; });
+    ['Mòduls', 'Matèries ESO', 'Matèries Batxillerat'].forEach(function (n) { files(n).forEach(function (m) { moduls[m.ID] = m; }); });
     files('Mòduls per grup').forEach(function (f) {
       var g = grups[f.Grup], m = g ? moduls[g.Cicle + '-' + f['Mòdul']] : null;
       if (!g) return;
-      if (!m) { afegeix('Mòdul sense dades', 'Mòduls per grup', f, f.Grup + ' ' + f['Mòdul'] + ': no hi ha el mòdul ' + g.Cicle + '-' + f['Mòdul'] + ' a Mòduls (sense nom ni hores)'); return; }
+      if (!m) { afegeix('Mòdul sense dades', 'Mòduls per grup', f, f.Grup + ' ' + f['Mòdul'] + ': no hi ha la matèria ' + g.Cicle + '-' + f['Mòdul'] + ' (sense nom ni hores)'); return; }
       if (!m.Nom) afegeix('Mòdul sense dades', 'Mòduls', m, m.ID + ': sense nom');
       if (!num(m['Hores setmana'])) afegeix('Mòdul sense dades', 'Mòduls', m, m.ID + ': sense hores setmanals');
       if (m.Departament && f.Departament && m.Departament !== f.Departament)

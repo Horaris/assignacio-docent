@@ -45,6 +45,7 @@ var ACCIONS = {
     var out = {};
     pestanyesVisibles_(u).forEach(function (nom) {
       if (nom === 'Registre') return;                       // es consulta amb l'acció "registre"
+      if (!SpreadsheetApp.getActiveSpreadsheet().getSheetByName(nom)) return;   // pestanya encara no creada
       var t = llegirPestanya_(nom);
       var cols = t.columnes.filter(function (c) { return potVeureColumna_(u, nom, c); });
       var files = filtraPerProfessorat_(u, nom, t.files);
@@ -455,6 +456,17 @@ function comprovaEscriptura_(u, nom) {
   if (PESTANYES_NO_EDITABLES.indexOf(nom) >= 0) throw errorPublic_('La pestanya ' + nom + ' no es pot modificar.', 'no_editable');
 }
 
+/** Una matèria (mòdul d'FP o matèria d'ESO / Batxillerat) pel cicle i el codi. */
+function materiaDe_(cicle, codi) {
+  var id = cicle + '-' + codi, ss = SpreadsheetApp.getActiveSpreadsheet();
+  for (var i = 0; i < PESTANYES_MATERIES.length; i++) {
+    if (!ss.getSheetByName(PESTANYES_MATERIES[i])) continue;
+    var f = llegirPestanya_(PESTANYES_MATERIES[i]).files.filter(function (x) { return String(x.ID) === id; })[0];
+    if (f) return f;
+  }
+  return null;
+}
+
 /** Error d'edició simultània amb qui i quan ho ha modificat. */
 function conflicte_(actual, que) {
   var qui = actual && actual['Modificat per'] ? String(actual['Modificat per']) : 'algú altre';
@@ -482,7 +494,7 @@ function suplanta_(real, email) {
 function filtraPerProfessorat_(u, nom, files) {
   if (!nomesProfessorat_(u)) return files;
   if (nom === 'Professorat') return files.filter(function (f) { return String(f['Correu biada']).toLowerCase() === u.email; });
-  if (nom === 'Càrrecs') return files.filter(function (f) { return u.acronims.indexOf(String(f.Docent)) >= 0; });
+  if (nom === 'Càrrecs' || nom === 'Altres sessions') return files.filter(function (f) { return u.acronims.indexOf(String(f.Docent)) >= 0; });
   if (nom === 'Blocs') {
     var publicats = {}, depDe = {};
     llegirPestanya_('Departaments').files.forEach(function (d) { if (d['Publicat al professorat'] === true) publicats[d.ID] = true; });
@@ -569,7 +581,11 @@ function valida_(nom, col, valor, refs) {
     var clau = def.ref + '|' + (def.refCol || 'ID');
     if (!refs[clau]) {
       refs[clau] = {};
-      llegirPestanya_(def.ref).files.forEach(function (f) { refs[clau][String(f[def.refCol || 'ID'])] = true; });
+      [def.ref].concat(def.refAlt || []).forEach(function (nomRef) {
+        var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(nomRef);
+        if (!sh) return;
+        llegirPestanya_(nomRef).files.forEach(function (f) { refs[clau][String(f[def.refCol || 'ID'])] = true; });
+      });
     }
     if (!refs[clau][txt]) throw errorPublic_(col + ': "' + txt + '" no existeix a la pestanya ' + def.ref + '.', 'valor');
   }
@@ -665,7 +681,7 @@ function validaBloc_(b) {
   if (LLISTES['Modalitat'].indexOf(modalitat) < 0) throw errorPublic_('Modalitat no vàlida: ' + modalitat, 'valor');
   if (modalitat !== 'Sol') {
     var g = llegirPestanya_('Grups').files.filter(function (f) { return String(f.ID) === grup; })[0];
-    var fm = g && llegirPestanya_('Mòduls').files.filter(function (f) { return String(f.ID) === g.Cicle + '-' + modul; })[0];
+    var fm = g && materiaDe_(g.Cicle, modul);
     var hd = fm ? Number(String(fm['Hores desdoblament assignades'] == null ? '' : fm['Hores desdoblament assignades']).replace(',', '.')) || 0 : 0;
     if (!(hd > 0)) throw errorPublic_('El mòdul ' + modul + ' no té hores de desdoblament o codocència assignades: només es pot fer en modalitat Sol.', 'valor');
   }
@@ -736,7 +752,7 @@ function idAutomatic_(nom, f, existents) {
     var amplada = pre === 'COR-' ? 3 : 4;
     return pre + ('0000' + (max + 1)).slice(-amplada);
   }
-  if (nom === 'Mòduls' && f['Cicle'] && f['Mòdul']) return f['Cicle'] + '-' + f['Mòdul'];
+  if (PESTANYES_MATERIES.indexOf(nom) >= 0 && f['Cicle'] && f['Mòdul']) return f['Cicle'] + '-' + f['Mòdul'];
   if (nom === 'Mòduls per grup' && f['Grup'] && f['Mòdul']) return f['Grup'] + '-' + f['Mòdul'];
   if (nom === 'RAs' && f['Codi Generalitat'] && f['Mòdul'] && f['RA']) return f['Codi Generalitat'] + '-' + f['Mòdul'] + '-' + f['RA'];
   return '';
@@ -772,7 +788,7 @@ function esquemaPublic_(noms) {
   noms.forEach(function (nom) {
     if (!ESQUEMA[nom]) return;
     o[nom] = columnesDe(nom).map(function (c) {
-      return { nom: c.nom, tipus: c.tipus, ref: c.ref || null, refCol: c.refCol || null, llista: c.llista || null, obert: LLISTES_OBERTES.indexOf(c.llista) >= 0, min: c.min, sensible: !!c.sensible };
+      return { nom: c.nom, tipus: c.tipus, ref: c.ref || null, refCol: c.refCol || null, refAlt: c.refAlt || null, llista: c.llista || null, obert: LLISTES_OBERTES.indexOf(c.llista) >= 0, min: c.min, sensible: !!c.sensible };
     });
   });
   return o;
@@ -854,8 +870,9 @@ function pestanyesVisibles_(u) {
   if (te_(u, 'Coordinació') || te_(u, 'Cap de departament'))
     return totes.filter(function (n) { return ['Registre', 'Correus'].indexOf(n) < 0; });
   // Professorat: de moment, només les dades de referència i la seva fitxa
-  return ['Configuració', 'Departaments', 'Especialitats', 'Ensenyaments', 'Cicles', 'Grups', 'Mòduls', 'Mòduls per grup', 'Espais', 'Professorat',
-    'Blocs', 'Càrrecs', 'Reunions'];
+  return ['Configuració', 'Departaments', 'Especialitats', 'Ensenyaments', 'Cicles', 'Grups', 'Mòduls', 'Matèries ESO', 'Matèries Batxillerat',
+    'Franges horàries', 'Mòduls per grup', 'Espais', 'Professorat',
+    'Blocs', 'Càrrecs', 'Reunions', 'Altres sessions'];
 }
 
 function potVeureColumna_(u, nomPestanya, col) {
