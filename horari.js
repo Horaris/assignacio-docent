@@ -216,7 +216,7 @@
     var senseHora = totes.filter(function (s) { return DIES.indexOf(s.dia) < 0 || s.ini == null || s.fi == null || s.fi <= s.ini; });
     var amb = totes.filter(function (s) { return senseHora.indexOf(s) < 0; });
     assignaColors(amb);
-    var caixes = fusiona(amb);
+    var caixes = parteixPerPatis(fusiona(amb));
 
     var full = el('div', { class: 'horari-full' });
     arrel.appendChild(full);
@@ -272,11 +272,54 @@
     return x;
   }
 
+  /* Esbarjos (patis): cap requadre no pot passar per sobre d'un pati */
+  var PATIS = [
+    { ini: 9 * 60 + 50, fi: 10 * 60 + 10, xarxa: 'eso', nom: 'Pati ESO i Batxillerat' },
+    { ini: 11 * 60, fi: 11 * 60 + 30, xarxa: 'fp', nom: 'Pati FP' },
+    { ini: 12 * 60, fi: 12 * 60 + 20, xarxa: 'eso', nom: 'Pati 2n i 3r d\'ESO' },
+    { ini: 12 * 60 + 20, fi: 12 * 60 + 40, xarxa: 'eso', nom: 'Pati 4t d\'ESO i Batxillerat' },
+    { ini: 17 * 60 + 45, fi: 18 * 60 + 15, xarxa: 'tarda', nom: 'Pati FP tarda' }
+  ];
+  /** A quina graella horària pertany una sessió: FP de matí (hores en punt i mitja), ESO/Batxillerat o tarda. */
+  function xarxaDe(s) {
+    if (s.ini >= 15 * 60) return 'tarda';
+    return s.ini % 30 === 0 && s.fi % 30 === 0 ? 'fp' : 'eso';
+  }
+  function parteixPerPatis(caixes) {
+    var res = [];
+    caixes.forEach(function (s) {
+      var x = xarxaDe(s);
+      var talls = PATIS.filter(function (p) { return p.xarxa === x && p.ini > s.ini && p.fi < s.fi; })
+        .sort(function (a, b) { return a.ini - b.ini; });
+      if (!talls.length) { res.push(s); return; }
+      var trossos = [], cur = s.ini;
+      talls.forEach(function (p) { if (p.ini > cur) trossos.push([cur, p.ini]); cur = Math.max(cur, p.fi); });
+      if (s.fi > cur) trossos.push([cur, s.fi]);
+      var total = trossos.reduce(function (a, t) { return a + t[1] - t[0]; }, 0);
+      trossos.forEach(function (t) {
+        res.push(Object.assign({}, s, { ini: t[0], fi: t[1], durada: total ? Math.round(s.durada * (t[1] - t[0]) / total * 100) / 100 : 0 }));
+      });
+    });
+    return res;
+  }
+
   function graella(caixes) {
     var min = Infinity, max = -Infinity;
     caixes.forEach(function (s) { min = Math.min(min, s.ini); max = Math.max(max, s.fi); });
     min = Math.floor(min / 60) * 60; max = Math.ceil(max / 60) * 60;
     var alt = (max - min) * PX_MIN;
+    var xarxes = {};
+    caixes.forEach(function (s) { if (s.fi - s.ini > 35) xarxes[xarxaDe(s)] = true; });
+    var bandes = [
+      { ini: 9 * 60 + 50, fi: 10 * 60 + 10, xarxa: 'eso', nom: 'Pati ESO i Batxillerat' },
+      { ini: 11 * 60, fi: 11 * 60 + 30, xarxa: 'fp', nom: 'Pati FP' },
+      { ini: 12 * 60, fi: 12 * 60 + 40, xarxa: 'eso', nom: 'Pati 2n i 3r d\'ESO (12:00–12:20) · 4t d\'ESO i Batxillerat (12:20–12:40)' },
+      { ini: 17 * 60 + 45, fi: 18 * 60 + 15, xarxa: 'tarda', nom: 'Pati FP tarda' }
+    ];
+    var patisVisibles = bandes.filter(function (p) {
+      return xarxes[p.xarxa] && p.ini >= min && p.fi <= max
+        && caixes.some(function (s) { return s.fi <= p.ini; }) && caixes.some(function (s) { return s.ini >= p.fi; });
+    });
 
     var g = el('div', { class: 'horari-graella' });
     // Columna d'hores
@@ -296,6 +339,12 @@
         var l = el('div', { class: 'horari-linia' }); l.style.top = (t - min) * PX_MIN + 'px'; cos.appendChild(l);
         var m2 = el('div', { class: 'horari-linia mitja' }); m2.style.top = (t + 30 - min) * PX_MIN + 'px'; cos.appendChild(m2);
       }
+      patisVisibles.forEach(function (p) {
+        if (p.fi <= min || p.ini >= max) return;
+        var band = el('div', { class: 'horari-pati', title: p.nom + ' (' + hora(p.ini) + '–' + hora(p.fi) + ')' }, [el('span', { text: 'pati' })]);
+        band.style.top = (p.ini - min) * PX_MIN + 'px'; band.style.height = (p.fi - p.ini) * PX_MIN + 'px';
+        cos.appendChild(band);
+      });
       var v = caixes.filter(function (s) { return s.dia === dia; });
       carrils(v);
       v.forEach(function (s) { cos.appendChild(caixa(s, min)); });
