@@ -38,6 +38,19 @@
     return Math.round(d * minutsSessio(b) / 60 * 100) / 100;
   }
 
+  function esTutoria(s) {
+    var t = String(s.Tipus || ''), c = String(s.Codi || '');
+    return t === 'Tutoria' || (!t && /^(TUT|T[12][A-Z]{2}_|EO10[_-]T)/i.test(c));
+  }
+  /** Hores d'una sessió d'"Altres sessions" (mateix criteri que els blocs: matí pels minuts reals, tarda segons l'opció). */
+  function horesSessio(s, cfg) {
+    var i = minutsDe(s.Inici), f = minutsDe(s.Final);
+    if (i == null || f == null || f <= i) return 0;
+    if (f - i <= 35) return 0.5;
+    if (i >= INICI_TARDA && sessio55(cfg)) return 1;
+    return Math.round((f - i) / 60 * 100) / 100;
+  }
+
   /** Índexs que es recalculen cada vegada que es pinta. */
   function context() {
     var cfg = config(), grups = perId('Grups'), deps = perId('Departaments');
@@ -114,8 +127,17 @@
         d.franjesCompartides = (d.franjesCompartides || 0) + exces;
       });
     });
+    // Tutoria de grup (sessions de tipus Tutoria a "Altres sessions"): és lectiva. Es suma a les hores lectives de càrrecs.
+    files('Altres sessions').forEach(function (s) {
+      var d = docents[String(s.Docent || '')];
+      if (!d || !esTutoria(s)) return;
+      var h = horesSessio(s, cfg);
+      d.tutoria = (d.tutoria || 0) + h;
+      d.cLect += h;
+    });
     Object.keys(docents).forEach(function (a) {
       var d = docents[a];
+      d.tutoria = d.tutoria || 0;
       d.lectOcupades = d.classes + d.cLect;
       d.lectDisp = d.lect - d.lectOcupades;
       d.pendL = d.lectDisp;
@@ -443,7 +465,7 @@
     var altres = Object.keys(ctx.docents).map(function (a) { return ctx.docents[a]; })
       .filter(function (d) { return (d.deps || [d.dep]).indexOf(dep) < 0 && d.perDep[dep]; });
     var taula = el('table', { class: 'resum' }, [el('thead', {}, [el('tr', {}, [
-      th('Docent'), th('LectL.', 'Hores lectives de la jornada'), th('DedL.', 'Hores de dedicació lectiva (càrrecs)'),
+      th('Docent'), th('LectL.', 'Hores lectives de la jornada'), th('DedL.', 'Hores de dedicació lectiva (càrrecs i tutoria de grup)'),
       th('AsigL.', 'Hores de classe adjudicades (tots els departaments)'), th('PendL.', 'Hores lectives pendents d\'adjudicar = LectL. − DedL. − AsigL.'),
       th('Ded.', 'Hores de dedicació no lectiva (càrrecs + reunió de departament)'), th('Guàrd.', 'Guàrdies = horari fix (24 h amb jornada completa) − AsigL. − DedL. − Ded.')
     ])])]);
@@ -742,7 +764,7 @@
       d.centre, d.cCentre, d.centreDisp];
   }
   var CAP_RESUM = ['Acrònim', 'Nom', 'Jornada', 'Places de càrrec',
-    'Lectives base', 'Lectives càrrecs', 'Lectives aquí', 'Lectives altres dep.', 'Lectives disponibles',
+    'Lectives base', 'Lectives càrrecs i tutoria', 'Lectives aquí', 'Lectives altres dep.', 'Lectives disponibles',
     'Dedicació base', 'Dedicació càrrecs', 'Reunions', 'Dedicació disponible', 'Guàrdies',
     'Puntuals al centre base', 'Puntuals al centre càrrecs', 'Puntuals al centre disponible'];
 
@@ -883,7 +905,7 @@
     pinta: pinta,
     context: function () { A = window.App; return context(); },
     clustersCompartits: clustersCompartits, horesCadena: horesCadena,
-    horesDocent: function (b) { A = window.App; return horesDocent(b); }, sessio55: function () { A = window.App; return sessio55(); },
+    horesDocent: function (b) { A = window.App; return horesDocent(b); }, horesSessio: function (x) { A = window.App; return horesSessio(x); }, sessio55: function () { A = window.App; return sessio55(); },
     progres: function (on, text) { A = window.App; progres(on, text); },
     depActual: function () { return vista.dep; },
     departaments: function () { A = window.App; return departamentsVisibles(context()); },

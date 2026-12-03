@@ -56,7 +56,7 @@
 
   /** Totes les sessions d'un docent, ja normalitzades. */
   function sessions(ctx, acr) {
-    var llista = [], s55 = window.Assignacio.sessio55();
+    var llista = [];
     ctx.blocs.forEach(function (b) {
       var es1 = String(b['Docent 1']) === acr, es2 = String(b['Docent 2']) === acr;
       if (!es1 && !es2) return;
@@ -77,7 +77,7 @@
       llista.push({
         tipus: tipusDe(s), id: s.ID, dia: s.Dia, ini: ini, fi: fi,
         codi: String(s.Codi || ''), nom: String(s.Nom || ''), grup: String(s.Grup || ''), espais: String(s.Espai || ''),
-        durada: ini != null && fi != null ? (fi - ini <= 35 ? 0.5 : (s55 && ini >= 15 * 60 ? 1 : Math.round((fi - ini) / 60 * 100) / 100)) : 0
+        durada: window.Assignacio.horesSessio(s)
       });
     });
     return llista;
@@ -228,7 +228,7 @@
       else if (s.tipus === 'Guàrdia') hores.guardia += s.durada;
       else if (s.tipus === 'Reunió') hores.reunio += s.durada;
       else if (s.tipus === 'Càrrec o dedicació') hores.carrec += s.durada;
-      else hores.altres += s.durada;
+      else if (s.tipus !== 'Tutoria') hores.altres += s.durada;
     });
     var lectives = d.classes + d.cLect;
     var estatLect = lectives > d.lect + 0.01 ? 'passa' : lectives < d.lect - 0.01 ? 'falta' : 'ok';
@@ -240,13 +240,15 @@
       el('div', { class: 'horari-lectives ' + estatLect }, [
         el('div', { class: 'hl-valor' }, [el('strong', { text: fmt(lectives) }), el('span', { text: ' / ' + fmt(d.lect) + ' h' })]),
         el('div', { class: 'hl-text', text: 'Hores lectives' }),
-        el('div', { class: 'hl-detall', text: 'Classes ' + fmt(d.classes) + ' h' + (d.cLect ? ' + càrrecs lectius ' + fmt(d.cLect) + ' h' : '') })
+        el('div', { class: 'hl-detall', text: 'Classes ' + fmt(d.classes) + ' h'
+          + (d.tutoria ? ' + tutoria ' + fmt(d.tutoria) + ' h' : '')
+          + (d.cLect - d.tutoria > 0.001 ? ' + càrrecs lectius ' + fmt(d.cLect - d.tutoria) + ' h' : '') })
       ]),
       el('div', { class: 'horari-resum' }, [
         resum(fmt(hores.guardia) + ' h', 'guàrdia', TIPUS['Guàrdia']),
         resum(fmt(hores.reunio) + ' h', 'reunions', TIPUS['Reunió']),
         resum(fmt(hores.carrec) + ' h', 'càrrecs i dedicacions', TIPUS['Càrrec o dedicació']),
-        hores.altres ? resum(fmt(hores.altres) + ' h', 'tutories i pla lector', TIPUS['Pla lector']) : null
+        hores.altres ? resum(fmt(hores.altres) + ' h', 'pla lector i altres', TIPUS['Pla lector']) : null
       ])
     ]));
 
