@@ -670,8 +670,9 @@
     var r = docentsDelResum(ctx, dep);
     var t = el('table', { class: 'taula-resum' });
     t.appendChild(el('thead', {}, [
-      el('tr', {}, [el('th', { colspan: '4', text: '' }), el('th', { colspan: '5', class: 'grup-col', text: 'Hores lectives (0h-18h)' }),
-        el('th', { colspan: '5', class: 'grup-col', text: 'Hores de dedicació (19h-24h)' }), el('th', { colspan: '3', class: 'grup-col', text: 'Hores puntuals al centre (25h-30h)' })]),
+      el('tr', {}, [el('th', { colspan: '4', text: '' }), el('th', { colspan: '5', class: 'grup-col amb-ajuda', text: 'Hores lectives (' + franja(ctx, 'jornada_1', 0) + ')', title: titolFranja(ctx, 0) }),
+        el('th', { colspan: '5', class: 'grup-col amb-ajuda', text: 'Hores de dedicació (' + franja(ctx, 'jornada_1', 1) + ')', title: titolFranja(ctx, 1) }),
+        el('th', { colspan: '3', class: 'grup-col amb-ajuda', text: 'Hores puntuals al centre (' + franja(ctx, 'jornada_1', 2) + ')', title: titolFranja(ctx, 2) })]),
       el('tr', {}, ['Docent', '', 'Jornada', 'Places de càrrec', 'Base', 'Càrrecs', 'Aquí', 'Altres', 'Disponibles', 'Base', 'Càrrecs', 'Reunió', 'Disponibles', 'Guàrdies', 'Base', 'Càrrecs', 'Disponibles']
         .map(function (x, i) { return el('th', { class: i >= 4 ? 'n' + ([4, 9, 14].indexOf(i) >= 0 ? ' sep' : '') : '', text: x }); }))
     ]));
@@ -699,9 +700,20 @@
     }
     t.appendChild(cos);
     return el('div', { class: 'resum-dep' }, [
+      el('p', { class: 'nota-franges', text: 'Les franges horàries dels títols (0h-18h, 19h-24h, 25h-30h) són per a una jornada completa. Passa el ratolí per sobre de cada títol per veure les de mitja jornada, 3/4 de jornada i reducció 55+.' }),
       el('p', { class: 'ajuda', text: 'Disponibles = base − càrrecs − classes (lectives) i base − càrrecs − reunió (dedicació). Guàrdies = horari fix − classes − càrrecs − reunió. En vermell, les xifres negatives.' }),
       el('div', { class: 'resum-desplacable' }, [t])
     ]);
+  }
+  /** Franja horària d'un tipus d'hores: 0 lectives, 1 dedicació, 2 centre. */
+  function franja(ctx, k, i) {
+    var l = num(ctx.cfg[k + '_lectives']), d = num(ctx.cfg[k + '_dedicacio']), c = num(ctx.cfg[k + '_centre']);
+    var ini = [0, l + 1, l + d + 1][i], fi = [l, l + d, l + d + c][i];
+    return fmt(ini) + 'h-' + fmt(fi) + 'h';
+  }
+  function titolFranja(ctx, i) {
+    return [['jornada_1', 'Jornada completa'], ['reduccio55', 'Jornada completa amb reducció 55+'], ['jornada_075', '3/4 de jornada'], ['jornada_05', 'Mitja jornada']]
+      .map(function (x) { return x[1] + ': ' + franja(ctx, x[0], i); }).join('\n');
   }
   function trResum(f, nota, classe) {
     return el('tr', { class: classe || '' }, f.map(function (v, i) {
