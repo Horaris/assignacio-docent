@@ -511,14 +511,16 @@
     var doc;
     if (c.Docent) doc = el('span', { class: 'docent ' + (act[String(c.Docent)] ? 'neutre' : 'no-idoni'), title: d ? d.nom : 'No és al professorat actiu', text: c.Docent });
     else doc = el('span', { class: 'docent buit', text: c['Text original'] ? '⚠ ' + c['Text original'] : 'sense docent' });
-    var celDoc = el('td', { class: 'nom' }, [doc, d ? el('span', { class: 'suau', text: ' ' + d.nom.split(' ')[0] }) : null]);
+    var fp = c.Docent ? act[String(c.Docent)] : null;
+    var celDoc = el('td', { class: 'nom' }, [doc, fp ? el('span', { class: 'nom-docent', text: ' ' + [fp.Nom, fp['Cognom 1']].filter(Boolean).join(' ') }) : null]);
     if (c['Plaça mare']) celDoc.appendChild(el('span', { class: 'herencia', title: 'El docent és el de la plaça ' + c['Plaça mare'] + (perId[c['Plaça mare']] ? ' (' + perId[c['Plaça mare']]['Càrrec'] + ')' : ''), text: ' ⤷ ' + c['Plaça mare'] }));
     var total = d ? el('td', { class: 'suau total-docent', title: d.carrecs.map(function (x) { return x.ID + ' ' + x['Càrrec'] + ' (L ' + fmt(num(x['Hores lectives'])) + ', D ' + fmt(num(x['Hores dedicació'])) + ', C ' + fmt(num(x['Hores centre'])) + ')'; }).join('\n'),
       text: 'L ' + fmt(d.cLect) + ' · D ' + fmt(d.cDed) + ' · C ' + fmt(d.cCentre) + ' · pend. ' + fmt(d.pendL) }) : el('td');
     if (d && d.pendL < 0) total.classList.add('negatiu');
     function h(k) { var v = num(c[k]); return el('td', { class: 'n' + (v ? '' : ' zero'), text: c[k] === '' || c[k] == null ? '' : fmt(v) }); }
     var tr = el('tr', { class: 'clicable' + (inc ? ' fila-incidencia' : ''), title: inc || 'Clica per modificar' }, [
-      el('td', { class: 'id-petit', text: c.ID }), el('td', { text: c['Càrrec'] || '' }), el('td', { class: 'suau', text: c['Nom a la llegenda'] || '' }),
+      el('td', { class: 'id-petit', text: c.ID }), el('td', { class: 'retallat', text: c['Càrrec'] || '', title: c['Càrrec'] || null }),
+      el('td', { class: 'suau retallat', text: c['Nom a la llegenda'] || '', title: c['Nom a la llegenda'] || null }),
       el('td', { class: 'suau', text: c['Acrònim horari'] || '' }), h('Hores lectives'), h('Hores dedicació'), h('Hores centre'), celDoc, total
     ]);
     tr.addEventListener('click', function () { editorPlaca(c); });
