@@ -74,11 +74,10 @@
         d.perDep[dep] = (d.perDep[dep] || 0) + num(b.Durada);
       });
     });
-    // Franja compartida: blocs del mateix docent que comparteixen hora (setmanes alternes, mòduls que s'alternen)
-    // compten una sola vegada per al docent.
+    // Blocs del mateix docent que coincideixen en dia i hora (s'alternen per setmanes o dies, o van junts):
+    // el temps compartit compta una sola vegada per al docent.
     var perDocent = {};
     blocs.forEach(function (b) {
-      if (b['Franja compartida'] !== true) return;
       [b['Docent 1'], b['Docent 2']].forEach(function (a) {
         if (a && docents[String(a)]) (perDocent[String(a)] = perDocent[String(a)] || []).push(b);
       });
@@ -391,7 +390,6 @@
   function pastillaBloc(ctx, g, codi, b, editable) {
     var aliena = String(b['Mòdul']) !== String(codi);       // bloc de desdoblament d'un altre mòdul que inclou aquest
     var parts = [el('span', { class: 'bloc-durada', text: fmt(num(b.Durada)) + ' h' })];
-    if (b['Franja compartida'] === true) parts.push(el('span', { class: 'bloc-hora', title: 'Franja compartida: setmanes alternes o mòduls que s\'alternen', text: '⇆' }));
     if (b.Dia) parts.push(el('span', { class: 'bloc-hora', title: b.Dia + ' de ' + (b.Inici || '') + ' a ' + (b.Final || ''), text: ({ Dilluns: 'Dl', Dimarts: 'Dt', Dimecres: 'Dc', Dijous: 'Dj', Divendres: 'Dv' }[b.Dia] || b.Dia) + ' ' + (b.Inici || '') }));
     if (b.Modalitat !== 'Sol') parts.push(el('span', { class: 'bloc-modalitat', text: b.Modalitat === 'Desdoblament' ? 'Desd.' : 'Codoc.' }));
     parts.push(docentXip(ctx, b['Docent 1'], g, b['Mòdul']));
@@ -511,10 +509,6 @@
     var explicacio = el('p', { class: 'ajuda' });
     form.appendChild(explicacio);
 
-    var compartida = el('input', { type: 'checkbox' });
-    compartida.checked = b['Franja compartida'] === true;
-    form.appendChild(el('label', { class: 'interruptor franja-compartida', title: 'Marca-ho quan el docent no fa aquests blocs alhora: setmanes alternes o mòduls que s\'alternen en la mateixa franja.' },
-      [compartida, ' Franja compartida (setmanes alternes o mòduls que s\'alternen): les hores coincidents compten una sola vegada per al docent']));
 
     var accions = el('div', { class: 'accions' });
     var desa = el('button', { type: 'submit', class: 'boto', text: nou ? 'Afegeix el bloc' : 'Desa' });
@@ -554,8 +548,7 @@
         Grup: g, 'Mòdul': codi, Durada: durada.value, Modalitat: estatEd.modalitat,
         'Docent 1': v1.valor, 'Espais 1': estatEd.espais1.join('; '),
         'Docent 2': v2.valor, 'Espais 2': estatEd.modalitat === 'Desdoblament' ? estatEd.espais2.join('; ') : '',
-        'Mòdul 2': estatEd.modalitat === 'Desdoblament' ? selMod2.value : '',
-        'Franja compartida': compartida.checked
+        'Mòdul 2': estatEd.modalitat === 'Desdoblament' ? selMod2.value : ''
       };
       envia('desaBloc', { id: nou ? '' : b.ID, versio: nou ? '' : b['Versió'], bloc: bloc }, nou ? 'Bloc afegit' : 'Bloc desat');
     });

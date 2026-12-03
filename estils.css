@@ -490,18 +490,33 @@ button.bloc:hover { border-color: var(--accent); background: #f2f7fd; }
 .llegenda-h { color: var(--suau); font-variant-numeric: tabular-nums; }
 
 @media print {
-  @page { size: A4 landscape; margin: 8mm; }
-  body { background: #fff; font-size: 12px; }
-  .barra, .barra-suplantacio, #modes, #presencia, #avisos, .no-imprimir, .toasts { display: none !important; }
-  .horari-full { border: 0; box-shadow: none; padding: 0; zoom: .7; }
-  .horari-marc { overflow: visible; }
-  .horari-graella { min-width: 0; }
-  .horari-bloc, .horari-cap, .horari-resum-xip, .llegenda-mostra { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  @page { size: A4 portrait; margin: 8mm; }
+  body { background: #fff; }
+  .barra, .barra-suplantacio, #modes, #presencia, #avisos, .no-imprimir, .toasts, .carregant { display: none !important; }
+  main { padding: 0; max-width: none; }
+  .horari-full { border: 0; box-shadow: none; padding: 0; }
+  .horari-bloc, .horari-cap, .horari-resum-xip, .llegenda-mostra, .horari-lectives { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .horari-bloc:hover { transform: none; box-shadow: none; }
-  .horari-llegenda { break-inside: avoid; }
 }
+/* Disposició d'impressió (s'aplica també en pantalla mentre s'imprimeix, per poder mesurar) */
+body.imprimint-horari .horari-full { width: 1000px; border: 0; box-shadow: none; padding: 0; }
+body.imprimint-horari .horari-marc { overflow: visible; padding-bottom: 4px; }
+body.imprimint-horari .horari-graella { min-width: 0; }
+body.imprimint-horari .llegenda-graella { grid-template-columns: repeat(2, 1fr); }
 .hb-nom { font-size: 10px; opacity: .85; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 100%; }
 .horari-bloc.compacte .hb-nom { display: none; }
 .horari-marc { padding-bottom: 10px; }
 .llegenda-claus { margin: 0 0 4px; font-size: 11.5px; color: var(--suau); }
 .franja-compartida { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; margin: 4px 0 10px; }
+
+.horari-titol { align-items: stretch; }
+.horari-lectives { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 6px 18px;
+  border-radius: 12px; border: 2px solid var(--verd); background: var(--verd-fons); color: var(--verd); min-width: 190px; }
+.horari-lectives.falta { border-color: var(--taronja); background: var(--taronja-fons); color: var(--taronja); }
+.horari-lectives.passa { border-color: var(--vermell); background: var(--vermell-fons); color: var(--vermell); }
+.hl-valor strong { font-size: 30px; line-height: 1; }
+.hl-valor span { font-size: 15px; font-weight: 600; }
+.hl-text { font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: .6px; }
+.hl-detall { font-size: 11px; color: var(--suau); }
+.horari-resum { align-content: center; justify-content: flex-end; max-width: 520px; }
+.horari-dep { margin: 4px 0 0 2px; }
