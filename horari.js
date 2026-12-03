@@ -68,7 +68,7 @@
         tipus: 'Classe', id: b.ID, dia: b.Dia, ini: minuts(b.Inici), fi: minuts(b.Final),
         codi: String(codi || ''), nom: m ? m.Nom : '', grup: String(b.Grup || ''), espais: String(espais || ''),
         modalitat: b.Modalitat || 'Sol', amb: b.Modalitat === 'Sol' ? '' : String((es2 ? b['Docent 1'] : b['Docent 2']) || ''),
-        durada: num(b.Durada), clauColor: String(b.Grup) + '|' + codi
+        durada: num(b.Durada), clauColor: String(b.Grup) + '|' + codi, compartida: b['Franja compartida'] === true
       });
     });
     files('Altres sessions').forEach(function (s) {
@@ -95,10 +95,36 @@
 
   /** Agrupa sessions consecutives idèntiques (mateix codi, grup, espai i tipus) en un sol requadre. */
   function fusiona(llista) {
+    // 0) Franja compartida: blocs marcats que se solapen (setmanes alternes, mòduls que s'alternen) → un sol requadre
+    var marcats = llista.filter(function (s) { return s.tipus === 'Classe' && s.compartida; });
+    var resta = llista.filter(function (s) { return marcats.indexOf(s) < 0; });
+    var perDiaM = {};
+    marcats.forEach(function (s) { (perDiaM[s.dia] = perDiaM[s.dia] || []).push(s); });
+    Object.keys(perDiaM).forEach(function (dia) {
+      var v = perDiaM[dia].sort(function (a, b) { return a.ini - b.ini; }), c = null, cs = [];
+      v.forEach(function (s) {
+        if (c && s.ini < c.fi) { c.v.push(s); c.fi = Math.max(c.fi, s.fi); }
+        else { c = { v: [s], fi: s.fi }; cs.push(c); }
+      });
+      cs.forEach(function (c) {
+        if (c.v.length === 1) { resta.push(c.v[0]); return; }
+        var o = Object.assign({}, c.v[0], { codis: [], grups: [], espaisL: [], alterna: true });
+        c.v.forEach(function (s) {
+          if (o.codis.indexOf(s.codi) < 0) o.codis.push(s.codi);
+          if (s.grup && o.grups.indexOf(s.grup) < 0) o.grups.push(s.grup);
+          s.espais.split(/;\s*/).forEach(function (e) { if (e && o.espaisL.indexOf(e) < 0) o.espaisL.push(e); });
+        });
+        o.fi = c.fi; o.espais = o.espaisL.join('; ');
+        o.durada = window.Assignacio.horesCadena(c.v.map(function (s) { return { i: s.ini, f: s.fi, d: s.durada }; }));
+        o.amb = ''; o.modalitat = 'Sol';
+        resta.push(o);
+      });
+    });
+    llista = resta;
     // 1) Agrupaments: el mateix docent amb diversos grups/mòduls alhora i a la mateixa aula → un sol requadre
     var claus = {}, base = [];
     llista.forEach(function (s) {
-      if (s.tipus !== 'Classe') { base.push(Object.assign({}, s)); return; }
+      if (s.tipus !== 'Classe' || s.alterna) { base.push(Object.assign({}, s)); return; }
       var k = s.dia + '|' + s.ini + '|' + s.espais.replace(/\s+/g, '').toUpperCase();
       var o = claus[k];
       if (!o) { o = claus[k] = Object.assign({}, s, { codis: [s.codi], grups: s.grup ? [s.grup] : [] }); base.push(o); return; }
@@ -108,6 +134,7 @@
       if (!o.amb && s.amb) { o.amb = s.amb; o.modalitat = s.modalitat; }
     });
     base.forEach(function (o) { if (o.codis) { o.codi = o.codis.join(' / '); o.grup = o.grups.join(' · '); } });
+    base.forEach(function (o) { if (o.alterna) o.agrupat = false; });
     llista = base;
     var perDia = {};
     llista.forEach(function (s) { (perDia[s.dia] = perDia[s.dia] || []).push(s); });
@@ -296,6 +323,7 @@
     if (s.grup) linies.push(el('span', { class: 'hb-grup', text: s.grup }));
     if (s.espais) linies.push(el('span', { class: 'hb-aula', text: '📍 ' + s.espais.replace(/;\s*/g, ' · ') }));
     if (s.agrupat) linies.push(el('span', { class: 'hb-extra', text: '🔗 grups junts' }));
+    if (s.alterna) linies.push(el('span', { class: 'hb-extra', text: '⇆ s\'alternen' }));
     if (s.tipus === 'Classe' && s.modalitat !== 'Sol') {
       linies.push(el('span', { class: 'hb-extra', text: (s.modalitat === 'Codocència' ? '👥 amb ' : '⇄ desdobla amb ') + (s.amb || '—') }));
     }
@@ -308,6 +336,7 @@
       (s.codi ? s.codi + ' · ' : '') + (s.nom || (TIPUS[s.tipus] || {}).etiqueta || ''),
       s.grup ? 'Grup: ' + s.grup : '', s.espais ? 'Espai: ' + s.espais : '',
       s.tipus === 'Classe' && s.modalitat !== 'Sol' ? s.modalitat + (s.amb ? ' amb ' + s.amb : '') : '',
+      s.alterna ? 'Franja compartida: aquests blocs s\'alternen (setmanes alternes o segons el dia); compten una sola vegada' : '',
       s.agrupat ? 'Agrupament: diversos grups o mòduls alhora a la mateixa aula' : '',
       s.solapa ? '⚠ Coincideix amb una altra sessió' : ''].filter(Boolean).join('\n');
     return b;
@@ -327,7 +356,7 @@
       return ordre.indexOf(a.tipus) - ordre.indexOf(b.tipus) || a.codi.localeCompare(b.codi, 'ca');
     });
     var sec = el('section', { class: 'horari-llegenda' }, [el('h3', { text: 'Llegenda' }),
-      el('p', { class: 'llegenda-claus', text: 'CO = codocència (dos docents a la mateixa aula) · DS = desdoblament (el grup es parteix) · 🔗 = diversos grups o mòduls alhora · 📍 = aula · Les sessions ratllades no són classes.' })]);
+      el('p', { class: 'llegenda-claus', text: 'CO = codocència (dos docents a la mateixa aula) · DS = desdoblament (el grup es parteix) · 🔗 = diversos grups o mòduls alhora · ⇆ = blocs que s\'alternen en la mateixa franja · 📍 = aula · Les sessions ratllades no són classes.' })]);
     var tipusActual = null, llistaEl = null;
     items.forEach(function (o) {
       if (o.tipus !== tipusActual) {

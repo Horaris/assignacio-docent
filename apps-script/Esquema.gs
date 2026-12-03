@@ -165,7 +165,8 @@ var ESQUEMA = {
     { nom: 'Espais 2', tipus: 'text' },
     { nom: 'Dia', tipus: 'text', llista: 'Dia' },
     { nom: 'Inici', tipus: 'text' },
-    { nom: 'Final', tipus: 'text' }
+    { nom: 'Final', tipus: 'text' },
+    { nom: 'Franja compartida', tipus: 'bool' }
   ]},
   'Matèries ESO': { comunes: true, colsDe: 'Mòduls' },
   'Matèries Batxillerat': { comunes: true, colsDe: 'Mòduls' },

@@ -74,6 +74,28 @@
         d.perDep[dep] = (d.perDep[dep] || 0) + num(b.Durada);
       });
     });
+    // Franja compartida: blocs del mateix docent que comparteixen hora (setmanes alternes, mòduls que s'alternen)
+    // compten una sola vegada per al docent.
+    var perDocent = {};
+    blocs.forEach(function (b) {
+      if (b['Franja compartida'] !== true) return;
+      [b['Docent 1'], b['Docent 2']].forEach(function (a) {
+        if (a && docents[String(a)]) (perDocent[String(a)] = perDocent[String(a)] || []).push(b);
+      });
+    });
+    Object.keys(perDocent).forEach(function (a) {
+      var d = docents[a];
+      clustersCompartits(perDocent[a]).forEach(function (c) {
+        var exces = c.suma - c.hores;
+        if (exces <= 0) return;
+        d.classes -= exces;
+        c.blocs.forEach(function (b) {
+          var dep = depDe[b.Grup + '|' + b['Mòdul']] || '?';
+          d.perDep[dep] = (d.perDep[dep] || 0) - exces * num(b.Durada) / c.suma;
+        });
+        d.franjesCompartides = (d.franjesCompartides || 0) + exces;
+      });
+    });
     Object.keys(docents).forEach(function (a) {
       var d = docents[a];
       d.lectOcupades = d.classes + d.cLect;
@@ -85,6 +107,40 @@
       d.centreDisp = d.centre - d.cCentre;
     });
     return { cfg: cfg, grups: grups, moduls: moduls, deps: deps, mpg: mpg, depDe: depDe, docents: docents, blocs: blocs };
+  }
+
+  function minutsDe(h) { var m = String(h == null ? '' : h).trim().match(/^(\d{1,2})[:.h](\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : null; }
+  /** Agrupa per dia els blocs que se solapen i calcula les hores reals que ocupen (una sola vegada). */
+  function clustersCompartits(llista) {
+    var perDia = {}, res = [];
+    llista.forEach(function (b) {
+      var i = minutsDe(b.Inici), f = minutsDe(b.Final);
+      if (!b.Dia || i == null || f == null || f <= i) return;
+      (perDia[b.Dia] = perDia[b.Dia] || []).push({ b: b, i: i, f: f });
+    });
+    Object.keys(perDia).forEach(function (dia) {
+      var v = perDia[dia].sort(function (x, y) { return x.i - y.i; }), c = null;
+      v.forEach(function (x) {
+        if (c && x.i < c.f) { c.v.push(x); c.f = Math.max(c.f, x.f); }
+        else { c = { v: [x], i: x.i, f: x.f }; res.push(c); }
+      });
+    });
+    return res.filter(function (c) { return c.v.length > 1; }).map(function (c) {
+      var suma = 0;
+      c.v.forEach(function (x) { suma += num(x.b.Durada); });
+      var hores = horesCadena(c.v.map(function (x) { return { i: x.i, f: x.f, d: num(x.b.Durada) }; }));
+      return { dia: c.v[0].b.Dia, blocs: c.v.map(function (x) { return x.b; }), suma: suma, hores: Math.min(hores, suma) };
+    });
+  }
+  /** Hores reals del docent en una franja compartida: la cadena de blocs no solapats amb més hores. */
+  function horesCadena(items) {
+    var v = items.slice().sort(function (a, b) { return a.f - b.f; }), millor = [];
+    v.forEach(function (x, k) {
+      var prev = 0;
+      for (var j = k - 1; j >= 0; j--) if (v[j].f <= x.i) { prev = millor[j]; break; }
+      millor[k] = Math.max(k ? millor[k - 1] : 0, prev + x.d);
+    });
+    return v.length ? millor[v.length - 1] : 0;
   }
 
   function modulDe(ctx, grup, codi) {
@@ -335,6 +391,7 @@
   function pastillaBloc(ctx, g, codi, b, editable) {
     var aliena = String(b['Mòdul']) !== String(codi);       // bloc de desdoblament d'un altre mòdul que inclou aquest
     var parts = [el('span', { class: 'bloc-durada', text: fmt(num(b.Durada)) + ' h' })];
+    if (b['Franja compartida'] === true) parts.push(el('span', { class: 'bloc-hora', title: 'Franja compartida: setmanes alternes o mòduls que s\'alternen', text: '⇆' }));
     if (b.Dia) parts.push(el('span', { class: 'bloc-hora', title: b.Dia + ' de ' + (b.Inici || '') + ' a ' + (b.Final || ''), text: ({ Dilluns: 'Dl', Dimarts: 'Dt', Dimecres: 'Dc', Dijous: 'Dj', Divendres: 'Dv' }[b.Dia] || b.Dia) + ' ' + (b.Inici || '') }));
     if (b.Modalitat !== 'Sol') parts.push(el('span', { class: 'bloc-modalitat', text: b.Modalitat === 'Desdoblament' ? 'Desd.' : 'Codoc.' }));
     parts.push(docentXip(ctx, b['Docent 1'], g, b['Mòdul']));
@@ -454,6 +511,11 @@
     var explicacio = el('p', { class: 'ajuda' });
     form.appendChild(explicacio);
 
+    var compartida = el('input', { type: 'checkbox' });
+    compartida.checked = b['Franja compartida'] === true;
+    form.appendChild(el('label', { class: 'interruptor franja-compartida', title: 'Marca-ho quan el docent no fa aquests blocs alhora: setmanes alternes o mòduls que s\'alternen en la mateixa franja.' },
+      [compartida, ' Franja compartida (setmanes alternes o mòduls que s\'alternen): les hores coincidents compten una sola vegada per al docent']));
+
     var accions = el('div', { class: 'accions' });
     var desa = el('button', { type: 'submit', class: 'boto', text: nou ? 'Afegeix el bloc' : 'Desa' });
     var cancel = el('button', { type: 'button', class: 'boto boto-secundari', text: 'Cancel·la' });
@@ -492,7 +554,8 @@
         Grup: g, 'Mòdul': codi, Durada: durada.value, Modalitat: estatEd.modalitat,
         'Docent 1': v1.valor, 'Espais 1': estatEd.espais1.join('; '),
         'Docent 2': v2.valor, 'Espais 2': estatEd.modalitat === 'Desdoblament' ? estatEd.espais2.join('; ') : '',
-        'Mòdul 2': estatEd.modalitat === 'Desdoblament' ? selMod2.value : ''
+        'Mòdul 2': estatEd.modalitat === 'Desdoblament' ? selMod2.value : '',
+        'Franja compartida': compartida.checked
       };
       envia('desaBloc', { id: nou ? '' : b.ID, versio: nou ? '' : b['Versió'], bloc: bloc }, nou ? 'Bloc afegit' : 'Bloc desat');
     });
@@ -806,6 +869,7 @@
     },
     pinta: pinta,
     context: function () { A = window.App; return context(); },
+    clustersCompartits: clustersCompartits, horesCadena: horesCadena,
     progres: function (on, text) { A = window.App; progres(on, text); },
     depActual: function () { return vista.dep; },
     departaments: function () { A = window.App; return departamentsVisibles(context()); },

@@ -708,6 +708,7 @@ function validaBloc_(b) {
     'Docent 1': docent(b['Docent 1'], 'Docent 1'), 'Espais 1': llistaEspais(b['Espais 1'], 'Espais 1'),
     'Docent 2': '', 'Mòdul 2': '', 'Espais 2': ''
   };
+  if ('Franja compartida' in b) out['Franja compartida'] = b['Franja compartida'] === true;
   if (modalitat !== 'Sol') {
     out['Docent 2'] = docent(b['Docent 2'], 'Docent 2');
     out['Espais 2'] = modalitat === 'Desdoblament' ? llistaEspais(b['Espais 2'], 'Espais 2') : '';
