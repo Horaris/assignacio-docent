@@ -20,18 +20,22 @@
     return c;
   }
 
-  /** TRUE (per defecte): les sessions de tarda (55 min) compten com 1 h. FALSE: compten pels minuts reals. El matí no canvia. */
+  /** TRUE (per defecte): les sessions de tarda (55 min) compten com 1 h. FALSE: pels minuts reals. Al matí sempre compten els minuts reals. */
   function sessio55(cfg) { return String((cfg || config()).sessio_55_com_1h == null ? 'TRUE' : (cfg || config()).sessio_55_com_1h).toUpperCase() !== 'FALSE'; }
   var INICI_TARDA = 15 * 60;
-  /** Minuts que compta una sessió del bloc: al matí sempre 1 h; a la tarda, 55 min. */
+  function esTarda(b) { var i = minutsDe(b.Inici); return i != null && i >= INICI_TARDA; }
+  /** Minuts reals d'una sessió del bloc: 60 a l'horari d'FP de matí (hores en punt o i mitja), 55 a la resta. */
   function minutsSessio(b) {
-    var i = minutsDe(b.Inici);
-    return i != null && i >= INICI_TARDA ? 55 : 60;
+    var i = minutsDe(b.Inici), f = minutsDe(b.Final);
+    if (i == null || f == null) return 60;
+    if (i >= INICI_TARDA) return 55;
+    return i % 30 === 0 && f % 30 === 0 ? 60 : 55;
   }
-  /** Hores que el bloc compta per al docent. */
+  /** Hores que el bloc compta per al docent: al matí pels minuts reals; a la tarda, segons l'opció de Configuració. */
   function horesDocent(b, cfg) {
     var d = num(b.Durada);
-    return sessio55(cfg) ? d : Math.round(d * minutsSessio(b) / 60 * 100) / 100;
+    if (esTarda(b) && sessio55(cfg)) return d;
+    return Math.round(d * minutsSessio(b) / 60 * 100) / 100;
   }
 
   /** Índexs que es recalculen cada vegada que es pinta. */

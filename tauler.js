@@ -193,8 +193,8 @@
     var caixa = el('div', { class: 'opcio-global' }, [
       el('label', { class: 'interruptor' }, [chk, el('strong', { text: ' Les sessions de tarda (55 minuts) compten com 1 hora' })]),
       el('span', { class: 'suau', text: actiu
-        ? ' Ara: cada sessió de tarda compta 1 h sencera per al professorat. Al matí, cada sessió compta sempre 1 h.'
-        : ' Ara: les sessions de tarda compten pels minuts reals (55 min = 0,92 h). Al matí, cada sessió compta sempre 1 h.' }),
+        ? ' Ara: cada sessió de tarda compta 1 h sencera per al professorat. Al matí, les sessions compten sempre pels minuts reals (55 min = 0,92 h; 60 min = 1 h).'
+        : ' Ara: les sessions de tarda compten pels minuts reals (55 min = 0,92 h). Al matí, les sessions compten sempre pels minuts reals (55 min = 0,92 h; 60 min = 1 h).' }),
       !admin ? el('span', { class: 'suau', text: ' Només l\'administrador ho pot canviar.' }) : null,
       admin && !fila ? el('span', { class: 'suau', text: ' Falta la fila sessio_55_com_1h a Configuració.' }) : null
     ]);
