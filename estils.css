@@ -527,3 +527,4 @@ body.imprimint-horari .llegenda-graella { grid-template-columns: repeat(2, 1fr);
   border-top: 1px dashed #d5dbe3; border-bottom: 1px dashed #d5dbe3; display: flex; align-items: center; justify-content: flex-end; pointer-events: auto; }
 .horari-pati span { font-size: 9px; color: var(--molt-suau); padding-right: 4px; text-transform: uppercase; letter-spacing: .5px; }
 @media print { .horari-pati { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+.hb-ini, .hb-fi { background: inherit; padding: 0 2px; border-radius: 3px; z-index: 1; }
