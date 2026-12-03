@@ -287,12 +287,13 @@
     var potTauler = !!(window.Tauler && window.Tauler.disponible());
     var potMeva = !!(window.Meva && window.Meva.disponible());
     var potRegistre = !!(window.Registre && window.Registre.disponible());
+    var potHorari = !!(window.Horari && window.Horari.disponible());
     var disponibles = { tauler: potTauler, dades: true, assignacio: potAssignar, professorat: potGestionar, carrecs: potGestionar,
-      meva: potMeva, registre: potRegistre };
+      meva: potMeva, registre: potRegistre, horari: potHorari };
     Array.prototype.forEach.call(document.querySelectorAll('.mode'), function (b) {
       b.hidden = !disponibles[b.getAttribute('data-mode')];
     });
-    $('modes').hidden = !(potAssignar || potGestionar || potTauler || potMeva || potRegistre);
+    $('modes').hidden = !(potAssignar || potGestionar || potTauler || potMeva || potRegistre || potHorari);
     if (!estat.mode || !disponibles[estat.mode]) estat.mode = potAssignar ? 'assignacio' : potMeva ? 'meva' : 'dades';
     canviaMode(estat.mode);
     iniciaPresencia();
@@ -443,6 +444,7 @@
     if (mode === 'tauler' && window.Tauler) window.Tauler.pinta();
     if (mode === 'meva' && window.Meva) window.Meva.pinta();
     if (mode === 'registre' && window.Registre) window.Registre.pinta();
+    if (mode === 'horari' && window.Horari) window.Horari.pinta();
     if (estat.token && temporitzadorPresencia) enviaPresencia();
   }
 

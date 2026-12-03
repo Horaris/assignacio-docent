@@ -432,3 +432,75 @@ button.bloc:hover { border-color: var(--accent); background: #f2f7fd; }
 .taula-registre tr.fila-suplantada td { background: #fffaf0; }
 @media (max-width: 900px) { .franges { grid-template-columns: 1fr; } }
 .bloc-hora { font-size: 10.5px; color: var(--suau); background: #eef1f5; border-radius: 4px; padding: 0 4px; font-variant-numeric: tabular-nums; }
+
+/* ---------- Horari setmanal ---------- */
+.horari-eines { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.horari-eines select { min-width: 260px; }
+.horari-full { background: #fff; border: 1px solid var(--vora); border-radius: 12px; padding: 18px 20px 22px; box-shadow: 0 1px 3px rgba(20,30,50,.05); }
+.horari-titol { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+.horari-titol h2 { margin: 0; font-size: 20px; color: var(--blau); }
+.horari-resum { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.horari-resum-xip { border: 1px solid var(--vora); border-radius: 999px; padding: 3px 10px; font-size: 12px; background: #fff; }
+.horari-resum-xip.classe { background: var(--blau); border-color: var(--blau); color: #fff; }
+.horari-dep { font-size: 12px; color: var(--suau); margin-left: 4px; }
+.horari-marc { overflow-x: auto; }
+.horari-graella { display: grid; grid-template-columns: 52px repeat(5, minmax(120px, 1fr)); min-width: 700px; }
+.horari-cap { height: 34px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px;
+  color: var(--blau); background: var(--blau-clar); border-bottom: 2px solid var(--accent); }
+.horari-dia .horari-cap { border-left: 1px solid #fff; }
+.horari-dia:nth-child(2) .horari-cap { border-top-left-radius: 8px; }
+.horari-dia:last-child .horari-cap { border-top-right-radius: 8px; }
+.horari-cos { position: relative; }
+.horari-dia .horari-cos { border-left: 1px solid var(--vora); background: #fcfdfe; }
+.horari-dia:last-child .horari-cos { border-right: 1px solid var(--vora); }
+.horari-dia:nth-child(odd) .horari-cos { background: #f8fafc; }
+.horari-hora { position: absolute; right: 8px; transform: translateY(-50%); font-size: 11px; color: var(--molt-suau); font-variant-numeric: tabular-nums; }
+.horari-hora:first-child { transform: none; }
+.horari-linia { position: absolute; left: 0; right: 0; border-top: 1px solid #e6eaf0; }
+.horari-linia.mitja { border-top: 1px dashed #eef1f5; }
+.horari-bloc { position: absolute; border: 1px solid; border-left-width: 5px; border-radius: 7px; overflow: hidden;
+  display: flex; flex-direction: column; justify-content: center; padding: 2px 6px; font-size: 11px; line-height: 1.25;
+  box-shadow: 0 1px 2px rgba(20,30,50,.08); transition: transform .08s, box-shadow .08s; cursor: default; }
+.horari-bloc:hover { z-index: 5; transform: scale(1.02); box-shadow: 0 4px 12px rgba(20,30,50,.18); }
+.horari-bloc.tipus-altre { background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.45) 0 6px, transparent 6px 12px); }
+.horari-bloc.solapa { outline: 2px solid var(--vermell); outline-offset: -1px; }
+.hb-ini, .hb-fi { position: absolute; left: 5px; font-size: 10px; font-weight: 600; opacity: .8; font-variant-numeric: tabular-nums; }
+.hb-ini { top: 2px; } .hb-fi { bottom: 2px; }
+.hb-mod { position: absolute; top: 2px; right: 4px; font-size: 9px; font-weight: 700; padding: 0 4px; border-radius: 4px;
+  background: var(--vora, #999); color: #fff; letter-spacing: .3px; }
+.hb-centre { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 1px; padding: 12px 0; }
+.hb-titol { font-weight: 800; font-size: 12.5px; letter-spacing: .2px; }
+.hb-grup { font-weight: 600; }
+.hb-aula, .hb-extra { font-size: 10.5px; opacity: .9; }
+.horari-bloc.compacte .hb-centre { padding: 0 0 0 30px; flex-direction: row; flex-wrap: wrap; justify-content: center; column-gap: 6px; }
+.horari-bloc.compacte .hb-fi { display: none; }
+.horari-bloc.compacte .hb-ini { top: 50%; transform: translateY(-50%); }
+.horari-bloc.compacte .hb-aula, .horari-bloc.compacte .hb-extra { display: none; }
+.horari-bloc.mini .hb-titol { font-size: 10.5px; }
+.horari-bloc.mini .hb-grup { font-size: 10px; }
+.horari-avis { margin: 12px 0 0; }
+.horari-llegenda { margin-top: 20px; border-top: 1px solid var(--vora); padding-top: 10px; }
+.horari-llegenda h3 { margin: 0 0 6px; font-size: 15px; color: var(--blau); }
+.horari-llegenda h4 { margin: 12px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; color: var(--suau); }
+.llegenda-graella { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 4px 18px; }
+.llegenda-item { display: grid; grid-template-columns: 16px auto 1fr auto; gap: 8px; align-items: center; font-size: 12px; padding: 2px 0; }
+.llegenda-mostra { width: 16px; height: 16px; border-radius: 4px; border: 1px solid; border-left-width: 4px; }
+.llegenda-codi { font-weight: 700; font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; }
+.llegenda-nom { color: var(--text); }
+.llegenda-h { color: var(--suau); font-variant-numeric: tabular-nums; }
+
+@media print {
+  @page { size: A4 landscape; margin: 8mm; }
+  body { background: #fff; font-size: 12px; }
+  .barra, .barra-suplantacio, #modes, #presencia, #avisos, .no-imprimir, .toasts { display: none !important; }
+  .horari-full { border: 0; box-shadow: none; padding: 0; zoom: .7; }
+  .horari-marc { overflow: visible; }
+  .horari-graella { min-width: 0; }
+  .horari-bloc, .horari-cap, .horari-resum-xip, .llegenda-mostra { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .horari-bloc:hover { transform: none; box-shadow: none; }
+  .horari-llegenda { break-inside: avoid; }
+}
+.hb-nom { font-size: 10px; opacity: .85; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 100%; }
+.horari-bloc.compacte .hb-nom { display: none; }
+.horari-marc { padding-bottom: 10px; }
+.llegenda-claus { margin: 0 0 4px; font-size: 11.5px; color: var(--suau); }

@@ -4,15 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Assignació docent · INS Miquel Biada</title>
-  <link rel="stylesheet" href="estils.css?v=20261203m">
-  <script src="config.js?v=20261203m"></script>
+  <link rel="stylesheet" href="estils.css?v=20261204a">
+  <script src="config.js?v=20261204a"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="app.js?v=20261203m" defer></script>
-  <script src="assignacio.js?v=20261203m" defer></script>
-  <script src="gestio.js?v=20261203m" defer></script>
-  <script src="tauler.js?v=20261203m" defer></script>
-  <script src="meva.js?v=20261203m" defer></script>
-  <script src="registre.js?v=20261203m" defer></script>
+  <script src="app.js?v=20261204a" defer></script>
+  <script src="assignacio.js?v=20261204a" defer></script>
+  <script src="gestio.js?v=20261204a" defer></script>
+  <script src="tauler.js?v=20261204a" defer></script>
+  <script src="meva.js?v=20261204a" defer></script>
+  <script src="horari.js?v=20261204a" defer></script>
+  <script src="registre.js?v=20261204a" defer></script>
 </head>
 <body>
   <header class="barra">
@@ -43,6 +44,7 @@
       <div id="avisos"></div>
       <nav id="modes" class="modes" hidden>
         <button class="mode" type="button" data-mode="meva">Les meves hores</button>
+        <button class="mode" type="button" data-mode="horari">Horari</button>
         <button class="mode" type="button" data-mode="tauler">Tauler</button>
         <button class="mode" type="button" data-mode="assignacio">Assignació de mòduls</button>
         <button class="mode" type="button" data-mode="professorat">Professorat</button>
@@ -53,6 +55,7 @@
       <div id="presencia" class="presencia" hidden></div>
 
       <div id="vista-meva" class="vista" hidden></div>
+      <div id="vista-horari" class="vista" hidden></div>
       <div id="vista-registre" class="vista" hidden></div>
       <div id="vista-tauler" class="vista" hidden></div>
       <div id="vista-assignacio" class="vista" hidden></div>
