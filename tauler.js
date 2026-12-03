@@ -43,6 +43,8 @@
       ])
     ]));
 
+    arrel.appendChild(opcioSessions55());
+
     // Taula de departaments
     var t = el('table', { class: 'taula-gestio taula-tauler' }, [el('thead', {}, [el('tr', {}, [
       th('Departament'), th('Mòduls', null, 'n'), th('Hores', 'Hores setmanals de tots els mòduls', 'n'), th('Assignades', null, 'n'), th('Pendents', 'Hores que falten per assignar', 'n'),
@@ -178,6 +180,38 @@
     t.appendChild(cos);
     sec.appendChild(el('div', { class: 'gestio-taula' }, [t]));
     return sec;
+  }
+
+  /** Opció global (només l'administrador la pot canviar): com compten les sessions de 55 minuts. */
+  function opcioSessions55() {
+    var fila = files('Configuració').filter(function (f) { return f.ID === 'sessio_55_com_1h'; })[0];
+    var admin = te('Administrador');
+    var actiu = window.Assignacio.sessio55();
+    var chk = el('input', { type: 'checkbox' });
+    chk.checked = actiu;
+    chk.disabled = !admin || !fila;
+    var caixa = el('div', { class: 'opcio-global' }, [
+      el('label', { class: 'interruptor' }, [chk, el('strong', { text: ' Les sessions de 55 minuts compten com 1 hora' })]),
+      el('span', { class: 'suau', text: actiu
+        ? ' Ara: cada sessió d\'ESO, Batxillerat i de tarda compta 1 h sencera per al professorat.'
+        : ' Ara: les sessions compten pels minuts reals (55 min = 0,92 h).' }),
+      !admin ? el('span', { class: 'suau', text: ' Només l\'administrador ho pot canviar.' }) : null,
+      admin && !fila ? el('span', { class: 'suau', text: ' Falta la fila sessio_55_com_1h a Configuració.' }) : null
+    ]);
+    chk.addEventListener('change', function () {
+      chk.disabled = true;
+      A.carregant(true, 'Desant…');
+      A.api('desa', { pestanya: 'Configuració', id: fila.ID, versio: fila['Versió'], canvis: { Valor: chk.checked ? 'TRUE' : 'FALSE' } }).then(function (r) {
+        A.carregant(false);
+        A.substitueixFila('Configuració', fila, r.fila);
+        A.toast(chk.checked ? 'Les sessions de 55 min compten com 1 h' : 'Les sessions compten pels minuts reals', 'ok');
+        pinta();
+      }).catch(function (e) {
+        A.carregant(false); chk.checked = !chk.checked; chk.disabled = false;
+        A.toast(e && e.message ? e.message : String(e), 'error');
+      });
+    });
+    return caixa;
   }
 
   window.Tauler = {

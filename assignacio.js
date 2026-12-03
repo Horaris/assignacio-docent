@@ -20,6 +20,20 @@
     return c;
   }
 
+  /** TRUE (per defecte): les sessions de 55 min compten com 1 h. FALSE: compten pels minuts reals. */
+  function sessio55(cfg) { return String((cfg || config()).sessio_55_com_1h == null ? 'TRUE' : (cfg || config()).sessio_55_com_1h).toUpperCase() !== 'FALSE'; }
+  /** Minuts reals d'una sessió del bloc: 60 a l'horari d'FP de matí (hores en punt o i mitja), 55 a la resta. */
+  function minutsSessio(b) {
+    var i = minutsDe(b.Inici), f = minutsDe(b.Final);
+    if (i == null || f == null) return 60;
+    return i % 30 === 0 && f % 30 === 0 ? 60 : 55;
+  }
+  /** Hores que el bloc compta per al docent. */
+  function horesDocent(b, cfg) {
+    var d = num(b.Durada);
+    return sessio55(cfg) ? d : Math.round(d * minutsSessio(b) / 60 * 100) / 100;
+  }
+
   /** Índexs que es recalculen cada vegada que es pinta. */
   function context() {
     var cfg = config(), grups = perId('Grups'), deps = perId('Departaments');
@@ -67,11 +81,12 @@
     var blocs = files('Blocs');
     blocs.forEach(function (b) {
       var dep = depDe[b.Grup + '|' + b['Mòdul']] || '?';
+      var hd = horesDocent(b, cfg);
       [b['Docent 1'], b['Docent 2']].forEach(function (a) {
         var d = docents[String(a || '')];
         if (!d) return;
-        d.classes += num(b.Durada);
-        d.perDep[dep] = (d.perDep[dep] || 0) + num(b.Durada);
+        d.classes += hd;
+        d.perDep[dep] = (d.perDep[dep] || 0) + hd;
       });
     });
     // Blocs del mateix docent que coincideixen en dia i hora (s'alternen per setmanes o dies, o van junts):
@@ -84,13 +99,13 @@
     });
     Object.keys(perDocent).forEach(function (a) {
       var d = docents[a];
-      clustersCompartits(perDocent[a]).forEach(function (c) {
+      clustersCompartits(perDocent[a], function (b) { return horesDocent(b, cfg); }).forEach(function (c) {
         var exces = c.suma - c.hores;
-        if (exces <= 0) return;
+        if (exces <= 0.001) return;
         d.classes -= exces;
         c.blocs.forEach(function (b) {
           var dep = depDe[b.Grup + '|' + b['Mòdul']] || '?';
-          d.perDep[dep] = (d.perDep[dep] || 0) - exces * num(b.Durada) / c.suma;
+          d.perDep[dep] = (d.perDep[dep] || 0) - exces * horesDocent(b, cfg) / c.suma;
         });
         d.franjesCompartides = (d.franjesCompartides || 0) + exces;
       });
@@ -110,7 +125,8 @@
 
   function minutsDe(h) { var m = String(h == null ? '' : h).trim().match(/^(\d{1,2})[:.h](\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : null; }
   /** Agrupa per dia els blocs que se solapen i calcula les hores reals que ocupen (una sola vegada). */
-  function clustersCompartits(llista) {
+  function clustersCompartits(llista, horesFn) {
+    horesFn = horesFn || function (b) { return num(b.Durada); };
     var perDia = {}, res = [];
     llista.forEach(function (b) {
       var i = minutsDe(b.Inici), f = minutsDe(b.Final);
@@ -126,8 +142,8 @@
     });
     return res.filter(function (c) { return c.v.length > 1; }).map(function (c) {
       var suma = 0;
-      c.v.forEach(function (x) { suma += num(x.b.Durada); });
-      var hores = horesCadena(c.v.map(function (x) { return { i: x.i, f: x.f, d: num(x.b.Durada) }; }));
+      c.v.forEach(function (x) { suma += horesFn(x.b); });
+      var hores = horesCadena(c.v.map(function (x) { return { i: x.i, f: x.f, d: horesFn(x.b) }; }));
       return { dia: c.v[0].b.Dia, blocs: c.v.map(function (x) { return x.b; }), suma: suma, hores: Math.min(hores, suma) };
     });
   }
@@ -863,6 +879,7 @@
     pinta: pinta,
     context: function () { A = window.App; return context(); },
     clustersCompartits: clustersCompartits, horesCadena: horesCadena,
+    horesDocent: function (b) { A = window.App; return horesDocent(b); }, sessio55: function () { A = window.App; return sessio55(); },
     progres: function (on, text) { A = window.App; progres(on, text); },
     depActual: function () { return vista.dep; },
     departaments: function () { A = window.App; return departamentsVisibles(context()); },

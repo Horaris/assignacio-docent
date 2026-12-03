@@ -520,3 +520,6 @@ body.imprimint-horari .llegenda-graella { grid-template-columns: repeat(2, 1fr);
 .hl-detall { font-size: 11px; color: var(--suau); }
 .horari-resum { align-content: center; justify-content: flex-end; max-width: 520px; }
 .horari-dep { margin: 4px 0 0 2px; }
+.opcio-global { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: #fff; border: 1px solid var(--vora);
+  border-radius: var(--radi); padding: 10px 14px; margin: 0 0 14px; font-size: 13px; }
+.opcio-global .suau { color: var(--suau); }

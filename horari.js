@@ -56,7 +56,7 @@
 
   /** Totes les sessions d'un docent, ja normalitzades. */
   function sessions(ctx, acr) {
-    var llista = [];
+    var llista = [], s55 = window.Assignacio.sessio55();
     ctx.blocs.forEach(function (b) {
       var es1 = String(b['Docent 1']) === acr, es2 = String(b['Docent 2']) === acr;
       if (!es1 && !es2) return;
@@ -68,7 +68,7 @@
         tipus: 'Classe', id: b.ID, dia: b.Dia, ini: minuts(b.Inici), fi: minuts(b.Final),
         codi: String(codi || ''), nom: m ? m.Nom : '', grup: String(b.Grup || ''), espais: String(espais || ''),
         modalitat: b.Modalitat || 'Sol', amb: b.Modalitat === 'Sol' ? '' : String((es2 ? b['Docent 1'] : b['Docent 2']) || ''),
-        durada: num(b.Durada), clauColor: String(b.Grup) + '|' + codi, compartida: b['Franja compartida'] === true
+        durada: window.Assignacio.horesDocent(b), clauColor: String(b.Grup) + '|' + codi, compartida: b['Franja compartida'] === true
       });
     });
     files('Altres sessions').forEach(function (s) {
@@ -77,7 +77,7 @@
       llista.push({
         tipus: tipusDe(s), id: s.ID, dia: s.Dia, ini: ini, fi: fi,
         codi: String(s.Codi || ''), nom: String(s.Nom || ''), grup: String(s.Grup || ''), espais: String(s.Espai || ''),
-        durada: ini != null && fi != null ? (fi - ini <= 35 ? 0.5 : 1) : 0
+        durada: ini != null && fi != null ? (fi - ini <= 35 ? 0.5 : (s55 ? 1 : Math.round((fi - ini) / 60 * 100) / 100)) : 0
       });
     });
     return llista;
