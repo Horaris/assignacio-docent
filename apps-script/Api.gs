@@ -96,6 +96,45 @@ var ACCIONS = {
     return resultat;
   },
 
+  /**
+   * Fase 4 · Crea un full de Google nou amb el resum del departament i el comparteix amb qui l'ha demanat.
+   * params: { departament, nom, fulls: [{ nom, files: [[...]] }] }
+   */
+  exportaDepartament: function (u, p) {
+    var dep = String(p.departament || '');
+    var pot = te_(u, 'Administrador') || te_(u, 'Equip directiu') || te_(u, 'Coordinació')
+      || (te_(u, 'Cap de departament') && u.departaments.indexOf(dep) >= 0);
+    if (!pot) throw errorPublic_('No pots exportar el departament ' + dep + '.', 'permis');
+    if (!p.fulls || !p.fulls.length || p.fulls.length > 6) throw errorPublic_('Dades d\'exportació incorrectes.', 'valor');
+    var curs = String(configuracio_('curs_actiu', '') || '');
+    var titol = 'Assignació ' + dep + (curs ? ' · ' + curs : '') + ' · ' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd-MM-yyyy HH.mm');
+    var ss = SpreadsheetApp.create(titol);
+    p.fulls.forEach(function (f, i) {
+      var files = (f.files || []).slice(0, 5000);
+      var amplada = files.reduce(function (m, r) { return Math.max(m, r.length); }, 1);
+      var dades = files.map(function (r) {
+        var o = r.slice(0, amplada).map(function (v) { return v === null || v === undefined ? '' : (typeof v === 'number' || typeof v === 'boolean' ? v : String(v)); });
+        while (o.length < amplada) o.push('');
+        return o;
+      });
+      var sh = i === 0 ? ss.getSheets()[0] : ss.insertSheet();
+      sh.setName(String(f.nom || ('Full ' + (i + 1))).slice(0, 90));
+      if (!dades.length) return;
+      sh.getRange(1, 1, dades.length, amplada).setValues(dades);
+      sh.getRange(1, 1, 1, amplada).setFontWeight('bold').setBackground('#e8eef7');
+      sh.setFrozenRows(1);
+      dades.forEach(function (r, k) { if (k > 0 && r.length > 1 && r.slice(1).every(function (x) { return x === ''; })) sh.getRange(k + 1, 1, 1, amplada).setFontWeight('bold').setBackground('#f3f3f3'); });
+      var regla = SpreadsheetApp.newConditionalFormatRule().whenNumberLessThan(0).setFontColor('#c62828').setBold(true)
+        .setRanges([sh.getRange(2, 1, Math.max(dades.length - 1, 1), amplada)]).build();
+      sh.setConditionalFormatRules([regla]);
+      sh.autoResizeColumns(1, amplada);
+    });
+    var compartit = true;
+    try { ss.addEditor(u.email); } catch (e) { compartit = false; }
+    registrar_(u, 'Exportació a Google Sheets', 'Departaments', dep, '', ss.getUrl());
+    return { url: ss.getUrl(), nom: titol, compartit: compartit };
+  },
+
   /** Fase 3 · Marca un docent com a no actiu: la fila passa a "Professorat no actiu". params: { id, motiu } */
   baixaDocent: function (u, p) {
     comprovaEscriptura_(u, 'Professorat');
@@ -793,4 +832,12 @@ function autoritzar() {
   var r = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=prova', { muteHttpExceptions: true });
   Logger.log('Connexió externa correcta (resposta ' + r.getResponseCode() + '). Compte: ' + Session.getEffectiveUser().getEmail());
   Logger.log('CLIENT_ID configurat: ' + (PropertiesService.getScriptProperties().getProperty('CLIENT_ID') ? 'sí' : 'NO'));
+}
+
+/**
+ * Executa aquesta funció UNA vegada des de l'editor d'Apps Script (botó Executar) perquè Google
+ * demani el permís nou de crear fulls de càlcul (exportacions). No crea ni modifica res.
+ */
+function autoritzaExportacio() {
+  Logger.log('Permisos concedits. Ja es poden fer exportacions des de l\'app.');
 }

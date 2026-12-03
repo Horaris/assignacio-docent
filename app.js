@@ -278,11 +278,12 @@
     obreVisor(estat.actual && d.pestanyes[estat.actual] ? estat.actual : (d.pestanyes['Professorat'] ? 'Professorat' : noms[0]));
     var potAssignar = !!(window.Assignacio && window.Assignacio.disponible());
     var potGestionar = !!(window.Gestio && window.Gestio.disponible());
-    var disponibles = { dades: true, assignacio: potAssignar, professorat: potGestionar, carrecs: potGestionar };
+    var potTauler = !!(window.Tauler && window.Tauler.disponible());
+    var disponibles = { tauler: potTauler, dades: true, assignacio: potAssignar, professorat: potGestionar, carrecs: potGestionar };
     Array.prototype.forEach.call(document.querySelectorAll('.mode'), function (b) {
       b.hidden = !disponibles[b.getAttribute('data-mode')];
     });
-    $('modes').hidden = !(potAssignar || potGestionar);
+    $('modes').hidden = !(potAssignar || potGestionar || potTauler);
     if (!estat.mode || !disponibles[estat.mode]) estat.mode = potAssignar ? 'assignacio' : 'dades';
     canviaMode(estat.mode);
   }
@@ -295,6 +296,7 @@
     });
     if (mode === 'assignacio' && window.Assignacio) window.Assignacio.pinta();
     if ((mode === 'professorat' || mode === 'carrecs') && window.Gestio) window.Gestio.pinta(mode);
+    if (mode === 'tauler' && window.Tauler) window.Tauler.pinta();
   }
 
   function obreVisor(nom) {
@@ -658,7 +660,7 @@
   window.App = {
     estat: estat, api: api, el: el, toast: toast, normalitza: normalitza, color: color,
     carregant: carregant, errorSessio: errorSessio, opcionsDe: opcionsDe, etiquetaRef: etiquetaRef,
-    substitueixFila: substitueixFila, refrescaDades: function () { if (estat.actual) pintaTaula(); }
+    substitueixFila: substitueixFila, canviaMode: canviaMode, refrescaDades: function () { if (estat.actual) pintaTaula(); }
   };
 
   /* ================= Esdeveniments ================= */

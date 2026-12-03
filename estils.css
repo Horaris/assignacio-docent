@@ -355,3 +355,39 @@ button.bloc:hover { border-color: var(--accent); background: #f2f7fd; }
 .grup-hores { grid-template-columns: repeat(3, 150px); }
 .grup-camps > .ample { grid-column: 1 / -1; }
 .grup-camps > .doble { grid-column: span 2; }
+
+/* ================= Fase 4 · Resum, exportació i tauler ================= */
+.subvistes { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
+.subvista { font: inherit; font-size: 13px; background: #fff; border: 1px solid var(--vora); border-radius: 8px; padding: 5px 14px; cursor: pointer; color: var(--suau); }
+.subvista.actiu { background: var(--blau-clar); color: var(--blau); border-color: #9bb3cf; font-weight: 600; }
+.resum-dep { background: #fff; border: 1px solid var(--vora); border-radius: 12px; padding: 10px 14px; }
+.resum-desplacable { overflow-x: auto; }
+.taula-resum { border-collapse: collapse; font-size: 12.5px; width: 100%; }
+.taula-resum th { font-size: 11px; color: var(--suau); font-weight: 600; padding: 4px 6px; text-align: left; border-bottom: 1px solid var(--vora); white-space: nowrap; background: #f7f9fc; }
+.taula-resum th.grup-col { text-align: center; border-left: 1px solid var(--vora); color: var(--text); }
+.taula-resum th.n { text-align: right; }
+.taula-resum td { padding: 4px 6px; border-bottom: 1px solid #f0f2f6; white-space: nowrap; }
+.taula-resum td.n { text-align: right; font-variant-numeric: tabular-nums; }
+.taula-resum .sep { border-left: 1px solid var(--vora); }
+.taula-resum td.zero { color: #c3c9d2; }
+.taula-resum td.negatiu { color: var(--vermell); font-weight: 700; }
+.taula-resum td.suau { color: var(--suau); }
+.taula-resum td.carrecs-cel { max-width: 260px; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; color: var(--suau); }
+.taula-resum tr.fila-total td { background: #f5f8fc; font-weight: 600; }
+.taula-resum tr.separador td { background: #f5f8fc; color: var(--suau); font-size: 11px; font-weight: 600; }
+.taula-tauler td.alerta { color: var(--vermell); font-weight: 600; }
+.taula-tauler td.avis-num { color: var(--taronja); font-weight: 600; }
+.taula-tauler th.n { text-align: right; }
+.cel-barra { white-space: nowrap; }
+.barra-progres { display: inline-block; vertical-align: middle; width: 110px; height: 8px; background: #eef1f5; border-radius: 999px; overflow: hidden; }
+.barra-ple { height: 100%; background: var(--taronja); border-radius: 999px; }
+.barra-ple.complet { background: var(--verd); }
+.estat-pastilla { font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; white-space: nowrap; }
+.estat-pastilla.ok { background: var(--verd-fons); color: var(--verd); }
+.estat-pastilla.avis { background: var(--taronja-fons); color: var(--taronja); }
+.estat-pastilla.neutre { background: #eef1f5; color: var(--suau); }
+.seccio-incoherencies { margin-top: 18px; }
+.seccio-incoherencies h2 { font-size: 15px; margin-bottom: 2px; }
+.filtres-tipus { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0; }
+.filtre-tipus { font: inherit; font-size: 12px; background: #fff; border: 1px solid var(--vora); border-radius: 999px; padding: 3px 10px; cursor: pointer; }
+.filtre-tipus.actiu { background: var(--blau); color: #fff; border-color: var(--blau); }

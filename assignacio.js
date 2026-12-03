@@ -3,7 +3,7 @@
   'use strict';
 
   var A = null;                                   // window.App (app.js)
-  var vista = { dep: null, plegats: {}, editor: null, nomesProblemes: false };
+  var vista = { dep: null, plegats: {}, editor: null, nomesProblemes: false, sub: 'assignacio' };
   var $ = function (id) { return document.getElementById(id); };
 
   /* ================= Dades ================= */
@@ -36,6 +36,11 @@
         cLect: 0, cDed: 0, cCentre: 0, reunio: 0, classes: 0, perDep: {}, carrecs: []
       });
       if (!d.deps) d.deps = [];
+      if (!d.dotacions) d.dotacions = [];
+      d.dotacions.push(f);
+      if (!d.correu && f['Correu biada']) d.correu = String(f['Correu biada']).toLowerCase();
+      if (f['Major de 55 a 1/9'] === true) d.major55 = true;
+      if (f['Aplica reducció 55+'] === true) d.reduccio55 = true;
       if (f.Departament && d.deps.indexOf(f.Departament) < 0) d.deps.push(f.Departament);
       [f['Especialitat 1'], f['Especialitat 2'], f['Especialitat 3']].forEach(function (e) { if (e && d.esp.indexOf(String(e)) < 0) d.esp.push(String(e)); });
       var j = num(f.Jornada), k = j === 1 ? (f['Aplica reducció 55+'] === true ? 'reduccio55' : 'jornada_1') : j === 0.75 ? 'jornada_075' : j === 0.5 ? 'jornada_05' : null;
@@ -188,6 +193,19 @@
       el('div', { class: 'cap-dep-accions' }, [interruptors(ctx, dep, depInfo)])
     ]);
     arrel.appendChild(cap);
+
+    var subs = el('div', { class: 'subvistes' });
+    [['assignacio', 'Assignació de blocs'], ['resum', 'Resum del departament']].forEach(function (x) {
+      var b = el('button', { type: 'button', class: 'subvista' + (vista.sub === x[0] ? ' actiu' : ''), text: x[1] });
+      b.addEventListener('click', function () { vista.sub = x[0]; pinta(); });
+      subs.appendChild(b);
+    });
+    subs.appendChild(el('span', { class: 'espai' }));
+    var exp = el('button', { type: 'button', class: 'boto boto-secundari', text: '⇩ Exportar a Google Sheets' });
+    exp.addEventListener('click', function () { exporta(ctx, dep, exp); });
+    subs.appendChild(exp);
+    arrel.appendChild(subs);
+    if (vista.sub === 'resum') { arrel.appendChild(pintaResum(ctx, dep)); return; }
     if (!editable) {
       arrel.appendChild(el('p', { class: 'avis avis-alerta', text: depInfo['Edició bloquejada'] === true && editables().indexOf(dep) >= 0
         ? 'L\'administrador ha bloquejat l\'edició d\'aquest departament. Pots consultar-lo però no modificar-lo.'
@@ -619,6 +637,150 @@
     return el('label', { class: 'camp' }, [el('span', { text: 'Espais' }), xips, inp, dl]);
   }
 
+  /* ================= Resum del departament (Fase 4) ================= */
+  function docentsDelResum(ctx, dep) {
+    var tots = Object.keys(ctx.docents).map(function (a) { return ctx.docents[a]; });
+    var propis = tots.filter(function (d) { return (d.deps || [d.dep]).indexOf(dep) >= 0; });
+    var altres = tots.filter(function (d) { return (d.deps || [d.dep]).indexOf(dep) < 0 && d.perDep[dep]; });
+    var ord = function (a, b) { return a.acr.localeCompare(b.acr, 'ca'); };
+    return { propis: propis.sort(ord), altres: altres.sort(ord) };
+  }
+  function jornadaText(d) {
+    var j = d.jornada === 1 ? 'Completa' : d.jornada === 0.5 ? 'Mitja' : d.jornada === 0.75 ? '0,75' : fmt(d.jornada);
+    return j + (d.reduccio55 ? ' · reducció 55+' : d.major55 ? ' · 55+' : '');
+  }
+  function carrecsText(d) {
+    return d.carrecs.map(function (c) { return c['Acrònim per al cap'] || c['Càrrec']; })
+      .filter(function (x, i, l) { return x && l.indexOf(x) === i; }).join(', ');
+  }
+  /** Files del resum: [acr, nom, jornada, càrrecs, L base, L càrrecs, L aquí, L altres, L disp, D base, D càrrecs, D reunió, D disp, guàrdies, C base, C càrrecs, C disp] */
+  function filaResum(d, dep) {
+    var aqui = d.perDep[dep] || 0;
+    return [d.acr, d.vacant ? 'Vacant' : d.nom, jornadaText(d), carrecsText(d),
+      d.lect, d.cLect, aqui, d.classes - aqui, d.pendL,
+      d.ded, d.cDed, d.reunio, d.dedDisp, d.guardies,
+      d.centre, d.cCentre, d.centreDisp];
+  }
+  var CAP_RESUM = ['Acrònim', 'Nom', 'Jornada', 'Places de càrrec',
+    'Lectives base', 'Lectives càrrecs', 'Lectives aquí', 'Lectives altres dep.', 'Lectives disponibles',
+    'Dedicació base', 'Dedicació càrrecs', 'Reunions', 'Dedicació disponible', 'Guàrdies',
+    'Centre base', 'Centre càrrecs', 'Centre disponible'];
+
+  function pintaResum(ctx, dep) {
+    var r = docentsDelResum(ctx, dep);
+    var t = el('table', { class: 'taula-resum' });
+    t.appendChild(el('thead', {}, [
+      el('tr', {}, [el('th', { colspan: '4', text: '' }), el('th', { colspan: '5', class: 'grup-col', text: 'Hores lectives' }),
+        el('th', { colspan: '4', class: 'grup-col', text: 'Hores de dedicació' }), el('th', { class: 'grup-col', text: '' }), el('th', { colspan: '3', class: 'grup-col', text: 'Hores al centre' })]),
+      el('tr', {}, ['Docent', '', 'Jornada', 'Places de càrrec', 'Base', 'Càrrecs', 'Aquí', 'Altres', 'Disponibles', 'Base', 'Càrrecs', 'Reunió', 'Disponibles', 'Guàrdies', 'Base', 'Càrrecs', 'Disponibles']
+        .map(function (x, i) { return el('th', { class: i >= 4 ? 'n' + ([4, 9, 13, 14].indexOf(i) >= 0 ? ' sep' : '') : '', text: x }); }))
+    ]));
+    var cos = el('tbody');
+    function afegeix(llista) {
+      // Agrupa per correu: una persona amb dues dotacions mostra també el total
+      var perCorreu = {};
+      llista.forEach(function (d) { if (d.correu) (perCorreu[d.correu] = perCorreu[d.correu] || []).push(d); });
+      var fets = {};
+      llista.forEach(function (d) {
+        if (fets[d.acr]) return;
+        var grup = d.correu && perCorreu[d.correu].length > 1 ? perCorreu[d.correu] : [d];
+        grup.forEach(function (x) { fets[x.acr] = true; cos.appendChild(trResum(filaResum(x, dep), x.dotacions && x.dotacions.length > 1 ? ' (' + x.dotacions.length + ' dotacions)' : '')); });
+        if (grup.length > 1) {
+          var tot = grup.map(function (x) { return filaResum(x, dep); }).reduce(function (a, b) { return a.map(function (v, i) { return i < 4 ? v : v + b[i]; }); });
+          tot[0] = 'Total'; tot[1] = grup.map(function (x) { return x.acr; }).join(' + '); tot[2] = ''; tot[3] = '';
+          cos.appendChild(trResum(tot, '', 'fila-total'));
+        }
+      });
+    }
+    afegeix(r.propis);
+    if (r.altres.length) {
+      cos.appendChild(el('tr', { class: 'separador' }, [el('td', { colspan: '17', text: 'D\'altres departaments que fan hores aquí' })]));
+      afegeix(r.altres);
+    }
+    t.appendChild(cos);
+    return el('div', { class: 'resum-dep' }, [
+      el('p', { class: 'ajuda', text: 'Disponibles = base − càrrecs − classes (lectives) i base − càrrecs − reunió (dedicació). Guàrdies = horari fix − classes − càrrecs − reunió. En vermell, les xifres negatives.' }),
+      el('div', { class: 'resum-desplacable' }, [t])
+    ]);
+  }
+  function trResum(f, nota, classe) {
+    return el('tr', { class: classe || '' }, f.map(function (v, i) {
+      if (i === 0) return el('td', { class: 'nom' }, [el('strong', { text: v })]);
+      if (i < 4) return el('td', { class: i === 3 ? 'carrecs-cel' : 'suau', text: String(v) + (i === 1 && nota ? nota : ''), title: i === 3 ? String(v) : null });
+      return el('td', { class: 'n' + (v < 0 ? ' negatiu' : '') + (v === 0 ? ' zero' : '') + ([4, 9, 13, 14].indexOf(i) >= 0 ? ' sep' : ''), text: fmt(v) });
+    }));
+  }
+
+  /* ----- Exportació ----- */
+  function exporta(ctx, dep, boto) {
+    var r = docentsDelResum(ctx, dep), depInfo = ctx.deps[dep] || {};
+    var resum = [CAP_RESUM];
+    r.propis.forEach(function (d) { resum.push(filaResum(d, dep)); });
+    if (r.altres.length) { resum.push(['D\'altres departaments']); r.altres.forEach(function (d) { resum.push(filaResum(d, dep)); }); }
+    var mpg = ctx.mpg.filter(function (f) { return f.Departament === dep; })
+      .sort(function (a, b) { return (a.Grup + a['Mòdul']).localeCompare(b.Grup + b['Mòdul'], 'ca'); });
+    var moduls = [['Grup', 'Mòdul', 'Nom', 'Hores setmana', 'Hores assignades', 'Desdoblament previst', 'Desdoblament assignat', 'Estat']];
+    var assign = [['Grup', 'Mòdul', 'Nom del mòdul', 'Durada', 'Modalitat', 'Docent 1', 'Idoni 1', 'Espais 1', 'Docent 2', 'Mòdul 2', 'Idoni 2', 'Espais 2', 'Bloc']];
+    function idon(acr, g, m) { var i = idoneitat(ctx, acr, g, m); return i === 'ok' ? 'Sí' : i === 'no' ? 'No' : i === 'sense' ? 'Sense especialitat definida' : ''; }
+    mpg.forEach(function (f) {
+      var e = estatModul(ctx, f.Grup, f['Mòdul']);
+      moduls.push([f.Grup, f['Mòdul'], e.m ? e.m.Nom : '', e.hores, e.total, e.desdPrevist, e.desd,
+        e.ok ? 'Complet' : e.total !== e.hores ? 'Falten ' + fmt(e.hores - e.total) + ' h' : 'Blocs sense docent']);
+      e.blocs.filter(function (b) { return String(b['Mòdul']) === String(f['Mòdul']); }).forEach(function (b) {
+        var m2 = b.Modalitat === 'Desdoblament' ? (b['Mòdul 2'] || b['Mòdul']) : b.Modalitat === 'Codocència' ? b['Mòdul'] : '';
+        assign.push([f.Grup, f['Mòdul'], e.m ? e.m.Nom : '', num(b.Durada), b.Modalitat, b['Docent 1'] || '', idon(b['Docent 1'], f.Grup, f['Mòdul']), b['Espais 1'] || '',
+          b['Docent 2'] || '', b.Modalitat === 'Desdoblament' ? m2 : '', b['Docent 2'] ? idon(b['Docent 2'], f.Grup, m2) : '', b['Espais 2'] || '', b.ID]);
+      });
+    });
+    boto.disabled = true;
+    progres(true, 'Creant el full de Google…');
+    A.api('exportaDepartament', {
+      departament: dep, nom: depInfo.Nom || dep,
+      fulls: [{ nom: 'Resum professorat', files: resum }, { nom: 'Mòduls', files: moduls }, { nom: 'Assignacions', files: assign }]
+    }).then(function (res) {
+      progres(false); boto.disabled = false;
+      A.toast('Full creat i compartit amb tu');
+      var w = window.open(res.url, '_blank');
+      if (!w) mostraEnllac(res.url);
+    }).catch(function (e) {
+      progres(false); boto.disabled = false;
+      if (!A.errorSessio(e)) A.toast(e.message, 'error');
+    });
+  }
+  function mostraEnllac(url) {
+    var fons = el('div', { class: 'modal-fons' });
+    var tanca = el('button', { type: 'button', class: 'boto', text: 'D\'acord' });
+    tanca.addEventListener('click', function () { fons.remove(); });
+    fons.appendChild(el('div', { class: 'modal' }, [el('h3', { text: 'Full exportat' }),
+      el('p', {}, [el('a', { href: url, target: '_blank', rel: 'noopener', text: 'Obre el full de Google' })]), el('div', { class: 'accions' }, [tanca])]));
+    document.body.appendChild(fons);
+  }
+
+  /* ----- Indicadors per al tauler ----- */
+  function analisiDepartament(ctx, dep) {
+    var act = {};
+    files('Professorat').forEach(function (f) { if (f['Acrònim']) act[String(f['Acrònim'])] = true; });
+    var o = { dep: dep, nom: (ctx.deps[dep] || {}).Nom || dep, hores: 0, assignades: 0, moduls: 0, errors: 0, noIdonis: 0, pendents: 0,
+      sobrepassats: [], senseIdoniActiu: 0,
+      publicat: (ctx.deps[dep] || {})['Publicat al professorat'] === true, bloquejat: (ctx.deps[dep] || {})['Edició bloquejada'] === true };
+    var esps = {};
+    Object.keys(ctx.docents).forEach(function (a) { ctx.docents[a].esp.forEach(function (e) { esps[e] = true; }); });
+    ctx.mpg.filter(function (f) { return f.Departament === dep; }).forEach(function (f) {
+      var e = estatModul(ctx, f.Grup, f['Mòdul']);
+      o.moduls++; o.hores += e.hores; o.assignades += e.total; if (!e.ok) o.errors++; o.noIdonis += e.noIdoni;
+      var em = especialitatsModul(e.m);
+      if (em.length && !em.some(function (x) { return esps[x]; })) o.senseIdoniActiu++;
+      e.blocs.forEach(function (b) {
+        if (String(b['Mòdul']) !== String(f['Mòdul'])) return;
+        ['Docent 1', 'Docent 2'].forEach(function (k) { if (b[k] && !act[String(b[k])]) o.pendents++; });
+      });
+    });
+    docentsDelResum(ctx, dep).propis.forEach(function (d) {
+      if (d.pendL < 0 || d.dedDisp < 0 || d.guardies < 0) o.sobrepassats.push(d.acr);
+    });
+    return o;
+  }
+
   /* ================= Interfície pública ================= */
   window.Assignacio = {
     disponible: function () {
@@ -628,6 +790,10 @@
     },
     pinta: pinta,
     context: function () { A = window.App; return context(); },
-    progres: function (on, text) { A = window.App; progres(on, text); }
+    progres: function (on, text) { A = window.App; progres(on, text); },
+    departaments: function () { A = window.App; return departamentsVisibles(context()); },
+    analisi: function (dep) { A = window.App; return analisiDepartament(context(), dep); },
+    especialitatsModul: especialitatsModul,
+    obre: function (dep, sub) { vista.dep = dep; vista.sub = sub || 'assignacio'; window.App.canviaMode('assignacio'); }
   };
 })();
