@@ -59,7 +59,8 @@ var ACCIONS = {
       esquema: esquemaPublic_(Object.keys(out)), llistes: LLISTES, potEditar: te_(u, 'Administrador'),
       rolsProtegits: ROLS_GESTIONATS_AL_FULL,
       departamentsEditables: departamentsEditables_(u),
-      potGestionar: potGestionar_(u)
+      potGestionar: potGestionar_(u),
+      directori: nomesProfessorat_(u) ? directori_() : null
     };
   },
 
@@ -491,10 +492,22 @@ function suplanta_(real, email) {
 }
 
 /** Fase 5 · Què veu el professorat sense cap altre rol: blocs dels departaments publicats i els seus càrrecs. */
+/** Acrònim → nom i cognoms del professorat actiu (només això, per als horaris de grup del professorat). */
+function directori_() {
+  var o = {};
+  llegirPestanya_('Professorat').files.forEach(function (f) {
+    if (f.Actiu === false || !f['Acrònim']) return;
+    o[String(f['Acrònim'])] = [f.Nom, f['Cognom 1'], f['Cognom 2']].filter(function (x) { return x; }).join(' ');
+  });
+  return o;
+}
+
 function filtraPerProfessorat_(u, nom, files) {
   if (!nomesProfessorat_(u)) return files;
   if (nom === 'Professorat') return files.filter(function (f) { return String(f['Correu biada']).toLowerCase() === u.email; });
-  if (nom === 'Càrrecs' || nom === 'Altres sessions') return files.filter(function (f) { return u.acronims.indexOf(String(f.Docent)) >= 0; });
+  if (nom === 'Càrrecs') return files.filter(function (f) { return u.acronims.indexOf(String(f.Docent)) >= 0; });
+  // Altres sessions: les pròpies i les que són d'un grup (tutoria, pla lector…), per poder veure els horaris dels grups
+  if (nom === 'Altres sessions') return files.filter(function (f) { return u.acronims.indexOf(String(f.Docent)) >= 0 || String(f.Grup || '') !== ''; });
   if (nom === 'Blocs') {
     var publicats = {}, depDe = {};
     llegirPestanya_('Departaments').files.forEach(function (d) { if (d['Publicat al professorat'] === true) publicats[d.ID] = true; });

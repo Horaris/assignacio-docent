@@ -163,6 +163,7 @@
     return api('dades').then(function (d) {
       estat.perfil = d.perfil;
       estat.pestanyes = d.pestanyes;
+      estat.directori = d.directori || null;
       estat.esquema = d.esquema || {};
       estat.llistes = d.llistes || {};
       estat.potEditar = !!d.potEditar;

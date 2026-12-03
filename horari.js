@@ -183,8 +183,7 @@
     var arrel = $('vista-horari');
     arrel.innerHTML = '';
     var ctx = window.Assignacio.context();
-    var potGrups = !nomesProfessorat();
-    if (!potGrups) vista.tipus = 'docent';
+    var potGrups = true;   // tothom pot veure els horaris de tots els grups
     vista.tipus = vista.tipus || 'docent';
 
     // Opcions del selector segons el tipus d'horari
@@ -245,6 +244,12 @@
     else pintaDocent(arrel, ctx);
   }
 
+  function nomDocent(a) {
+    var d = A.estat.directori || {};
+    var docs = (window.Assignacio && A.estat.pestanyes.Professorat) ? A.estat.pestanyes.Professorat.files : [];
+    var f = docs.filter(function (x) { return String(x['Acrònim']) === a; })[0];
+    return f ? [f.Nom, f['Cognom 1'], f['Cognom 2']].filter(Boolean).join(' ') : (d[a] || a);
+  }
   function ordreGrups(a, b) { return a.localeCompare(b, 'ca', { numeric: true }); }
 
   /** Sessions d'un grup: les seves classes (i, si és un grup-classe d'ESO/Batxillerat, les optatives del curs), tutoria i pla lector. */
@@ -301,7 +306,7 @@
     });
     var tutors = [];
     amb.forEach(function (s) { if (s.tipus === 'Tutoria' && s.grup) s.grup.split(/\s*[·+/]\s*/).forEach(function (a) { if (a && tutors.indexOf(a) < 0) tutors.push(a); }); });
-    var nomsTutors = tutors.map(function (a) { return ctx.docents[a] ? ctx.docents[a].nom : a; });
+    var nomsTutors = tutors.map(nomDocent);
     var docents = [];
     amb.forEach(function (s) { if (s.tipus === 'Classe') s.grup.split(/\s*[·+/]\s*/).forEach(function (a) { if (a && a !== '—' && docents.indexOf(a) < 0) docents.push(a); }); });
 
@@ -321,6 +326,7 @@
       ])
     ]));
 
+    if (nomesProfessorat()) full.appendChild(el('p', { class: 'avis avis-info horari-avis no-imprimir', text: 'Només hi surten les matèries dels departaments que ja han publicat l\'assignació.' }));
     if (!amb.length) full.appendChild(el('p', { class: 'avis avis-info', text: 'Aquest grup encara no té cap sessió amb dia i hora.' }));
     else full.appendChild(graella(caixes));
     if (senseHora.length) {
@@ -478,7 +484,7 @@
 
   function caixa(s, min) {
     var c = s.color || TIPUS.Altres, durada = s.fi - s.ini, alt = durada * PX_MIN;
-    var b = el('div', { class: 'horari-bloc tipus-' + (s.tipus === 'Classe' ? 'classe' : 'altre') + (s.solapa ? ' solapa' : '') + (alt < 52 ? ' compacte' : '') + (alt < 34 ? ' mini' : '') });
+    var b = el('div', { class: 'horari-bloc tipus-' + (s.tipus === 'Classe' ? 'classe' : 'altre') + (s.solapa ? ' solapa' : '') + (alt < 80 ? ' curt' : '') + (alt < 52 ? ' compacte' : '') + (alt < 34 ? ' mini' : '') });
     b.style.top = (s.ini - min) * PX_MIN + 'px';
     b.style.height = Math.max(alt - 2, 14) + 'px';
     var w = 100 / (s.carrils || 1);
@@ -489,7 +495,7 @@
 
     var titol = s.codi || (TIPUS[s.tipus] || {}).etiqueta || '';
     var linies = [];
-    linies.push(el('span', { class: 'hb-titol', text: (TIPUS[s.tipus] && TIPUS[s.tipus].icona ? TIPUS[s.tipus].icona + ' ' : '') + titol }));
+    linies.push(el('span', { class: 'hb-titol' + (titol.length > 16 ? ' llarg' : ''), text: (TIPUS[s.tipus] && TIPUS[s.tipus].icona ? TIPUS[s.tipus].icona + ' ' : '') + titol }));
     if (s.tipus !== 'Classe' && s.nom) linies.push(el('span', { class: 'hb-nom', text: netejaNom(s.nom, s.codi) }));
     if (s.grup) linies.push(el('span', { class: 'hb-grup', text: s.grup }));
     if (s.espais) linies.push(el('span', { class: 'hb-aula', text: '🚪 ' + s.espais.replace(/;\s*/g, ' · ') }));
