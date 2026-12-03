@@ -277,19 +277,24 @@
     });
     obreVisor(estat.actual && d.pestanyes[estat.actual] ? estat.actual : (d.pestanyes['Professorat'] ? 'Professorat' : noms[0]));
     var potAssignar = !!(window.Assignacio && window.Assignacio.disponible());
-    $('modes').hidden = !potAssignar;
-    if (!estat.mode) estat.mode = potAssignar ? 'assignacio' : 'dades';
-    canviaMode(potAssignar ? estat.mode : 'dades');
+    var potGestionar = !!(window.Gestio && window.Gestio.disponible());
+    var disponibles = { dades: true, assignacio: potAssignar, professorat: potGestionar, carrecs: potGestionar };
+    Array.prototype.forEach.call(document.querySelectorAll('.mode'), function (b) {
+      b.hidden = !disponibles[b.getAttribute('data-mode')];
+    });
+    $('modes').hidden = !(potAssignar || potGestionar);
+    if (!estat.mode || !disponibles[estat.mode]) estat.mode = potAssignar ? 'assignacio' : 'dades';
+    canviaMode(estat.mode);
   }
 
   function canviaMode(mode) {
     estat.mode = mode;
-    $('vista-dades').hidden = mode !== 'dades';
-    $('vista-assignacio').hidden = mode !== 'assignacio';
+    Array.prototype.forEach.call(document.querySelectorAll('.vista'), function (v) { v.hidden = v.id !== 'vista-' + mode; });
     Array.prototype.forEach.call(document.querySelectorAll('.mode'), function (b) {
       b.classList.toggle('actiu', b.getAttribute('data-mode') === mode);
     });
     if (mode === 'assignacio' && window.Assignacio) window.Assignacio.pinta();
+    if ((mode === 'professorat' || mode === 'carrecs') && window.Gestio) window.Gestio.pinta(mode);
   }
 
   function obreVisor(nom) {

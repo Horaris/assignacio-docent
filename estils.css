@@ -307,3 +307,51 @@ button.bloc:hover { border-color: var(--accent); background: #f2f7fd; }
 @keyframes roda { to { transform: rotate(360deg); } }
 .tot-professorat { font-size: 12px; color: var(--accent, #2b6cb0); display: inline-flex; align-items: center; gap: 5px; cursor: pointer; user-select: none; }
 .camp .tot-professorat input { padding: 0; margin: 0; width: auto; }
+
+/* ================= Fase 3 · Professorat i càrrecs ================= */
+.mode[hidden] { display: none; }
+.eines-gestio { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.eines-gestio .cerca { flex: 1; min-width: 240px; font: inherit; font-size: 13px; padding: 6px 10px; border: 1px solid var(--vora); border-radius: 8px; }
+.filtre-dep { font: inherit; font-size: 13px; padding: 5px 8px; border: 1px solid var(--vora); border-radius: 8px; background: #fff; }
+.gestio-taula { background: transparent; }
+.taula-gestio { width: 100%; border-collapse: collapse; font-size: 12.5px; background: #fff; }
+.gestio-taula > .taula-gestio { border: 1px solid var(--vora); border-radius: 12px; overflow: hidden; }
+.taula-gestio th { text-align: left; font-size: 11px; color: var(--suau); font-weight: 600; padding: 6px 8px; background: #f7f9fc; border-bottom: 1px solid var(--vora); white-space: nowrap; }
+.taula-gestio td { padding: 4px 8px; border-bottom: 1px solid #f0f2f6; vertical-align: middle; }
+.taula-gestio td.n { text-align: right; font-variant-numeric: tabular-nums; }
+.taula-gestio td.zero { color: #c3c9d2; }
+.taula-gestio td.negatiu, .taula-gestio .negatiu { color: var(--vermell); font-weight: 700; }
+.taula-gestio tr.clicable { cursor: pointer; }
+.taula-gestio tr.clicable:hover td { background: #f2f7fd; }
+.taula-gestio tr.fila-grup td { background: #f5f8fc; font-weight: 600; padding: 6px 8px; border-top: 1px solid var(--vora); }
+.taula-gestio td.nom { white-space: nowrap; }
+.taula-gestio .suau, .taula-gestio td.suau { color: var(--suau); }
+.taula-gestio td.correu { font-size: 11.5px; color: var(--suau); }
+.taula-gestio td.correu.alerta { color: var(--taronja); font-weight: 600; }
+.taula-gestio .esp { display: inline-block; font-size: 11px; background: #eef1f5; border-radius: 4px; padding: 0 5px; margin-right: 3px; }
+.etiqueta-petita { display: inline-block; font-size: 10.5px; font-weight: 600; color: var(--blau); background: var(--blau-clar); border-radius: 999px; padding: 0 7px; margin-left: 6px; }
+.avis-icona { color: var(--taronja); font-weight: 700; cursor: help; white-space: nowrap; }
+.id-petit { font-family: ui-monospace, monospace; font-size: 11px; color: var(--suau); white-space: nowrap; }
+.taula-carrecs td:nth-child(2) { font-weight: 500; }
+.taula-gestio tr.fila-incidencia td { background: var(--vermell-fons); }
+.total-docent { font-size: 11.5px; white-space: nowrap; }
+.grup .taula-gestio { border: none; }
+.grup-cap .bloc-nou { margin-left: 8px; }
+.panell-pendents, .seccio-inactius { background: #fff; border: 1px solid var(--vora); border-radius: 12px; padding: 8px 14px; margin: 0 0 12px; }
+.panell-pendents { border-color: #f2b8b5; background: var(--vermell-fons); }
+.panell-pendents summary { cursor: pointer; color: var(--vermell); font-weight: 600; font-size: 13px; }
+.panell-pendents ul { margin: 8px 0 2px; padding-left: 20px; font-size: 12.5px; }
+.seccio-inactius { margin-top: 14px; }
+.seccio-inactius summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+.seccio-inactius .taula-gestio { margin-top: 8px; }
+.boto-petit { font-size: 12px; padding: 3px 10px; }
+.modal-ample { width: 820px; }
+.grup-camps { border: 1px solid var(--vora); border-radius: 10px; padding: 8px 12px 10px; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px 12px; }
+.grup-camps legend { font-size: 12px; font-weight: 600; color: var(--suau); padding: 0 4px; }
+.grup-camps > .ajuda, .grup-camps > .camp:has(input[list^="dl-dc"]) { grid-column: 1 / -1; }
+.modal .camp select, .modal .camp input[type=date] { font: inherit; font-size: 13px; padding: 5px 8px; border: 1px solid var(--vora); border-radius: 7px; background: #fff; }
+.camp-bool { flex-direction: row; align-items: center; gap: 7px; font-size: 13px; color: var(--text); align-self: end; padding-bottom: 6px; }
+.camp-bool input { width: auto; }
+.grup-hores { grid-template-columns: repeat(3, 150px); }
+.grup-camps > .ample { grid-column: 1 / -1; }
+.grup-camps > .doble { grid-column: span 2; }

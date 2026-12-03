@@ -58,8 +58,54 @@ var ACCIONS = {
       perfil: perfilPublic_(u), pestanyes: out, llegitA: new Date().toISOString(),
       esquema: esquemaPublic_(Object.keys(out)), llistes: LLISTES, potEditar: te_(u, 'Administrador'),
       rolsProtegits: ROLS_GESTIONATS_AL_FULL,
-      departamentsEditables: departamentsEditables_(u)
+      departamentsEditables: departamentsEditables_(u),
+      potGestionar: potGestionar_(u)
     };
+  },
+
+  /**
+   * Fase 3 · Esborra una fila (professorat o plaça de càrrec; l'administrador, qualsevol pestanya editable).
+   * params: { pestanya, id, versio }
+   */
+  esborraFila: function (u, p) {
+    comprovaEscriptura_(u, p.pestanya);
+    var nom = p.pestanya, registres = [], resultat;
+    var lock = LockService.getDocumentLock();
+    lock.waitLock(20000);
+    try {
+      var sh = full_(nom), valors = sh.getDataRange().getValues(), cap = capcalera_(valors);
+      var iId = cap.indexOf('ID'), r = -1;
+      for (var i = 1; i < valors.length; i++) if (String(valors[i][iId]) === String(p.id)) { r = i; break; }
+      if (r < 0) throw errorPublic_('No trobo la fila ' + p.id + ' a ' + nom + '. Torna a carregar les dades.', 'no_trobat');
+      var actual = filaObjecte_(cap, valors[r]);
+      if (filaProtegida_(nom, actual)) throw errorPublic_('Les files amb rol Administrador o Equip directiu només es poden esborrar directament al full.', 'protegida');
+      if (p.versio !== undefined && p.versio !== null && p.versio !== '' && Number(p.versio) !== (Number(actual['Versió']) || 0))
+        throw errorPublic_('Algú altre ha modificat aquesta fila mentre l\'editaves. Torna a carregar les dades.', 'conflicte');
+      if (nom === 'Càrrecs') {
+        var jMare = cap.indexOf('Plaça mare'), fills = [];
+        for (var k = 1; k < valors.length; k++) if (String(valors[k][jMare]) === String(p.id)) fills.push(valors[k][iId]);
+        if (fills.length) throw errorPublic_('No es pot esborrar: hi ha places que en depenen (' + fills.join(', ') + '). Esborra-les o canvia\'n la plaça mare primer.', 'valor');
+      }
+      sh.deleteRow(r + 1);
+      registres.push([u, 'Fila esborrada', nom, p.id, JSON.stringify(actual, sensiblesFora_(nom)), '']);
+      resultat = { esborrat: String(p.id) };
+    } finally {
+      lock.releaseLock();
+      registres.forEach(function (x) { registrar_.apply(null, x); });
+    }
+    return resultat;
+  },
+
+  /** Fase 3 · Marca un docent com a no actiu: la fila passa a "Professorat no actiu". params: { id, motiu } */
+  baixaDocent: function (u, p) {
+    comprovaEscriptura_(u, 'Professorat');
+    return mouFila_(u, 'Professorat', 'Professorat no actiu', p.id, { 'Data de baixa': new Date(), 'Motiu': net(p.motiu) }, 'Baixa (no actiu)');
+  },
+
+  /** Fase 3 · Recupera un docent de "Professorat no actiu". params: { id } */
+  recuperaDocent: function (u, p) {
+    comprovaEscriptura_(u, 'Professorat no actiu');
+    return mouFila_(u, 'Professorat no actiu', 'Professorat', p.id, {}, 'Recuperat (actiu)');
   },
 
   /**
@@ -309,10 +355,54 @@ var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Ver
 var PESTANYES_NO_EDITABLES = ['Registre'];
 var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-' };
 
+/** Pestanyes que l'equip directiu també pot modificar des de l'app (Fase 3). */
+var PESTANYES_EQUIP_DIRECTIU = ['Professorat', 'Professorat no actiu', 'Càrrecs'];
+
+function potGestionar_(u) { return te_(u, 'Administrador') || te_(u, 'Equip directiu'); }
+
 function comprovaEscriptura_(u, nom) {
-  if (!te_(u, 'Administrador')) throw errorPublic_('Només l\'administrador pot modificar dades.', 'permis');
+  var pot = te_(u, 'Administrador') || (te_(u, 'Equip directiu') && PESTANYES_EQUIP_DIRECTIU.indexOf(nom) >= 0);
+  if (!pot) throw errorPublic_('No tens permís per modificar la pestanya ' + nom + '.', 'permis');
   if (!ESQUEMA[nom]) throw errorPublic_('Pestanya desconeguda: ' + nom, 'pestanya');
   if (PESTANYES_NO_EDITABLES.indexOf(nom) >= 0) throw errorPublic_('La pestanya ' + nom + ' no es pot modificar.', 'no_editable');
+}
+
+/** Mou una fila d'una pestanya a una altra (mateixes columnes pel nom). */
+function mouFila_(u, origen, desti, id, extra, accio) {
+  var registres = [], resultat;
+  var lock = LockService.getDocumentLock();
+  lock.waitLock(20000);
+  try {
+    var shO = full_(origen), vO = shO.getDataRange().getValues(), capO = capcalera_(vO);
+    var iId = capO.indexOf('ID'), r = -1;
+    for (var i = 1; i < vO.length; i++) if (String(vO[i][iId]) === String(id)) { r = i; break; }
+    if (r < 0) throw errorPublic_('No trobo ' + id + ' a ' + origen + '. Torna a carregar les dades.', 'no_trobat');
+    var obj = filaObjecte_(capO, vO[r]);
+    Object.keys(extra).forEach(function (k) { obj[k] = extra[k]; });
+    var shD = full_(desti), vD = shD.getDataRange().getValues(), capD = capcalera_(vD), iD = capD.indexOf('ID');
+    for (var j = 1; j < vD.length; j++) if (String(vD[j][iD]) === String(id)) throw errorPublic_('Ja hi ha una fila ' + id + ' a ' + desti + '.', 'id');
+    obj['Darrera modificació'] = new Date(); obj['Modificat per'] = u.email; obj['Versió'] = (Number(obj['Versió']) || 0) + 1;
+    var n = vD.length + 1;
+    shD.getRange(n, 1, 1, capD.length).setValues([capD.map(function (c) { return c in obj && obj[c] !== undefined ? obj[c] : ''; })]);
+    columnesDe(desti).forEach(function (c) {
+      var k = capD.indexOf(c.nom);
+      if (c.tipus === 'bool' && k >= 0) shD.getRange(n, k + 1).insertCheckboxes().setValue(obj[c.nom] === true);
+    });
+    shO.deleteRow(r + 1);
+    SpreadsheetApp.flush();
+    registres.push([u, accio, desti, id, origen, desti + (extra['Motiu'] ? ' · ' + extra['Motiu'] : '')]);
+    resultat = { fila: llegirFilaPerId_(desti, id), de: origen, a: desti };
+  } finally {
+    lock.releaseLock();
+    registres.forEach(function (x) { registrar_.apply(null, x); });
+  }
+  return resultat;
+}
+
+/** Per al registre: treu les dades sensibles d'una fila. */
+function sensiblesFora_(nom) {
+  var sens = columnesDe(nom).filter(function (c) { return c.sensible; }).map(function (c) { return c.nom; });
+  return function (k, v) { return sens.indexOf(k) >= 0 ? undefined : v; };
 }
 
 function filaProtegida_(nom, f) { return nom === 'Correus' && ROLS_GESTIONATS_AL_FULL.indexOf(f.Rol) >= 0; }

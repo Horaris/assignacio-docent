@@ -4,11 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Assignació docent · INS Miquel Biada</title>
-  <link rel="stylesheet" href="estils.css?v=20261202c">
-  <script src="config.js?v=20261202c"></script>
+  <link rel="stylesheet" href="estils.css?v=20261203a">
+  <script src="config.js?v=20261203a"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="app.js?v=20261202c" defer></script>
-  <script src="assignacio.js?v=20261202c" defer></script>
+  <script src="app.js?v=20261203a" defer></script>
+  <script src="assignacio.js?v=20261203a" defer></script>
+  <script src="gestio.js?v=20261203a" defer></script>
 </head>
 <body>
   <header class="barra">
@@ -37,12 +38,16 @@
       <div id="avisos"></div>
       <nav id="modes" class="modes" hidden>
         <button class="mode" type="button" data-mode="assignacio">Assignació de mòduls</button>
+        <button class="mode" type="button" data-mode="professorat">Professorat</button>
+        <button class="mode" type="button" data-mode="carrecs">Càrrecs</button>
         <button class="mode" type="button" data-mode="dades">Dades del full</button>
       </nav>
 
-      <div id="vista-assignacio" hidden></div>
+      <div id="vista-assignacio" class="vista" hidden></div>
+      <div id="vista-professorat" class="vista" hidden></div>
+      <div id="vista-carrecs" class="vista" hidden></div>
 
-      <div id="vista-dades">
+      <div id="vista-dades" class="vista">
       <div class="capcalera-seccio">
         <div>
           <h1>Dades del full</h1>

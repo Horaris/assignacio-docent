@@ -49,7 +49,7 @@
       var d = docents[String(c.Docent || '')];
       if (!d) return;
       d.cLect += num(c['Hores lectives']); d.cDed += num(c['Hores dedicació']); d.cCentre += num(c['Hores centre']);
-      if (num(c['Hores lectives']) || num(c['Hores dedicació']) || num(c['Hores centre'])) d.carrecs.push(c);
+      d.carrecs.push(c);
     });
     var reunioDep = {};
     files('Reunions').forEach(function (r) { if (r.Departament) reunioDep[r.Departament] = r.ID; });
@@ -626,6 +626,8 @@
       var rols = (A.estat.perfil && A.estat.perfil.rols) || [];
       return !!A.estat.pestanyes.Blocs && ['Administrador', 'Equip directiu', 'Coordinació', 'Cap de departament'].some(function (r) { return rols.indexOf(r) >= 0; });
     },
-    pinta: pinta
+    pinta: pinta,
+    context: function () { A = window.App; return context(); },
+    progres: function (on, text) { A = window.App; progres(on, text); }
   };
 })();
