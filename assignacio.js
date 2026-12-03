@@ -74,7 +74,7 @@
       d.pendL = d.lectDisp;
       d.dedNL = d.cDed + d.reunio;
       d.dedDisp = d.ded - d.cDed - d.reunio;
-      d.guardies = d.lect - d.cLect - d.classes - d.dedNL;
+      d.guardies = d.fix - d.cLect - d.classes - d.dedNL;   // fins a completar l'horari fix (24, 22, 18 o 12 h)
       d.centreDisp = d.centre - d.cCentre;
     });
     return { cfg: cfg, grups: grups, moduls: moduls, deps: deps, mpg: mpg, depDe: depDe, docents: docents, blocs: blocs };
@@ -349,7 +349,7 @@
     var taula = el('table', { class: 'resum' }, [el('thead', {}, [el('tr', {}, [
       th('Docent'), th('LectL.', 'Hores lectives de la jornada'), th('DedL.', 'Hores de dedicació lectiva (càrrecs)'),
       th('AsigL.', 'Hores de classe adjudicades (tots els departaments)'), th('PendL.', 'Hores lectives pendents d\'adjudicar = LectL. − DedL. − AsigL.'),
-      th('Ded.', 'Hores de dedicació no lectiva (càrrecs + reunió de departament)'), th('Guàrd.', 'Guàrdies = LectL. − DedL. − AsigL. − Ded.')
+      th('Ded.', 'Hores de dedicació no lectiva (càrrecs + reunió de departament)'), th('Guàrd.', 'Guàrdies = horari fix (24 h amb jornada completa) − AsigL. − DedL. − Ded.')
     ])])]);
     var cos = el('tbody');
     propis.forEach(function (d) { cos.appendChild(filaDocent(d, dep)); });
