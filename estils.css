@@ -393,7 +393,7 @@ button.bloc:hover { border-color: var(--accent); background: #f2f7fd; }
 .filtre-tipus.actiu { background: var(--blau); color: #fff; border-color: var(--blau); }
 .nota-franges { margin: 0 0 4px; font-size: 12.5px; color: var(--blau); background: var(--blau-clar); border-radius: 8px; padding: 6px 10px; }
 .taula-resum th.amb-ajuda { cursor: help; text-decoration: underline dotted #9bb3cf; text-underline-offset: 3px; }
-.taula-carrecs td.retallat { max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.taula-carrecs td.retallat { max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .taula-carrecs .nom-docent { color: var(--text); }
-.taula-carrecs th:nth-child(2), .taula-carrecs th:nth-child(3) { width: 220px; }
-.taula-carrecs td.nom { width: 34%; }
+.taula-carrecs th:nth-child(2), .taula-carrecs th:nth-child(3) { width: 290px; }
+.taula-carrecs td.nom { width: 28%; }
