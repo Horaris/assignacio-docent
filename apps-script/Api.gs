@@ -24,6 +24,7 @@ function doPost(e) {
   try {
     req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     var usuari = autenticar_(req.token);
+    if (req.suplanta) usuari = suplanta_(usuari, req.suplanta);
     var accio = ACCIONS[req.accio];
     if (!accio) throw errorPublic_('Acció desconeguda: ' + req.accio, 'accio');
     return json_({ ok: true, dades: accio(usuari, req.params || {}) });
@@ -36,19 +37,17 @@ function doPost(e) {
 var ACCIONS = {
   /** Inici de sessió: queda al registre i retorna el perfil. */
   sessio: function (u) {
-    registrar_(u, 'Inici de sessió', '', '', '', u.rols.join(', '));
+    registrar_(u, u.real ? 'Inici de suplantació' : 'Inici de sessió', '', '', '', u.rols.join(', '));
     return perfilPublic_(u);
   },
   /** Totes les dades que l'usuari pot veure, segons el seu rol. */
   dades: function (u) {
     var out = {};
     pestanyesVisibles_(u).forEach(function (nom) {
+      if (nom === 'Registre') return;                       // es consulta amb l'acció "registre"
       var t = llegirPestanya_(nom);
       var cols = t.columnes.filter(function (c) { return potVeureColumna_(u, nom, c); });
-      var files = t.files;
-      if (nom === 'Professorat' && nomesProfessorat_(u)) {
-        files = files.filter(function (f) { return f['Correu biada'] === u.email; });
-      }
+      var files = filtraPerProfessorat_(u, nom, t.files);
       out[nom] = {
         columnes: cols,
         files: files.map(function (f) { var o = {}; cols.forEach(function (c) { o[c] = f[c]; }); return o; })
@@ -80,7 +79,7 @@ var ACCIONS = {
       var actual = filaObjecte_(cap, valors[r]);
       if (filaProtegida_(nom, actual)) throw errorPublic_('Les files amb rol Administrador o Equip directiu només es poden esborrar directament al full.', 'protegida');
       if (p.versio !== undefined && p.versio !== null && p.versio !== '' && Number(p.versio) !== (Number(actual['Versió']) || 0))
-        throw errorPublic_('Algú altre ha modificat aquesta fila mentre l\'editaves. Torna a carregar les dades.', 'conflicte');
+        throw conflicte_(actual, 'aquesta fila');
       if (nom === 'Càrrecs') {
         var jMare = cap.indexOf('Plaça mare'), fills = [];
         for (var k = 1; k < valors.length; k++) if (String(valors[k][jMare]) === String(p.id)) fills.push(valors[k][iId]);
@@ -130,9 +129,59 @@ var ACCIONS = {
       sh.autoResizeColumns(1, amplada);
     });
     var compartit = true;
-    try { ss.addEditor(u.email); } catch (e) { compartit = false; }
+    try { ss.addEditor(u.real || u.email); } catch (e) { compartit = false; }
     registrar_(u, 'Exportació a Google Sheets', 'Departaments', dep, '', ss.getUrl());
     return { url: ss.getUrl(), nom: titol, compartit: compartit };
+  },
+
+  /**
+   * Fase 5 · Registre d'accions (només administrador). params: { des, fins (yyyy-mm-dd), limit }
+   * Retorna les files més recents primer.
+   */
+  registre: function (u, p) {
+    if (!te_(u, 'Administrador')) throw errorPublic_('Només l\'administrador pot consultar el registre.', 'permis');
+    var sh = full_('Registre'), n = sh.getLastRow();
+    if (n < 2) return { columnes: capcalera_(sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()), files: [], total: 0 };
+    var limit = Math.min(Number(p.limit) || 3000, 10000);
+    var ncol = sh.getLastColumn(), cap = capcalera_(sh.getRange(1, 1, 1, ncol).getValues());
+    var des = p.des ? new Date(p.des + 'T00:00:00') : null, fins = p.fins ? new Date(p.fins + 'T23:59:59') : null;
+    var tz = Session.getScriptTimeZone(), out = [], fila = n, bloc = 2000;
+    while (fila >= 2 && out.length < limit) {
+      var ini = Math.max(2, fila - bloc + 1);
+      var valors = sh.getRange(ini, 1, fila - ini + 1, ncol).getValues();
+      for (var i = valors.length - 1; i >= 0 && out.length < limit; i--) {
+        var d = valors[i][0];
+        if (d instanceof Date) {
+          if (fins && d > fins) continue;
+          if (des && d < des) { fila = 0; break; }
+        }
+        var o = {};
+        cap.forEach(function (c, j) { o[c] = valors[i][j] instanceof Date ? Utilities.formatDate(valors[i][j], tz, 'yyyy-MM-dd HH:mm:ss') : valors[i][j]; });
+        out.push(o);
+      }
+      if (fila === 0) break;
+      fila = ini - 1;
+    }
+    return { columnes: cap, files: out, total: n - 1 };
+  },
+
+  /**
+   * Fase 5 · Presència: cada usuari envia un senyal periòdic amb on és; retorna qui més hi ha connectat.
+   * params: { lloc }
+   */
+  presencia: function (u, p) {
+    var cache = CacheService.getScriptCache(), lock = LockService.getScriptLock(), ara = Date.now(), llista = {};
+    var real = u.real || u.email;
+    lock.waitLock(5000);
+    try {
+      try { llista = JSON.parse(cache.get('presencia') || '{}'); } catch (e) { llista = {}; }
+      Object.keys(llista).forEach(function (k) { if (ara - llista[k].t > 150000) delete llista[k]; });
+      llista[real] = { nom: u.nomReal || u.nom || real, lloc: String(p.lloc || ''), t: ara };
+      cache.put('presencia', JSON.stringify(llista), 600);
+    } finally { lock.releaseLock(); }
+    return { altres: Object.keys(llista).filter(function (k) { return k !== real; }).map(function (k) {
+      return { email: k, nom: llista[k].nom, lloc: llista[k].lloc };
+    }) };
   },
 
   /** Fase 3 · Marca un docent com a no actiu: la fila passa a "Professorat no actiu". params: { id, motiu } */
@@ -165,14 +214,14 @@ var ACCIONS = {
         comprovaEdicioBloc_(u, actual.Grup, actual['Mòdul']);
         var versio = Number(actual['Versió']) || 0;
         if (p.versio !== undefined && p.versio !== null && p.versio !== '' && Number(p.versio) !== versio)
-          throw errorPublic_('Algú altre ha modificat aquest bloc mentre l\'editaves. Torna a carregar les dades.', 'conflicte');
+          throw conflicte_(actual, 'aquest bloc');
       }
       var b = validaBloc_(p.bloc || {});
       comprovaEdicioBloc_(u, b.Grup, b['Mòdul']);
       var fila = {};
       Object.keys(b).forEach(function (k) { fila[k] = b[k]; });
       fila['Mòdul 1'] = b['Mòdul'];
-      fila['Darrera modificació'] = new Date(); fila['Modificat per'] = u.email;
+      fila['Darrera modificació'] = new Date(); fila['Modificat per'] = u.real || u.email;
       if (r < 0) {
         var existents = {};
         for (var q = 1; q < valors.length; q++) existents[String(valors[q][iId])] = true;
@@ -281,7 +330,7 @@ var ACCIONS = {
       }
       var versio = Number(actual['Versió']) || 0;
       if (p.versio !== undefined && p.versio !== null && p.versio !== '' && Number(p.versio) !== versio)
-        throw errorPublic_('Algú altre ha modificat aquesta fila mentre l\'editaves. Torna a carregar les dades i repeteix el canvi.', 'conflicte');
+        throw conflicte_(actual, 'aquesta fila');
 
       // 1. Validar-ho tot abans d'escriure res
       var refs = {}, nous = {}, nova = {};
@@ -369,7 +418,7 @@ var ACCIONS = {
         fila['Docent'] = iMare > 0 ? valors[iMare][jD] : '';
       }
       comprovaFila_(nom, fila);
-      fila['Darrera modificació'] = new Date(); fila['Modificat per'] = u.email; fila['Versió'] = 1;
+      fila['Darrera modificació'] = new Date(); fila['Modificat per'] = u.real || u.email; fila['Versió'] = 1;
 
       var n = valors.length + 1;
       sh.getRange(n, 1, 1, cap.length).setValues([cap.map(function (c) { return c in fila ? fila[c] : ''; })]);
@@ -406,6 +455,43 @@ function comprovaEscriptura_(u, nom) {
   if (PESTANYES_NO_EDITABLES.indexOf(nom) >= 0) throw errorPublic_('La pestanya ' + nom + ' no es pot modificar.', 'no_editable');
 }
 
+/** Error d'edició simultània amb qui i quan ho ha modificat. */
+function conflicte_(actual, que) {
+  var qui = actual && actual['Modificat per'] ? String(actual['Modificat per']) : 'algú altre';
+  var quan = actual && actual['Darrera modificació'] instanceof Date
+    ? Utilities.formatDate(actual['Darrera modificació'], Session.getScriptTimeZone(), "dd/MM 'a les' HH:mm") : '';
+  var e = errorPublic_(qui + ' ha modificat ' + que + (quan ? ' (' + quan + ')' : '') + ' mentre l\'editaves. Recarrega les dades i torna a fer el canvi.', 'conflicte');
+  return e;
+}
+
+/** Fase 5 · L'administrador actua com un altre usuari. Les accions queden al registre amb l'usuari real. */
+function suplanta_(real, email) {
+  if (!te_(real, 'Administrador')) throw errorPublic_('Només l\'administrador pot veure l\'app com un altre usuari.', 'permis');
+  email = String(email || '').trim().toLowerCase();
+  if (!/@biada\.net$/.test(email)) throw errorPublic_('Correu no vàlid per suplantar: ' + email, 'valor');
+  var u = rolsDe_(email);
+  if (!u.rols.length) throw errorPublic_(email + ' no té cap rol a l\'aplicació.', 'valor');
+  u.real = real.email;
+  u.nomReal = real.nom;
+  u.suplantat = email;
+  u.nom = email;
+  return u;
+}
+
+/** Fase 5 · Què veu el professorat sense cap altre rol: blocs dels departaments publicats i els seus càrrecs. */
+function filtraPerProfessorat_(u, nom, files) {
+  if (!nomesProfessorat_(u)) return files;
+  if (nom === 'Professorat') return files.filter(function (f) { return String(f['Correu biada']).toLowerCase() === u.email; });
+  if (nom === 'Càrrecs') return files.filter(function (f) { return u.acronims.indexOf(String(f.Docent)) >= 0; });
+  if (nom === 'Blocs') {
+    var publicats = {}, depDe = {};
+    llegirPestanya_('Departaments').files.forEach(function (d) { if (d['Publicat al professorat'] === true) publicats[d.ID] = true; });
+    llegirPestanya_('Mòduls per grup').files.forEach(function (f) { depDe[f.Grup + '|' + f['Mòdul']] = f.Departament; });
+    return files.filter(function (b) { return publicats[depDe[b.Grup + '|' + b['Mòdul']]]; });
+  }
+  return files;
+}
+
 /** Mou una fila d'una pestanya a una altra (mateixes columnes pel nom). */
 function mouFila_(u, origen, desti, id, extra, accio) {
   var registres = [], resultat;
@@ -420,7 +506,7 @@ function mouFila_(u, origen, desti, id, extra, accio) {
     Object.keys(extra).forEach(function (k) { obj[k] = extra[k]; });
     var shD = full_(desti), vD = shD.getDataRange().getValues(), capD = capcalera_(vD), iD = capD.indexOf('ID');
     for (var j = 1; j < vD.length; j++) if (String(vD[j][iD]) === String(id)) throw errorPublic_('Ja hi ha una fila ' + id + ' a ' + desti + '.', 'id');
-    obj['Darrera modificació'] = new Date(); obj['Modificat per'] = u.email; obj['Versió'] = (Number(obj['Versió']) || 0) + 1;
+    obj['Darrera modificació'] = new Date(); obj['Modificat per'] = u.real || u.email; obj['Versió'] = (Number(obj['Versió']) || 0) + 1;
     var n = vD.length + 1;
     shD.getRange(n, 1, 1, capD.length).setValues([capD.map(function (c) { return c in obj && obj[c] !== undefined ? obj[c] : ''; })]);
     columnesDe(desti).forEach(function (c) {
@@ -657,7 +743,7 @@ function idAutomatic_(nom, f, existents) {
 }
 
 function marcaControl_(sh, cap, n, u, versio) {
-  [['Darrera modificació', new Date()], ['Modificat per', u.email], ['Versió', versio]].forEach(function (x) {
+  [['Darrera modificació', new Date()], ['Modificat per', u.real || u.email], ['Versió', versio]].forEach(function (x) {
     var j = cap.indexOf(x[0]);
     if (j >= 0) sh.getRange(n, j + 1).setValue(x[1]);
   });
@@ -755,7 +841,8 @@ function te_(u, rol) { return u.rols.indexOf(rol) >= 0; }
 function nomesProfessorat_(u) { return u.rols.length === 1 && u.rols[0] === 'Professorat'; }
 
 function perfilPublic_(u) {
-  return { email: u.email, nom: u.nom, rols: u.rols, departaments: u.departaments, acronims: u.acronims, avisos: u.avisos };
+  return { email: u.email, nom: u.nom, rols: u.rols, departaments: u.departaments, acronims: u.acronims, avisos: u.avisos,
+    real: u.real || null };
 }
 
 /* ---------------- Permisos de lectura ---------------- */
@@ -767,7 +854,8 @@ function pestanyesVisibles_(u) {
   if (te_(u, 'Coordinació') || te_(u, 'Cap de departament'))
     return totes.filter(function (n) { return ['Registre', 'Correus'].indexOf(n) < 0; });
   // Professorat: de moment, només les dades de referència i la seva fitxa
-  return ['Configuració', 'Departaments', 'Especialitats', 'Ensenyaments', 'Cicles', 'Grups', 'Mòduls', 'Mòduls per grup', 'Espais', 'Professorat'];
+  return ['Configuració', 'Departaments', 'Especialitats', 'Ensenyaments', 'Cicles', 'Grups', 'Mòduls', 'Mòduls per grup', 'Espais', 'Professorat',
+    'Blocs', 'Càrrecs', 'Reunions'];
 }
 
 function potVeureColumna_(u, nomPestanya, col) {
@@ -814,7 +902,7 @@ function registrar_(u, accio, pestanya, idFila, abans, despres) {
     try {
       var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Registre');
       if (!sh) return;
-      sh.appendRow([new Date(), u.email || '', u.suplantat || '', (u.rols || []).join(', '), accio, pestanya || '', idFila || '',
+      sh.appendRow([new Date(), u.real || u.email || '', u.real ? (u.suplantat || u.email) : '', (u.rols || []).join(', '), accio, pestanya || '', idFila || '',
         abans == null ? '' : String(abans), despres == null ? '' : String(despres)]);
     } finally { lock.releaseLock(); }
   } catch (err) { console.error('No s\'ha pogut escriure al registre: ' + err); }

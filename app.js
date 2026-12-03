@@ -4,6 +4,7 @@
 
   var CFG = window.CONFIG || {};
   var CLAU_TOKEN = 'assignacio_token';
+  var CLAU_SUPLANTA = 'assignacio_suplanta';
   var MAX_FILES = 600;               // files que es pinten com a màxim (per rapidesa)
   var PLEGAT_SI_MES_DE = 150;        // per defecte, grups plegats si la pestanya té més files
 
@@ -27,7 +28,8 @@
 
   var estat = {
     token: null, perfil: null, pestanyes: {}, esquema: {}, llistes: {}, potEditar: false, rolsProtegits: [],
-    actual: null, plegats: {}, inactius: false, editant: null, opcions: {}
+    actual: null, plegats: {}, inactius: false, editant: null, opcions: {},
+    suplanta: sessionStorage.getItem('assignacio_suplanta') || null, presencia: []
   };
 
   var $ = function (id) { return document.getElementById(id); };
@@ -79,7 +81,7 @@
     return fetch(CFG.API_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ accio: accio, token: estat.token, params: params || {} })
+      body: JSON.stringify({ accio: accio, token: estat.token, suplanta: estat.suplanta || undefined, params: params || {} })
     }).then(function (r) {
       if (!r.ok) throw new Error('El servidor ha respost amb un error (' + r.status + ').');
       return r.json();
@@ -89,6 +91,7 @@
       if (!res.ok) {
         var e = new Error(res.error || 'Error desconegut');
         e.codi = res.codi;
+        if (e.codi === 'conflicte') mostraConflicte(e.message);
         throw e;
       }
       return res.dades;
@@ -134,6 +137,8 @@
 
   function surt(missatge) {
     estat.token = null; estat.perfil = null;
+    estat.suplanta = null; sessionStorage.removeItem(CLAU_SUPLANTA);
+    aturaPresencia();
     sessionStorage.removeItem(CLAU_TOKEN);
     if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
     $('usuari').hidden = true;
@@ -249,7 +254,8 @@
     $('pantalla-entrada').hidden = true;
     $('pantalla-app').hidden = false;
     $('usuari').hidden = false;
-    $('usuari-nom').textContent = p.nom ? p.nom + ' · ' + p.email : p.email;
+    $('usuari-nom').textContent = p.real ? p.real : (p.nom ? p.nom + ' · ' + p.email : p.email);
+    pintaSuplantacio(p);
     var rols = $('usuari-rols'); rols.innerHTML = '';
     p.rols.forEach(function (r) {
       var t = r === 'Cap de departament' && p.departaments.length ? r + ' (' + p.departaments.join(', ') + ')' : r;
@@ -279,13 +285,151 @@
     var potAssignar = !!(window.Assignacio && window.Assignacio.disponible());
     var potGestionar = !!(window.Gestio && window.Gestio.disponible());
     var potTauler = !!(window.Tauler && window.Tauler.disponible());
-    var disponibles = { tauler: potTauler, dades: true, assignacio: potAssignar, professorat: potGestionar, carrecs: potGestionar };
+    var potMeva = !!(window.Meva && window.Meva.disponible());
+    var potRegistre = !!(window.Registre && window.Registre.disponible());
+    var disponibles = { tauler: potTauler, dades: true, assignacio: potAssignar, professorat: potGestionar, carrecs: potGestionar,
+      meva: potMeva, registre: potRegistre };
     Array.prototype.forEach.call(document.querySelectorAll('.mode'), function (b) {
       b.hidden = !disponibles[b.getAttribute('data-mode')];
     });
-    $('modes').hidden = !(potAssignar || potGestionar || potTauler);
-    if (!estat.mode || !disponibles[estat.mode]) estat.mode = potAssignar ? 'assignacio' : 'dades';
+    $('modes').hidden = !(potAssignar || potGestionar || potTauler || potMeva || potRegistre);
+    if (!estat.mode || !disponibles[estat.mode]) estat.mode = potAssignar ? 'assignacio' : potMeva ? 'meva' : 'dades';
     canviaMode(estat.mode);
+    iniciaPresencia();
+  }
+
+  /* ================= Suplantació (Fase 5) ================= */
+  function pintaSuplantacio(p) {
+    var barra = $('barra-suplantacio'), boto = $('boto-suplanta');
+    barra.hidden = !p.real;
+    if (p.real) {
+      barra.innerHTML = '';
+      barra.appendChild(el('span', { text: '👁 Estàs actuant com a ' }));
+      barra.appendChild(el('strong', { text: p.email }));
+      barra.appendChild(el('span', { text: ' (' + p.rols.map(function (r) { return r === 'Cap de departament' && p.departaments.length ? r + ' ' + p.departaments.join(', ') : r; }).join(', ') + ').' }));
+      barra.appendChild(el('span', { text: ' Tot el que facis queda al registre amb el teu nom.' }));
+      var sortir = el('button', { type: 'button', class: 'boto boto-petit', text: 'Torna a ser jo' });
+      sortir.addEventListener('click', function () { canviaSuplantacio(null); });
+      barra.appendChild(sortir);
+    }
+    boto.hidden = !(p.real || p.rols.indexOf('Administrador') >= 0) || !!p.real;
+  }
+  function canviaSuplantacio(email) {
+    estat.suplanta = email || null;
+    if (email) sessionStorage.setItem(CLAU_SUPLANTA, email); else sessionStorage.removeItem(CLAU_SUPLANTA);
+    estat.mode = null;
+    carregant(true, email ? 'Entrant com a ' + email + '…' : 'Tornant al teu usuari…');
+    api('sessio').then(function () { return carregaDades(); }, function (err) {
+      estat.suplanta = null; sessionStorage.removeItem(CLAU_SUPLANTA);
+      carregant(false);
+      toast(err.message, 'error');
+      return carregaDades();
+    });
+  }
+  function obreSuplantacio() {
+    var persones = {}, ord = [];
+    function afegeix(correu, text) {
+      correu = String(correu || '').trim().toLowerCase();
+      if (!/@biada\.net$/.test(correu) || correu === String(estat.perfil.email).toLowerCase()) return;
+      if (!persones[correu]) { persones[correu] = []; ord.push(correu); }
+      if (text && persones[correu].indexOf(text) < 0) persones[correu].push(text);
+    }
+    ((estat.pestanyes.Correus || {}).files || []).forEach(function (f) {
+      if (f.Actiu === false) return;
+      afegeix(f.Correu, f.Rol + (f.Departament ? ' ' + f.Departament : ''));
+    });
+    ((estat.pestanyes.Professorat || {}).files || []).forEach(function (f) {
+      if (f.Actiu === false) return;
+      afegeix(f['Correu biada'], (f['Acrònim'] ? f['Acrònim'] + ' · ' : '') + [f.Nom, f['Cognom 1']].filter(Boolean).join(' '));
+    });
+    ord.sort();
+    var fons = el('div', { class: 'modal-fons' });
+    var cerca = el('input', { type: 'search', class: 'cerca', placeholder: 'Cerca per nom, acrònim, correu o rol…' });
+    var llista = el('div', { class: 'llista-persones' });
+    function pinta() {
+      llista.innerHTML = '';
+      var n = normalitza(cerca.value.trim()), k = 0;
+      ord.forEach(function (c) {
+        var text = persones[c].join(' · ');
+        if (n && normalitza(c + ' ' + text).indexOf(n) < 0) return;
+        if (++k > 200) return;
+        var b = el('button', { type: 'button', class: 'persona' }, [el('strong', { text: c }), el('span', { class: 'suau', text: text })]);
+        b.addEventListener('click', function () { fons.remove(); canviaSuplantacio(c); });
+        llista.appendChild(b);
+      });
+      if (!k) llista.appendChild(el('p', { class: 'buit', text: 'Cap coincidència.' }));
+    }
+    cerca.addEventListener('input', pinta);
+    var tanca = el('button', { type: 'button', class: 'boto boto-secundari', text: 'Cancel·la' });
+    tanca.addEventListener('click', function () { fons.remove(); });
+    fons.addEventListener('click', function (ev) { if (ev.target === fons) fons.remove(); });
+    fons.appendChild(el('div', { class: 'modal' }, [el('h3', { text: 'Veure l\'app com a…' }),
+      el('p', { class: 'ajuda', text: 'Veuràs l\'app exactament com la veu aquesta persona. Si fas canvis, queden al registre amb el teu nom.' }),
+      cerca, llista, el('div', { class: 'accions' }, [tanca])]));
+    document.body.appendChild(fons);
+    pinta();
+    cerca.focus();
+  }
+
+  /* ================= Edició simultània i presència (Fase 5) ================= */
+  function mostraConflicte(missatge) {
+    if (document.querySelector('.modal-conflicte')) return;
+    var fons = el('div', { class: 'modal-fons modal-conflicte' });
+    var recarrega = el('button', { type: 'button', class: 'boto', text: 'Recarrega les dades' });
+    var tanca = el('button', { type: 'button', class: 'boto boto-secundari', text: 'Tanca' });
+    recarrega.addEventListener('click', function () {
+      fons.remove();
+      Array.prototype.forEach.call(document.querySelectorAll('.modal-fons'), function (m) { m.remove(); });
+      carregaDades();
+    });
+    tanca.addEventListener('click', function () { fons.remove(); });
+    fons.appendChild(el('div', { class: 'modal' }, [el('h3', { text: '⚠ Algú altre ho ha modificat' }), el('p', { text: missatge }),
+      el('div', { class: 'accions' }, [recarrega, tanca])]));
+    document.body.appendChild(fons);
+  }
+  var temporitzadorPresencia = null;
+  function llocActual() {
+    var l = estat.mode || '';
+    if (l === 'assignacio' && window.Assignacio && window.Assignacio.depActual) l += ':' + (window.Assignacio.depActual() || '');
+    return l;
+  }
+  function nomLloc(l) {
+    var p = String(l || '').split(':');
+    var noms = { tauler: 'Tauler', assignacio: 'Assignació', professorat: 'Professorat', carrecs: 'Càrrecs', dades: 'Dades del full', meva: 'Les meves hores', registre: 'Registre' };
+    return (noms[p[0]] || p[0]) + (p[1] ? ' ' + p[1] : '');
+  }
+  function enviaPresencia() {
+    if (!estat.token) return;
+    api('presencia', { lloc: llocActual() }).then(function (r) {
+      estat.presencia = r.altres || [];
+      pintaPresencia();
+    }, function () {});
+  }
+  function pintaPresencia() {
+    var c = $('presencia');
+    c.innerHTML = '';
+    var altres = estat.presencia || [];
+    if (!altres.length) { c.hidden = true; return; }
+    c.hidden = false;
+    var aqui = llocActual();
+    c.appendChild(el('span', { class: 'punt-verd' }));
+    c.appendChild(el('span', { text: 'També hi ha connectat: ' }));
+    altres.forEach(function (x, i) {
+      var mateix = x.lloc === aqui && /^assignacio:/.test(aqui);
+      c.appendChild(el('span', { class: 'presencia-persona' + (mateix ? ' mateix-lloc' : ''), title: x.email + ' · ' + nomLloc(x.lloc) + (mateix ? ' · és al mateix departament que tu' : ''),
+        text: (x.nom || x.email) + (mateix ? ' (aquí mateix)' : '') + (i < altres.length - 1 ? ',' : '') }));
+    });
+  }
+  function iniciaPresencia() {
+    aturaPresencia();
+    enviaPresencia();
+    temporitzadorPresencia = setInterval(enviaPresencia, 60000);
+  }
+  function aturaPresencia() {
+    if (temporitzadorPresencia) clearInterval(temporitzadorPresencia);
+    temporitzadorPresencia = null;
+    estat.presencia = [];
+    if ($('presencia')) $('presencia').hidden = true;
   }
 
   function canviaMode(mode) {
@@ -297,6 +441,9 @@
     if (mode === 'assignacio' && window.Assignacio) window.Assignacio.pinta();
     if ((mode === 'professorat' || mode === 'carrecs') && window.Gestio) window.Gestio.pinta(mode);
     if (mode === 'tauler' && window.Tauler) window.Tauler.pinta();
+    if (mode === 'meva' && window.Meva) window.Meva.pinta();
+    if (mode === 'registre' && window.Registre) window.Registre.pinta();
+    if (estat.token && temporitzadorPresencia) enviaPresencia();
   }
 
   function obreVisor(nom) {
@@ -660,12 +807,13 @@
   window.App = {
     estat: estat, api: api, el: el, toast: toast, normalitza: normalitza, color: color,
     carregant: carregant, errorSessio: errorSessio, opcionsDe: opcionsDe, etiquetaRef: etiquetaRef,
-    substitueixFila: substitueixFila, canviaMode: canviaMode, refrescaDades: function () { if (estat.actual) pintaTaula(); }
+    substitueixFila: substitueixFila, canviaMode: canviaMode, presencia: function () { if (temporitzadorPresencia) enviaPresencia(); }, refrescaDades: function () { if (estat.actual) pintaTaula(); }
   };
 
   /* ================= Esdeveniments ================= */
   document.addEventListener('DOMContentLoaded', function () {
     $('boto-sortir').addEventListener('click', function () { surt(''); });
+    $('boto-suplanta').addEventListener('click', obreSuplantacio);
     $('boto-recarregar').addEventListener('click', function () { carregaDades(); });
     var temps = null;
     $('visor-cerca').addEventListener('input', function () { clearTimeout(temps); temps = setTimeout(pintaTaula, 150); });

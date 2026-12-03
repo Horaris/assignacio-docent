@@ -4,13 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Assignació docent · INS Miquel Biada</title>
-  <link rel="stylesheet" href="estils.css?v=20261203i">
-  <script src="config.js?v=20261203i"></script>
+  <link rel="stylesheet" href="estils.css?v=20261203j">
+  <script src="config.js?v=20261203j"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="app.js?v=20261203i" defer></script>
-  <script src="assignacio.js?v=20261203i" defer></script>
-  <script src="gestio.js?v=20261203i" defer></script>
-  <script src="tauler.js?v=20261203i" defer></script>
+  <script src="app.js?v=20261203j" defer></script>
+  <script src="assignacio.js?v=20261203j" defer></script>
+  <script src="gestio.js?v=20261203j" defer></script>
+  <script src="tauler.js?v=20261203j" defer></script>
+  <script src="meva.js?v=20261203j" defer></script>
+  <script src="registre.js?v=20261203j" defer></script>
 </head>
 <body>
   <header class="barra">
@@ -23,9 +25,11 @@
         <span id="usuari-nom" class="usuari-nom"></span>
         <span id="usuari-rols" class="usuari-rols"></span>
       </div>
+      <button id="boto-suplanta" class="boto boto-secundari" type="button" hidden>Veure com a…</button>
       <button id="boto-sortir" class="boto boto-secundari" type="button">Tanca la sessió</button>
     </div>
   </header>
+  <div id="barra-suplantacio" class="barra-suplantacio" hidden></div>
 
   <main id="contingut">
     <section id="pantalla-entrada" class="entrada">
@@ -38,13 +42,18 @@
     <section id="pantalla-app" hidden>
       <div id="avisos"></div>
       <nav id="modes" class="modes" hidden>
+        <button class="mode" type="button" data-mode="meva">Les meves hores</button>
         <button class="mode" type="button" data-mode="tauler">Tauler</button>
         <button class="mode" type="button" data-mode="assignacio">Assignació de mòduls</button>
         <button class="mode" type="button" data-mode="professorat">Professorat</button>
         <button class="mode" type="button" data-mode="carrecs">Càrrecs</button>
         <button class="mode" type="button" data-mode="dades">Dades del full</button>
+        <button class="mode" type="button" data-mode="registre">Registre</button>
       </nav>
+      <div id="presencia" class="presencia" hidden></div>
 
+      <div id="vista-meva" class="vista" hidden></div>
+      <div id="vista-registre" class="vista" hidden></div>
       <div id="vista-tauler" class="vista" hidden></div>
       <div id="vista-assignacio" class="vista" hidden></div>
       <div id="vista-professorat" class="vista" hidden></div>

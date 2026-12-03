@@ -165,7 +165,7 @@
       var sel = el('nav', { class: 'deps' });
       deps.forEach(function (d) {
         var b = el('button', { type: 'button', class: 'dep' + (d === vista.dep ? ' actiu' : ''), title: ctx.deps[d] ? ctx.deps[d].Nom : d }, [xip(d)]);
-        b.addEventListener('click', function () { vista.dep = d; pinta(); });
+        b.addEventListener('click', function () { vista.dep = d; pinta(); if (A.presencia) A.presencia(); });
         sel.appendChild(b);
       });
       arrel.appendChild(sel);
@@ -803,6 +803,7 @@
     pinta: pinta,
     context: function () { A = window.App; return context(); },
     progres: function (on, text) { A = window.App; progres(on, text); },
+    depActual: function () { return vista.dep; },
     departaments: function () { A = window.App; return departamentsVisibles(context()); },
     analisi: function (dep) { A = window.App; return analisiDepartament(context(), dep); },
     especialitatsModul: especialitatsModul,
