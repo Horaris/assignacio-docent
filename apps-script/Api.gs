@@ -835,9 +835,12 @@ function autoritzar() {
 }
 
 /**
- * Executa aquesta funció UNA vegada des de l'editor d'Apps Script (botó Executar) perquè Google
- * demani el permís nou de crear fulls de càlcul (exportacions). No crea ni modifica res.
+ * Executa aquesta funció des de l'editor d'Apps Script (botó Executar) quan Google demani permisos nous.
+ * Obliga a demanar TOTS els permisos que necessita l'app i comprova que funcionen.
+ * A la pantalla de Google, marca "Seleccionar todo" abans d'acceptar.
  */
 function autoritzaExportacio() {
-  Logger.log('Permisos concedits. Ja es poden fer exportacions des de l\'app.');
+  ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
+  autoritzar();
+  Logger.log('Tots els permisos concedits (inici de sessió, lectura i escriptura del full i exportacions).');
 }
