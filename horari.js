@@ -77,7 +77,7 @@
       llista.push({
         tipus: tipusDe(s), id: s.ID, dia: s.Dia, ini: ini, fi: fi,
         codi: String(s.Codi || ''), nom: String(s.Nom || ''), grup: String(s.Grup || ''), espais: String(s.Espai || ''),
-        durada: ini != null && fi != null ? (fi - ini <= 35 ? 0.5 : (s55 ? 1 : Math.round((fi - ini) / 60 * 100) / 100)) : 0
+        durada: ini != null && fi != null ? (fi - ini <= 35 ? 0.5 : (s55 || ini < 15 * 60 ? 1 : Math.round((fi - ini) / 60 * 100) / 100)) : 0
       });
     });
     return llista;
