@@ -19,7 +19,8 @@
     'Tutoria':            { etiqueta: 'Tutoria', icona: '👥', fons: '#e3f4e8', vora: '#2e8b57', text: '#1b5e3a' },
     'Guàrdia':            { etiqueta: 'Guàrdia', icona: '🛡', fons: '#fff4d6', vora: '#d9a400', text: '#7a5a00' },
     'Reunió':             { etiqueta: 'Reunió', icona: '💬', fons: '#efe7fb', vora: '#7e57c2', text: '#4a2c86' },
-    'Càrrec o dedicació': { etiqueta: 'Càrrec o dedicació', icona: '★', fons: '#e4f1f6', vora: '#3b8fb0', text: '#1c5870' },
+    'Dedicació lectiva':  { etiqueta: 'Dedicació lectiva', icona: '✦', fons: '#e0f5f1', vora: '#0f9d8a', text: '#0b5e53' },
+    'Càrrec o dedicació': { etiqueta: 'Dedicació no lectiva', icona: '★', fons: '#e4f1f6', vora: '#3b8fb0', text: '#1c5870' },
     'Pla lector':         { etiqueta: 'Pla lector', icona: '📖', fons: '#fde8ef', vora: '#d0577f', text: '#8a2448' },
     'Altres':             { etiqueta: 'Altres', icona: '•', fons: '#eef0f3', vora: '#8b94a3', text: '#3c4552' }
   };
@@ -46,6 +47,8 @@
   function tipusDe(s) {
     var t = String(s.Tipus || ''), c = String(s.Codi || '');
     if (/^PL-|LEC/i.test(c)) return /^G-/i.test(c) ? 'Guàrdia' : 'Pla lector';
+    if (/lectiv(a|es)\s*$/i.test(String(s.Nom || '')) && !/no\s+lectiv/i.test(String(s.Nom || '')) && t !== 'Guàrdia' && !/^G/i.test(c)
+      && (t === 'Càrrec o dedicació' || t === 'Dedicació lectiva' || /^(D-|X-|TUTI-|TUT)/i.test(c))) return 'Dedicació lectiva';
     if (TIPUS[t]) return t;
     if (/^G/i.test(c)) return 'Guàrdia';
     if (/^R-/i.test(c)) return 'Reunió';
@@ -351,7 +354,8 @@
   }
 
   /* ================= Guàrdies i dedicacions (horari en blanc amb caselles) ================= */
-  var TIPUS_GD = [['Guàrdia', 'Guàrdies'], ['Càrrec o dedicació', 'Dedicacions']];
+  var TIPUS_GD = [['Guàrdia', 'Guàrdies'], ['Dedicació lectiva', 'Dedicacions lectives'], ['Càrrec o dedicació', 'Dedicacions no lectives']];
+  function esGD(t) { return t === 'Guàrdia' || t === 'Dedicació lectiva' || t === 'Càrrec o dedicació'; }
   function pintaGuardies(arrel, ctx) {
     vista.gd = vista.gd || { marcats: {}, cerca: '' };
     var st = vista.gd;
@@ -359,7 +363,7 @@
     var perCodi = {};
     files('Altres sessions').forEach(function (x) {
       var t = tipusDe(x);
-      if (t !== 'Guàrdia' && t !== 'Càrrec o dedicació') return;
+      if (!esGD(t)) return;
       var codi = String(x.Codi || ''); if (!codi) return;
       var o = perCodi[codi] || (perCodi[codi] = { codi: codi, tipus: t, nom: netejaNom(String(x.Nom || ''), codi), sessions: [], docents: {}, hores: 0 });
       o.sessions.push(x);
@@ -462,13 +466,13 @@
   }
   /* ================= Qui hi ha? (clicar una franja de l'horari en blanc) ================= */
   function pintaQui(arrel, ctx) {
-    vista.qui = vista.qui || { sel: null, tipus: { 'Guàrdia': true, 'Càrrec o dedicació': true } };
+    vista.qui = vista.qui || { sel: null, tipus: { 'Guàrdia': true, 'Dedicació lectiva': true, 'Càrrec o dedicació': true } };
     var st = vista.qui;
     // Sessions de guàrdia i dedicació de tothom
     var sess = [];
     files('Altres sessions').forEach(function (x) {
       var t = tipusDe(x);
-      if (t !== 'Guàrdia' && t !== 'Càrrec o dedicació') return;
+      if (!esGD(t)) return;
       var ini = minuts(x.Inici), fi = minuts(x.Final);
       if (DIES.indexOf(x.Dia) < 0 || ini == null || fi == null || fi <= ini || !x.Docent) return;
       sess.push({ tipus: t, dia: x.Dia, ini: ini, fi: fi, codi: String(x.Codi || ''), nom: netejaNom(String(x.Nom || ''), String(x.Codi || '')),
@@ -537,7 +541,7 @@
           c.appendChild(el('span', { class: 'qui-hora', text: hora(f.ini) }));
           var comptes = el('span', { class: 'qui-comptes' });
           if (st.tipus['Guàrdia'] && nG) comptes.appendChild(el('span', { class: 'qui-n g', text: '🛡' + nG }));
-          if (st.tipus['Càrrec o dedicació'] && nD) comptes.appendChild(el('span', { class: 'qui-n d', text: '★' + nD }));
+          if (nD) comptes.appendChild(el('span', { class: 'qui-n d', text: '★' + nD }));
           c.appendChild(comptes);
           c.addEventListener('click', function () { st.sel = { dia: dia, ini: f.ini, fi: f.fi, xarxa: xa }; pinta(); });
           cos.appendChild(c);
@@ -607,12 +611,13 @@
     arrel.appendChild(full);
 
     // Títol (també surt a la impressió)
-    var hores = { classe: 0, guardia: 0, reunio: 0, carrec: 0, altres: 0 };
+    var hores = { classe: 0, guardia: 0, reunio: 0, carrec: 0, dedLect: 0, altres: 0 };
     caixes.forEach(function (s) {
       if (s.tipus === 'Classe') hores.classe += s.durada;
       else if (s.tipus === 'Guàrdia') hores.guardia += s.durada;
       else if (s.tipus === 'Reunió') hores.reunio += s.durada;
       else if (s.tipus === 'Càrrec o dedicació') hores.carrec += s.durada;
+      else if (s.tipus === 'Dedicació lectiva') hores.dedLect += s.durada;
       else if (s.tipus !== 'Tutoria') hores.altres += s.durada;
     });
     var lectives = d.classes + d.cLect;
@@ -632,7 +637,8 @@
       el('div', { class: 'horari-resum' }, [
         resum(fmt(hores.guardia) + ' h', 'guàrdia', TIPUS['Guàrdia']),
         resum(fmt(hores.reunio) + ' h', 'reunions', TIPUS['Reunió']),
-        resum(fmt(hores.carrec) + ' h', 'càrrecs i dedicacions', TIPUS['Càrrec o dedicació']),
+        hores.dedLect ? resum(fmt(hores.dedLect) + ' h', 'dedicacions lectives', TIPUS['Dedicació lectiva']) : null,
+        hores.carrec ? resum(fmt(hores.carrec) + ' h', 'dedicacions no lectives', TIPUS['Càrrec o dedicació']) : null,
         hores.altres ? resum(fmt(hores.altres) + ' h', 'pla lector i altres', TIPUS['Pla lector']) : null
       ])
     ]));
@@ -794,7 +800,7 @@
       });
       if (!o.nom && s.nom) o.nom = s.nom;
     });
-    var ordre = ['Classe', 'Tutoria', 'Pla lector', 'Guàrdia', 'Reunió', 'Càrrec o dedicació', 'Altres'];
+    var ordre = ['Classe', 'Tutoria', 'Dedicació lectiva', 'Pla lector', 'Guàrdia', 'Reunió', 'Càrrec o dedicació', 'Altres'];
     var items = Object.keys(perCodi).map(function (k) { return perCodi[k]; }).sort(function (a, b) {
       return ordre.indexOf(a.tipus) - ordre.indexOf(b.tipus) || a.codi.localeCompare(b.codi, 'ca');
     });

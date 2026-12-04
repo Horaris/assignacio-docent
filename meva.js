@@ -74,7 +74,7 @@
           el('td', { class: 'n', text: num(c['Hores dedicació']) ? fmt(num(c['Hores dedicació'])) : '' }),
           el('td', { class: 'n', text: num(c['Hores centre']) ? fmt(num(c['Hores centre'])) : '' })]));
       });
-      if (d.reunioId) cos2.appendChild(el('tr', {}, [el('td', { text: 'Reunió de departament / equip docent' }), el('td', { class: 'suau', text: d.reunioId + ' (setmanes alternes)' }),
+      if (d.reunioId) cos2.appendChild(el('tr', {}, [el('td', { text: 'Reunió de departament / equip docent' }), el('td', { class: 'suau', text: d.reunioId }),
         el('td'), el('td', { class: 'n', text: fmt(d.reunio) }), el('td')]));
       if (!d.carrecs.length && !d.reunioId) cos2.appendChild(el('tr', {}, [el('td', { colspan: '5', class: 'buit', text: 'Sense càrrecs.' })]));
       tk.appendChild(cos2);

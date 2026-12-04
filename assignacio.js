@@ -90,10 +90,12 @@
       d.carrecs.push(c);
     });
     var reunioDep = {};
-    files('Reunions').forEach(function (r) { if (r.Departament) reunioDep[r.Departament] = r.ID; });
+    files('Reunions').forEach(function (r) { if (r.Departament) reunioDep[r.Departament] = r; });
     Object.keys(docents).forEach(function (a) {
       var d = docents[a];
-      if (d.jornada > 0 && reunioDep[d.dep]) { d.reunio = num(cfg.durada_reunio || 1); d.reunioId = reunioDep[d.dep]; }
+      var r = reunioDep[d.dep];
+      // Hores de la reunió de departament / equip docent: les de la pestanya Reunions (2 h; PFI 1 h) o, si no n'hi ha, les de Configuració.
+      if (d.jornada > 0 && r) { d.reunio = num(r.Hores) || num(cfg.durada_reunio || 2); d.reunioId = r.ID; }
     });
     var blocs = files('Blocs');
     blocs.forEach(function (b) {

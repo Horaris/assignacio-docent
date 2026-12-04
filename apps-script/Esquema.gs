@@ -55,7 +55,8 @@ var ESQUEMA = {
   ]},
   'Reunions': { comunes: true, cols: [
     { nom: 'Departament', tipus: 'text', ref: 'Departaments' },
-    { nom: 'Nom', tipus: 'text' }
+    { nom: 'Nom', tipus: 'text' },
+    { nom: 'Hores', tipus: 'num', min: 0 }
   ]},
   'Especialitats': { comunes: true, cols: [
     { nom: 'Nom', tipus: 'text' }
