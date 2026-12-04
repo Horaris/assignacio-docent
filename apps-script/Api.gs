@@ -276,6 +276,68 @@ var ACCIONS = {
    * params: { departament, publicat?: bool, bloquejat?: bool }
    */
   /**
+   * Editor d'horaris · desa d'un cop els canvis d'hora (i, si cal, d'aula o de franja compartida) de diversos blocs.
+   * params: { canvis: [{ id, versio, Dia, Inici, Final, 'Espais 1'?, 'Espais 2'?, 'Franja compartida'? }] }
+   * Dia/Inici/Final buits = el bloc torna a la safata (sense hora).
+   */
+  desaHoraris: function (u, p) {
+    if (!potArea_(u, 'Blocs')) throw errorPublic_('No tens permís per modificar els horaris.', 'permis');
+    var canvis = p.canvis || [];
+    if (!canvis.length) return { blocs: [] };
+    var registres = [], resultat = [];
+    var lock = LockService.getDocumentLock();
+    lock.waitLock(30000);
+    try {
+      var sh = full_('Blocs'), valors = sh.getDataRange().getValues(), cap = capcalera_(valors), iId = cap.indexOf('ID');
+      var fila = {};
+      for (var i = 1; i < valors.length; i++) fila[String(valors[i][iId])] = i;
+      var espais = {};
+      llegirPestanya_('Espais').files.forEach(function (f) { if (f.Actiu !== false) espais[String(f.ID)] = true; });
+      // 1. Validar-ho tot abans d'escriure
+      canvis.forEach(function (c) {
+        var r = fila[String(c.id)];
+        if (r === undefined) throw errorPublic_('El bloc ' + c.id + ' ja no existeix. Torna a carregar les dades.', 'no_trobat');
+        var actual = filaObjecte_(cap, valors[r]);
+        if (c.versio !== undefined && c.versio !== null && c.versio !== '' && Number(c.versio) !== (Number(actual['Versió']) || 0))
+          throw conflicte_(actual, 'el bloc ' + c.id);
+        if (c.Dia && LLISTES['Dia'].indexOf(c.Dia) < 0) throw errorPublic_('Dia no vàlid: ' + c.Dia, 'valor');
+        ['Inici', 'Final'].forEach(function (k) {
+          if (c[k] && !/^\d{1,2}:\d{2}$/.test(String(c[k]))) throw errorPublic_(k + ' no vàlid: ' + c[k], 'valor');
+        });
+        ['Espais 1', 'Espais 2'].forEach(function (k) {
+          if (!(k in c)) return;
+          String(c[k] || '').split(/[;,]/).map(net).filter(Boolean).forEach(function (e) {
+            if (!espais[e]) throw errorPublic_(k + ': l\'espai ' + e + ' no existeix.', 'valor');
+          });
+        });
+      });
+      // 2. Escriure
+      canvis.forEach(function (c) {
+        var r = fila[String(c.id)], actual = filaObjecte_(cap, valors[r]), abans = [], despres = [];
+        ['Dia', 'Inici', 'Final', 'Espais 1', 'Espais 2', 'Franja compartida'].forEach(function (k) {
+          if (!(k in c)) return;
+          var j = cap.indexOf(k); if (j < 0) return;
+          var v = k === 'Franja compartida' ? c[k] === true : String(c[k] == null ? '' : c[k]);
+          if (iguals_(valors[r][j], v)) return;
+          var rg = sh.getRange(r + 1, j + 1);
+          if (k !== 'Franja compartida') rg.setNumberFormat('@');
+          rg.setValue(v);
+          abans.push(k + ': ' + mostra_(valors[r][j])); despres.push(k + ': ' + mostra_(v));
+        });
+        if (!abans.length) return;
+        marcaControl_(sh, cap, r + 1, u, (Number(actual['Versió']) || 0) + 1);
+        registres.push([u, 'Horari modificat', 'Blocs', c.id, abans.join(' · '), despres.join(' · ')]);
+      });
+      SpreadsheetApp.flush();
+      canvis.forEach(function (c) { resultat.push(llegirFilaPerId_('Blocs', c.id)); });
+    } finally {
+      lock.releaseLock();
+      registres.forEach(function (x) { registrar_.apply(null, x); });
+    }
+    return { blocs: resultat };
+  },
+
+  /**
    * Permisos d'edició per persona (només l'administrador). Només toca les columnes "Edició bloquejada" i
    * "Permisos d'edició" d'una fila de Correus d'Equip directiu o de Cap de departament (el rol i el correu no es poden canviar).
    * params: { id, versio, bloquejat (bool), arees (llista d'AREES_EDICIO; buida o absent = totes) }
