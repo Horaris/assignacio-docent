@@ -370,7 +370,7 @@ var ACCIONS = {
         if (c.esborra === true) {
           var jA = cap.indexOf('Actiu');
           if (jA < 0) throw errorPublic_('A "Altres sessions" hi falta la columna Actiu.', 'estructura');
-          sh.getRange(r + 1, jA + 1).setValue(false);
+          sh.getRange(r + 1, jA + 1).setNumberFormat('General').setValue(false);
           abans.push(ref); despres.push('Esborrada (Actiu = FALSE)');
         } else {
           ['Dia', 'Inici', 'Final'].forEach(function (k) {
@@ -1143,6 +1143,11 @@ function llegirPestanya_(nom) {
       var x = fila[j];
       if (x instanceof Date) x = Utilities.formatDate(x, tz, tipus[c] === 'data' ? 'yyyy-MM-dd' : "yyyy-MM-dd'T'HH:mm:ss");
       else if (tipus[c] === 'text' && x !== '' && x !== null) x = String(x);
+      else if (tipus[c] === 'bool' && typeof x === 'string') {          // caselles desades com a text ("TRUE", "false"…)
+        var b = x.trim().toLowerCase();
+        if (b === 'true' || b === 'vertader' || b === 'cert') x = true;
+        else if (b === 'false' || b === 'fals') x = false;
+      }
       o[c] = x;
     });
     files.push(o);
