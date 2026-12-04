@@ -259,6 +259,7 @@
     $('pantalla-app').hidden = false;
     $('usuari').hidden = false;
     $('usuari-nom').textContent = p.real ? p.real : (p.nom ? p.nom + ' · ' + p.email : p.email);
+    if (!p.real && p.rols.indexOf('Administrador') >= 0) { estat.dirSuplanta = null; directoriSuplantacio(); }
     pintaSuplantacio(p);
     var rols = $('usuari-rols'); rols.innerHTML = '';
     p.rols.forEach(function (r) {
@@ -316,6 +317,9 @@
       barra.appendChild(el('strong', { text: p.email }));
       barra.appendChild(el('span', { text: ' (' + p.rols.map(function (r) { return r === 'Cap de departament' && p.departaments.length ? r + ' ' + p.departaments.join(', ') : r; }).join(', ') + ').' }));
       barra.appendChild(el('span', { text: ' Tot el que facis queda al registre amb el teu nom.' }));
+      var canvia = el('button', { type: 'button', class: 'boto boto-secundari boto-petit', text: 'Canvia de persona…' });
+      canvia.addEventListener('click', obreSuplantacio);
+      if (estat.dirSuplanta) barra.appendChild(canvia);
       var sortir = el('button', { type: 'button', class: 'boto boto-petit', text: 'Torna a ser jo' });
       sortir.addEventListener('click', function () { canviaSuplantacio(null); });
       barra.appendChild(sortir);
@@ -334,35 +338,75 @@
       return carregaDades();
     });
   }
-  function obreSuplantacio() {
-    var persones = {}, ord = [];
-    function afegeix(correu, text) {
+  /** Llista de persones que l'administrador pot suplantar (es desa mentre és ell mateix, per poder canviar de persona). */
+  function directoriSuplantacio() {
+    if (estat.suplanta && estat.dirSuplanta) return estat.dirSuplanta;
+    var persones = {}, ord = [], jo = String((estat.perfil && estat.perfil.email) || '').toLowerCase();
+    function p(correu) {
       correu = String(correu || '').trim().toLowerCase();
-      if (!/@biada\.net$/.test(correu) || correu === String(estat.perfil.email).toLowerCase()) return;
-      if (!persones[correu]) { persones[correu] = []; ord.push(correu); }
-      if (text && persones[correu].indexOf(text) < 0) persones[correu].push(text);
+      if (!/@biada\.net$/.test(correu) || correu === jo) return null;
+      if (!persones[correu]) { persones[correu] = { correu: correu, nom: '', acr: '', rols: [], deps: [], carrec: '' }; ord.push(correu); }
+      return persones[correu];
     }
     ((estat.pestanyes.Correus || {}).files || []).forEach(function (f) {
       if (f.Actiu === false) return;
-      afegeix(f.Correu, f.Rol + (f.Departament ? ' ' + f.Departament : ''));
+      var x = p(f.Correu); if (!x) return;
+      if (f.Rol && x.rols.indexOf(f.Rol) < 0) x.rols.push(f.Rol);
+      if (f.Departament && x.deps.indexOf(f.Departament) < 0) x.deps.push(f.Departament);
+      if (f['Càrrec'] && !x.carrec) x.carrec = f['Càrrec'];
     });
     ((estat.pestanyes.Professorat || {}).files || []).forEach(function (f) {
       if (f.Actiu === false) return;
-      afegeix(f['Correu biada'], (f['Acrònim'] ? f['Acrònim'] + ' · ' : '') + [f.Nom, f['Cognom 1']].filter(Boolean).join(' '));
+      var x = p(f['Correu biada']); if (!x) return;
+      if (x.rols.indexOf('Professorat') < 0) x.rols.push('Professorat');
+      if (!x.nom) x.nom = [f.Nom, f['Cognom 1'], f['Cognom 2']].filter(Boolean).join(' ');
+      if (f['Acrònim'] && !x.acr) x.acr = String(f['Acrònim']);
     });
-    ord.sort();
+    var llista = ord.map(function (c) { return persones[c]; });
+    var pes = { 'Administrador': 0, 'Equip directiu': 1, 'Cap de departament': 2, 'Coordinació': 3, 'Professorat': 4 };
+    llista.sort(function (a, b) {
+      var pa = Math.min.apply(null, a.rols.map(function (r) { return r in pes ? pes[r] : 9; }).concat([9]));
+      var pb = Math.min.apply(null, b.rols.map(function (r) { return r in pes ? pes[r] : 9; }).concat([9]));
+      return pa - pb || (a.deps.join() + (a.nom || a.correu)).localeCompare(b.deps.join() + (b.nom || b.correu), 'ca');
+    });
+    if (!estat.suplanta) estat.dirSuplanta = llista;
+    return llista;
+  }
+  function obreSuplantacio() {
+    var persones = directoriSuplantacio();
+    var FILTRES = [['', 'Tothom'], ['Administrador', 'Administració'], ['Equip directiu', 'Equip directiu'], ['Cap de departament', 'Caps de departament'],
+      ['Coordinació', 'Coordinació'], ['Professorat', 'Professorat']];
+    var filtre = '';
     var fons = el('div', { class: 'modal-fons' });
-    var cerca = el('input', { type: 'search', class: 'cerca', placeholder: 'Cerca per nom, acrònim, correu o rol…' });
+    var cerca = el('input', { type: 'search', class: 'cerca', placeholder: 'Cerca per nom, acrònim, correu, departament o càrrec…' });
+    var xips = el('div', { class: 'xips-permis' });
     var llista = el('div', { class: 'llista-persones' });
+    function pintaXips() {
+      xips.innerHTML = '';
+      FILTRES.forEach(function (f) {
+        var n = f[0] ? persones.filter(function (x) { return x.rols.indexOf(f[0]) >= 0; }).length : persones.length;
+        if (f[0] && !n) return;
+        var b = el('button', { type: 'button', class: 'xip-permis' + (filtre === f[0] ? ' actiu' : ''), text: f[1] + ' (' + n + ')' });
+        b.addEventListener('click', function () { filtre = f[0]; pintaXips(); pinta(); });
+        xips.appendChild(b);
+      });
+    }
     function pinta() {
       llista.innerHTML = '';
       var n = normalitza(cerca.value.trim()), k = 0;
-      ord.forEach(function (c) {
-        var text = persones[c].join(' · ');
-        if (n && normalitza(c + ' ' + text).indexOf(n) < 0) return;
-        if (++k > 200) return;
-        var b = el('button', { type: 'button', class: 'persona' }, [el('strong', { text: c }), el('span', { class: 'suau', text: text })]);
-        b.addEventListener('click', function () { fons.remove(); canviaSuplantacio(c); });
+      persones.forEach(function (x) {
+        if (filtre && x.rols.indexOf(filtre) < 0) return;
+        var text = [x.nom, x.acr, x.correu, x.carrec, x.deps.join(' '), x.rols.join(' ')].join(' ');
+        if (n && normalitza(text).indexOf(n) < 0) return;
+        if (++k > 300) return;
+        var etiquetes = el('span', { class: 'persona-rols' }, x.rols.map(function (r) {
+          return el('span', { class: 'rol-xip rol-' + normalitza(r).replace(/\s+/g, '-'), text: r === 'Cap de departament' && x.deps.length ? 'Cap ' + x.deps.join(', ') : r });
+        }));
+        var b = el('button', { type: 'button', class: 'persona' }, [
+          el('span', {}, [el('strong', { text: x.nom || x.carrec || x.correu }), x.acr ? el('span', { class: 'suau', text: ' · ' + x.acr }) : null]),
+          el('span', { class: 'suau', text: x.correu + (x.nom && x.carrec ? ' · ' + x.carrec : '') }),
+          etiquetes]);
+        b.addEventListener('click', function () { fons.remove(); canviaSuplantacio(x.correu); });
         llista.appendChild(b);
       });
       if (!k) llista.appendChild(el('p', { class: 'buit', text: 'Cap coincidència.' }));
@@ -372,10 +416,10 @@
     tanca.addEventListener('click', function () { fons.remove(); });
     fons.addEventListener('click', function (ev) { if (ev.target === fons) fons.remove(); });
     fons.appendChild(el('div', { class: 'modal' }, [el('h3', { text: 'Veure l\'app com a…' }),
-      el('p', { class: 'ajuda', text: 'Veuràs l\'app exactament com la veu aquesta persona. Si fas canvis, queden al registre amb el teu nom.' }),
-      cerca, llista, el('div', { class: 'accions' }, [tanca])]));
+      el('p', { class: 'ajuda', text: 'Pots entrar com qualsevol persona amb accés: administració, equip directiu, caps de departament, coordinació o professorat. Veuràs l\'app exactament com la veu i, si fas canvis, queden al registre amb el teu nom.' }),
+      xips, cerca, llista, el('div', { class: 'accions' }, [tanca])]));
     document.body.appendChild(fons);
-    pinta();
+    pintaXips(); pinta();
     cerca.focus();
   }
 

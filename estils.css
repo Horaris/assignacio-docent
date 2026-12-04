@@ -667,3 +667,10 @@ body.imprimint-horari .gd-panell { display: none; }
 .ed-graella.triant .ed-bloc:not(.seleccionat), .ed-graella.triant .ed-fixa { pointer-events: none; opacity: .45; }
 .ed-graella.triant .ed-cel { z-index: 3; opacity: .6; }
 .ed-graella.triant .ed-bloc.seleccionat { z-index: 5; }
+.persona-rols { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 2px; }
+.rol-xip { font-size: 10.5px; padding: 0 7px; border-radius: 999px; background: #eef1f5; color: var(--suau); border: 1px solid var(--vora); }
+.rol-xip.rol-administrador { background: #fde8e8; color: #9b1c1c; border-color: #f3b4b4; }
+.rol-xip.rol-equip-directiu { background: #efe7fb; color: #4a2c86; border-color: #cdb9f0; }
+.rol-xip.rol-cap-de-departament { background: #e4f1f6; color: #1c5870; border-color: #a9d3e3; }
+.rol-xip.rol-coordinacio { background: #fff4d6; color: #7a5a00; border-color: #ecd28a; }
+.rol-xip.rol-professorat { background: #e3f4e8; color: #1b5e3a; border-color: #a7d9b8; }
