@@ -47,14 +47,25 @@
   function tipusDe(s) {
     var t = String(s.Tipus || ''), c = String(s.Codi || '');
     if (/^PL-|LEC/i.test(c)) return /^G-/i.test(c) ? 'Guàrdia' : 'Pla lector';
-    if (/lectiv(a|es)\s*$/i.test(String(s.Nom || '')) && !/no\s+lectiv/i.test(String(s.Nom || '')) && t !== 'Guàrdia' && !/^G/i.test(c)
-      && (t === 'Càrrec o dedicació' || t === 'Dedicació lectiva' || /^(D-|X-|TUTI-|TUT)/i.test(c))) return 'Dedicació lectiva';
+    if (t !== 'Guàrdia' && !/^G/i.test(c) && (t === 'Càrrec o dedicació' || t === 'Dedicació lectiva' || /^(D-|TUTI-)/i.test(c)))
+      return dedicacioLectiva(String(s.Nom || ''), c) ? 'Dedicació lectiva' : 'Càrrec o dedicació';
     if (TIPUS[t]) return t;
     if (/^G/i.test(c)) return 'Guàrdia';
     if (/^R-/i.test(c)) return 'Reunió';
     if (/^T(UT|\d)/i.test(c)) return 'Tutoria';
     if (/^D-|^X-|^MR$/i.test(c)) return 'Càrrec o dedicació';
     return 'Altres';
+  }
+
+  /**
+   * Una dedicació és lectiva tret que el nom digui el contrari: "+18h" (per sobre de les 18 lectives), "no lectiva"
+   * o "entre les 24h i 30h". Si no té nom, es mira el codi: els que acaben en L (D-…L) són lectius.
+   */
+  function dedicacioLectiva(nom, codi) {
+    if (/\+\s*18\s*h|no\s+lectiv|24\s*h\s+i\s+30\s*h/i.test(nom)) return false;
+    if (/lectiv/i.test(nom)) return true;
+    if (!nom.trim()) return /L$/.test(codi);
+    return !/^X-/i.test(codi);
   }
 
   /** Totes les sessions d'un docent, ja normalitzades. */
