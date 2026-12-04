@@ -531,3 +531,22 @@ body.imprimint-horari .llegenda-graella { grid-template-columns: repeat(2, 1fr);
 .horari-bloc { justify-content: safe center; }
 .hb-titol.llarg { font-size: 10.5px; letter-spacing: 0; line-height: 1.15; }
 .horari-bloc.curt .hb-extra { display: none; }
+
+/* ---------- Permisos ---------- */
+.taula-permisos td, .taula-permisos th { vertical-align: middle; }
+.taula-permisos .c { text-align: center; }
+.taula-permisos .suau { color: var(--suau); font-size: 12px; }
+.taula-permisos tr.fila-bloquejada td { background: #fdf3f2; }
+.commutador { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; }
+.commutador input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.commutador-pista { width: 38px; height: 21px; border-radius: 999px; background: var(--vermell); position: relative; transition: background .15s; flex: none; }
+.commutador-pista::after { content: ''; position: absolute; top: 3px; left: 3px; width: 15px; height: 15px; border-radius: 50%; background: #fff; transition: left .15s; }
+.commutador input:checked + .commutador-pista { background: var(--verd); }
+.commutador input:checked + .commutador-pista::after { left: 20px; }
+.commutador input:focus-visible + .commutador-pista { outline: 2px solid var(--accent); outline-offset: 2px; }
+.commutador-text { font-size: 12.5px; font-weight: 600; }
+.nomes-lectura .boto:not(.boto-secundari), .nomes-lectura .boto-perill { display: none !important; }
+.xips-permis { display: flex; flex-wrap: wrap; gap: 4px; max-width: 520px; }
+.xip-permis { border: 1px solid var(--vora); background: #fff; color: var(--suau); border-radius: 999px; padding: 2px 9px; font-size: 11.5px; cursor: pointer; }
+.xip-permis.actiu { background: var(--verd-fons); border-color: var(--verd); color: var(--verd); font-weight: 600; }
+.xip-permis:disabled { opacity: .5; cursor: not-allowed; }

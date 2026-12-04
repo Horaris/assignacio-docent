@@ -4,16 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Assignació docent · INS Miquel Biada</title>
-  <link rel="stylesheet" href="estils.css?v=20261204p">
-  <script src="config.js?v=20261204p"></script>
+  <link rel="stylesheet" href="estils.css?v=20261204r">
+  <script src="config.js?v=20261204r"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="app.js?v=20261204p" defer></script>
-  <script src="assignacio.js?v=20261204p" defer></script>
-  <script src="gestio.js?v=20261204p" defer></script>
-  <script src="tauler.js?v=20261204p" defer></script>
-  <script src="meva.js?v=20261204p" defer></script>
-  <script src="horari.js?v=20261204p" defer></script>
-  <script src="registre.js?v=20261204p" defer></script>
+  <script src="app.js?v=20261204r" defer></script>
+  <script src="assignacio.js?v=20261204r" defer></script>
+  <script src="gestio.js?v=20261204r" defer></script>
+  <script src="tauler.js?v=20261204r" defer></script>
+  <script src="meva.js?v=20261204r" defer></script>
+  <script src="horari.js?v=20261204r" defer></script>
+  <script src="permisos.js?v=20261204r" defer></script>
+  <script src="registre.js?v=20261204r" defer></script>
 </head>
 <body>
   <header class="barra">
@@ -50,6 +51,7 @@
         <button class="mode" type="button" data-mode="professorat">Professorat</button>
         <button class="mode" type="button" data-mode="carrecs">Càrrecs</button>
         <button class="mode" type="button" data-mode="dades">Dades del full</button>
+        <button class="mode" type="button" data-mode="permisos">Permisos</button>
         <button class="mode" type="button" data-mode="registre">Registre</button>
       </nav>
       <div id="presencia" class="presencia" hidden></div>
@@ -58,6 +60,7 @@
       <div id="vista-horari" class="vista" hidden></div>
       <div id="vista-buit" class="vista" hidden><p class="avis avis-info">Encara no hi ha res per mostrar-te. Quan el teu departament publiqui l'assignació hi veuràs les teves hores i el teu horari.</p></div>
       <div id="vista-registre" class="vista" hidden></div>
+      <div id="vista-permisos" class="vista" hidden></div>
       <div id="vista-tauler" class="vista" hidden></div>
       <div id="vista-assignacio" class="vista" hidden></div>
       <div id="vista-professorat" class="vista" hidden></div>

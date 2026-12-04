@@ -164,6 +164,7 @@
       estat.perfil = d.perfil;
       estat.pestanyes = d.pestanyes;
       estat.directori = d.directori || null;
+      estat.permisos = d.permisos || {};
       estat.esquema = d.esquema || {};
       estat.llistes = d.llistes || {};
       estat.potEditar = !!d.potEditar;
@@ -190,7 +191,9 @@
     return pestanya === 'Correus' && estat.rolsProtegits.indexOf(f.Rol) >= 0;
   }
   function pestanyaEditable(pestanya) {
-    return estat.potEditar && PESTANYES_NO_EDITABLES.indexOf(pestanya) < 0 && !!estat.esquema[pestanya];
+    var pp = (estat.permisos && estat.permisos.pestanyes) || [];
+    var pot = estat.potEditar || pp.indexOf('*') >= 0 || pp.indexOf(pestanya) >= 0;
+    return pot && PESTANYES_NO_EDITABLES.indexOf(pestanya) < 0 && !!estat.esquema[pestanya];
   }
   /** Càrrecs: una plaça derivada hereta el docent de la seva plaça mare. */
   function esDerivada(pestanya, f) { return pestanya === 'Càrrecs' && !!f['Plaça mare']; }
@@ -289,10 +292,11 @@
     var potMeva = !!(window.Meva && window.Meva.disponible());
     var potRegistre = !!(window.Registre && window.Registre.disponible());
     var potHorari = !!(window.Horari && window.Horari.disponible());
+    var potPermisos = !!(window.Permisos && window.Permisos.disponible());
     var rolsU = (estat.perfil && estat.perfil.rols) || [];
     var potDades = !(rolsU.length === 1 && rolsU[0] === 'Professorat');   // el professorat no veu "Dades del full"
     var disponibles = { tauler: potTauler, dades: potDades, assignacio: potAssignar, professorat: potGestionar, carrecs: potGestionar,
-      meva: potMeva, registre: potRegistre, horari: potHorari };
+      meva: potMeva, registre: potRegistre, horari: potHorari, permisos: potPermisos };
     Array.prototype.forEach.call(document.querySelectorAll('.mode'), function (b) {
       b.hidden = !disponibles[b.getAttribute('data-mode')];
     });
@@ -448,6 +452,7 @@
     if (mode === 'meva' && window.Meva) window.Meva.pinta();
     if (mode === 'registre' && window.Registre) window.Registre.pinta();
     if (mode === 'horari' && window.Horari) window.Horari.pinta();
+    if (mode === 'permisos' && window.Permisos) window.Permisos.pinta();
     if (estat.token && temporitzadorPresencia) enviaPresencia();
   }
 

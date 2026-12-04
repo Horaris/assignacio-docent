@@ -674,6 +674,10 @@
     A = window.App;
     if (mode === 'professorat') pintaProfessorat();
     else if (mode === 'carrecs') pintaCarrecs();
+    var pm = A.estat.permisos || {}, pot = mode === 'professorat' ? pm.professorat !== false : pm.carrecs !== false;
+    var arrel = $(mode === 'professorat' ? 'vista-professorat' : 'vista-carrecs');
+    arrel.classList.toggle('nomes-lectura', !pot);
+    if (!pot) arrel.insertBefore(el('p', { class: 'avis avis-alerta', text: '🔒 L\'administrador t\'ha bloquejat l\'edició d\'aquesta pantalla. Pots consultar les dades però no modificar-les.' }), arrel.firstChild);
   }
   window.Gestio = {
     disponible: function () {

@@ -60,7 +60,8 @@ var ACCIONS = {
       rolsProtegits: ROLS_GESTIONATS_AL_FULL,
       departamentsEditables: departamentsEditables_(u),
       potGestionar: potGestionar_(u),
-      directori: nomesProfessorat_(u) ? directori_() : null
+      directori: nomesProfessorat_(u) ? directori_() : null,
+      permisos: permisos_(u)
     };
   },
 
@@ -274,10 +275,59 @@ var ACCIONS = {
    * i bloquejar l'edició (només administrador).
    * params: { departament, publicat?: bool, bloquejat?: bool }
    */
+  /**
+   * Permisos d'edició per persona (només l'administrador). Només toca les columnes "Edició bloquejada" i
+   * "Permisos d'edició" d'una fila de Correus d'Equip directiu o de Cap de departament (el rol i el correu no es poden canviar).
+   * params: { id, versio, bloquejat (bool), arees (llista d'AREES_EDICIO; buida o absent = totes) }
+   */
+  desaPermis: function (u, p) {
+    if (!te_(u, 'Administrador')) throw errorPublic_('Només l\'administrador pot canviar els permisos d\'edició.', 'permis');
+    var registres = [], resultat;
+    var lock = LockService.getDocumentLock();
+    lock.waitLock(20000);
+    try {
+      var sh = full_('Correus'), valors = sh.getDataRange().getValues(), cap = capcalera_(valors), iId = cap.indexOf('ID'), r = -1;
+      for (var i = 1; i < valors.length; i++) if (String(valors[i][iId]) === String(p.id)) { r = i; break; }
+      if (r < 0) throw errorPublic_('No trobo la fila ' + p.id + ' a Correus.', 'no_trobat');
+      var actual = filaObjecte_(cap, valors[r]);
+      if (['Equip directiu', 'Cap de departament'].indexOf(actual.Rol) < 0)
+        throw errorPublic_('Aquests permisos només són per a l\'equip directiu i els caps de departament.', 'valor');
+      var versio = Number(actual['Versió']) || 0;
+      if (p.versio !== undefined && p.versio !== null && p.versio !== '' && Number(p.versio) !== versio) throw conflicte_(actual, 'aquesta fila');
+      var iB = cap.indexOf('Edició bloquejada'), iP = cap.indexOf('Permisos d\'edició');
+      if (iB < 0 || iP < 0) throw errorPublic_('A la pestanya Correus hi falten les columnes "Edició bloquejada" i "Permisos d\'edició".', 'estructura');
+      if ('bloquejat' in p) {
+        var b = p.bloquejat === true;
+        if (actual['Edició bloquejada'] !== b) {
+          sh.getRange(r + 1, iB + 1).setValue(b);
+          registres.push([u, 'Permís: ' + (b ? 'edició bloquejada' : 'edició desbloquejada'), 'Correus', p.id, String(actual['Edició bloquejada']), String(b)]);
+        }
+      }
+      if ('arees' in p && actual.Rol === 'Equip directiu') {
+        var perm = areesPermeses_();
+        var ar = (p.arees || []).map(net).filter(function (a, i, l) { return perm.indexOf(a) >= 0 && l.indexOf(a) === i; });
+        var perDefecte = ar.length === AREES_EDICIO.length && AREES_EDICIO.every(function (a) { return ar.indexOf(a) >= 0; });
+        var text = perDefecte ? '' : ar.join('; ');
+        if (!ar.length) text = '-';                       // cap àrea (sense deixar-ho buit, que vol dir totes)
+        if (String(actual['Permisos d\'edició'] || '') !== text) {
+          sh.getRange(r + 1, iP + 1).setNumberFormat('@').setValue(text);
+          registres.push([u, 'Permís: àrees d\'edició', 'Correus', p.id, String(actual['Permisos d\'edició'] || '(totes)'), text || '(totes)']);
+        }
+      }
+      marcaControl_(sh, cap, r + 1, u, versio + 1);
+      SpreadsheetApp.flush();
+      resultat = { fila: llegirFilaPerId_('Correus', p.id) };
+    } finally {
+      lock.releaseLock();
+      registres.forEach(function (x) { registrar_.apply(null, x); });
+    }
+    return resultat;
+  },
+
   estatDepartament: function (u, p) {
     var canvis = {};
     if ('publicat' in p) {
-      var potPublicar = te_(u, 'Administrador') || te_(u, 'Equip directiu') || (te_(u, 'Cap de departament') && u.departaments.indexOf(p.departament) >= 0);
+      var potPublicar = potArea_(u, 'Blocs') || (te_(u, 'Cap de departament') && u.departaments.indexOf(p.departament) >= 0 && !depBloquejatPerPersona_(u, p.departament));
       if (!potPublicar) throw errorPublic_('No pots publicar aquest departament.', 'permis');
       canvis['Publicat al professorat'] = p.publicat === true;
     }
@@ -450,8 +500,41 @@ var PESTANYES_EQUIP_DIRECTIU = ['Professorat', 'Professorat no actiu', 'Càrrecs
 
 function potGestionar_(u) { return te_(u, 'Administrador') || te_(u, 'Equip directiu'); }
 
+/** Àrees d'edició que l'administrador pot donar o treure a cada membre de l'equip directiu.
+ *  Per defecte (columna buida): Professorat, Càrrecs i Blocs (assignació). A més, se li poden donar altres pestanyes del full. */
+var AREES_EDICIO = ['Professorat', 'Càrrecs', 'Blocs'];
+var PESTANYES_NOMES_ADMIN = ['Correus', 'Configuració', 'Registre', 'Llistes', 'Professorat no actiu'];
+function areesPermeses_() {
+  return AREES_EDICIO.concat(Object.keys(ESQUEMA).filter(function (n) {
+    return AREES_EDICIO.indexOf(n) < 0 && PESTANYES_NOMES_ADMIN.indexOf(n) < 0 && PESTANYES_NO_EDITABLES.indexOf(n) < 0;
+  }));
+}
+function areaDePestanya_(nom) { return nom === 'Professorat no actiu' ? 'Professorat' : nom; }
+/** L'usuari pot editar aquesta àrea? (l'administrador sempre; l'equip directiu segons els seus permisos) */
+function potArea_(u, area) {
+  if (te_(u, 'Administrador')) return true;
+  if (!te_(u, 'Equip directiu')) return false;
+  var ed = u.ed || { bloquejat: false, arees: null };
+  return !ed.bloquejat && (ed.arees || AREES_EDICIO).indexOf(area) >= 0;
+}
+function depBloquejatPerPersona_(u, dep) { return (u.depsBloquejats || []).indexOf(dep) >= 0; }
+/** Resum de permisos per a la interfície. */
+function permisos_(u) {
+  return {
+    professorat: potArea_(u, 'Professorat'), carrecs: potArea_(u, 'Càrrecs'), blocs: potArea_(u, 'Blocs'),
+    pestanyes: te_(u, 'Administrador') ? ['*'] : areesPermeses_().filter(function (a) { return a !== 'Blocs' && potArea_(u, a); })
+      .concat(potArea_(u, 'Professorat') ? ['Professorat no actiu'] : []),
+    areesPermeses: areesPermeses_(),
+    bloquejatED: te_(u, 'Equip directiu') && !te_(u, 'Administrador') && !!(u.ed && u.ed.bloquejat),
+    depsBloquejats: (u.depsBloquejats || []).slice()
+  };
+}
+
 function comprovaEscriptura_(u, nom) {
-  var pot = te_(u, 'Administrador') || (te_(u, 'Equip directiu') && PESTANYES_EQUIP_DIRECTIU.indexOf(nom) >= 0);
+  var area = areaDePestanya_(nom), possible = areesPermeses_().indexOf(area) >= 0;
+  var pot = te_(u, 'Administrador') || (te_(u, 'Equip directiu') && possible && potArea_(u, area));
+  if (!pot && te_(u, 'Equip directiu') && possible)
+    throw errorPublic_('L\'administrador no t\'ha donat permís per modificar ' + nom + '.', 'bloquejat');
   if (!pot) throw errorPublic_('No tens permís per modificar la pestanya ' + nom + '.', 'permis');
   if (!ESQUEMA[nom]) throw errorPublic_('Pestanya desconeguda: ' + nom, 'pestanya');
   if (PESTANYES_NO_EDITABLES.indexOf(nom) >= 0) throw errorPublic_('La pestanya ' + nom + ' no es pot modificar.', 'no_editable');
@@ -661,8 +744,8 @@ function preparaCarrecs_(valors, cap, r, actual, nous, nova) {
 
 /** Departaments on l'usuari pot assignar blocs ('*' = tots). */
 function departamentsEditables_(u) {
-  if (te_(u, 'Administrador') || te_(u, 'Equip directiu')) return ['*'];
-  if (te_(u, 'Cap de departament')) return u.departaments.slice();
+  if (potArea_(u, 'Blocs')) return ['*'];
+  if (te_(u, 'Cap de departament')) return u.departaments.filter(function (d) { return !depBloquejatPerPersona_(u, d); });
   return [];
 }
 
@@ -673,9 +756,13 @@ function comprovaEdicioBloc_(u, grup, modul) {
   })[0];
   if (!mpg) throw errorPublic_('El mòdul ' + modul + ' no és del grup ' + grup + '.', 'valor');
   var dep = mpg.Departament;
-  if (te_(u, 'Administrador') || te_(u, 'Equip directiu')) return dep;
+  if (potArea_(u, 'Blocs')) return dep;
+  if (te_(u, 'Equip directiu') && !te_(u, 'Cap de departament'))
+    throw errorPublic_('L\'administrador t\'ha bloquejat l\'edició de l\'assignació de blocs.', 'bloquejat');
   if (!te_(u, 'Cap de departament') || u.departaments.indexOf(dep) < 0)
     throw errorPublic_('Només pots assignar els mòduls del teu departament (' + modul + ' és de ' + dep + ').', 'permis');
+  if (depBloquejatPerPersona_(u, dep))
+    throw errorPublic_('L\'administrador t\'ha bloquejat l\'edició del departament ' + dep + '.', 'bloquejat');
   var d = llegirPestanya_('Departaments').files.filter(function (f) { return f.ID === dep; })[0];
   if (d && d['Edició bloquejada'] === true)
     throw errorPublic_('L\'administrador ha bloquejat l\'edició del departament ' + dep + '.', 'bloquejat');
@@ -855,6 +942,15 @@ function rolsDe_(email) {
     if (f.Actiu === false || String(f.Correu).toLowerCase() !== email) return;
     if (u.rols.indexOf(f.Rol) < 0) u.rols.push(f.Rol);
     if (f.Rol === 'Cap de departament' && f.Departament && u.departaments.indexOf(f.Departament) < 0) u.departaments.push(f.Departament);
+    // Permisos d'edició que l'administrador pot restringir per persona
+    if (f.Rol === 'Equip directiu') {
+      var arees = String(f['Permisos d\'edició'] == null ? '' : f['Permisos d\'edició']).split(/[;,]/).map(net).filter(Boolean);
+      u.ed = { bloquejat: f['Edició bloquejada'] === true, arees: arees.length ? arees : null };
+    }
+    if (f.Rol === 'Cap de departament' && f['Edició bloquejada'] === true && f.Departament) {
+      u.depsBloquejats = u.depsBloquejats || [];
+      if (u.depsBloquejats.indexOf(f.Departament) < 0) u.depsBloquejats.push(f.Departament);
+    }
   });
   var altres = u.rols.filter(function (r) { return ['Administrador', 'Equip directiu'].indexOf(r) < 0; });
   if (u.rols.length > 1 && !(u.rols.length === 2 && altres.length === 0))

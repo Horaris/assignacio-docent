@@ -150,7 +150,9 @@ var ESQUEMA = {
     { nom: 'Correu', tipus: 'text' },
     { nom: 'Rol', tipus: 'text', llista: 'Rol' },
     { nom: 'Càrrec', tipus: 'text' },
-    { nom: 'Departament', tipus: 'text', ref: 'Departaments' }
+    { nom: 'Departament', tipus: 'text', ref: 'Departaments' },
+    { nom: 'Edició bloquejada', tipus: 'bool' },
+    { nom: 'Permisos d\'edició', tipus: 'text' }
   ]},
   'Blocs': { comunes: true, cols: [
     { nom: 'Grup', tipus: 'text', ref: 'Grups' },
