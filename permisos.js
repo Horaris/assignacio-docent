@@ -12,7 +12,8 @@
   var AREES = [
     { id: 'Professorat', text: 'Professorat', ajuda: 'Fitxes del professorat, altes i baixes' },
     { id: 'Càrrecs', text: 'Càrrecs', ajuda: 'Places de càrrec i qui les ocupa' },
-    { id: 'Blocs', text: 'Assignació de blocs', ajuda: 'Assignar docents i aules als mòduls de tots els departaments, i publicar' }
+    { id: 'Blocs', text: 'Assignació de blocs', ajuda: 'Assignar docents i aules als mòduls de tots els departaments, i publicar' },
+    { id: 'Horaris', text: 'Edició d\'horaris', ajuda: 'Moure blocs de dia i hora a l\'editor d\'horaris (Horari › Edita professorat / grup)' }
   ];
   var COL_AREES = 'Permisos d\'edició';
 
@@ -138,7 +139,8 @@
       .sort(function (a, b) { return String(a.Departament).localeCompare(String(b.Departament), 'ca') || String(a.Correu).localeCompare(String(b.Correu), 'ca'); });
     var t2 = el('table', { class: 'taula-gestio taula-permisos' }, [el('thead', {}, [el('tr', {}, [
       el('th', { text: 'Departament' }), el('th', { text: 'Cap de departament' }), el('th', { text: 'Edició de la persona', title: 'Bloqueja només aquesta persona' }),
-      el('th', { text: 'Departament sencer', title: 'Bloqueja tots els caps del departament (el mateix que la columna Bloquejat del tauler)' })
+      el('th', { text: 'Departament sencer', title: 'Bloqueja tots els caps del departament (el mateix que la columna Bloquejat del tauler)' }),
+      el('th', { text: 'Edició d\'horaris', class: 'c', title: 'Li deixes moure blocs de dia i hora a l\'editor d\'horaris' })
     ])])]);
     var c2 = el('tbody'), vist = {};
     caps.forEach(function (f) {
@@ -152,15 +154,47 @@
         el('td', {}, primer ? [el('strong', { text: f.Departament || '—' }), el('div', { class: 'suau', text: dep ? dep.Nom : '' })] : []),
         el('td', {}, [el('strong', { text: f['Càrrec'] || correu }), el('div', { class: 'suau', text: [nomDe(correu), correu].filter(Boolean).join(' · ') })]),
         el('td', {}, [interruptor(!bloq, function (v) { desa(f, { bloquejat: !v }, v ? 'Edició desbloquejada' : 'Edició bloquejada'); })]),
-        cDep
+        cDep,
+        el('td', { class: 'c' }, [casellaHoraris(f, bloq)])
       ]));
     });
-    if (!caps.length) c2.appendChild(el('tr', {}, [el('td', { colspan: '4', class: 'buit', text: 'No hi ha cap cap de departament a Correus.' })]));
+    if (!caps.length) c2.appendChild(el('tr', {}, [el('td', { colspan: '5', class: 'buit', text: 'No hi ha cap cap de departament a Correus.' })]));
     t2.appendChild(c2);
     arrel.appendChild(el('section', { class: 'seccio-meva' }, [
       el('h2', { text: 'Caps de departament' }),
       el('p', { class: 'ajuda', text: 'Pots bloquejar una persona concreta (per exemple, el cap de seminari) o el departament sencer. Si està bloquejat, pot consultar l\'assignació però no modificar-la ni publicar-la.' }),
       el('div', { class: 'gestio-taula' }, [t2])
+    ]));
+    seccioCoordinacio(arrel, correus);
+  }
+
+  function teHoraris(f) { return String(f[COL_AREES] || '').split(/[;,]/).map(function (x) { return x.trim(); }).indexOf('Horaris') >= 0; }
+  function casellaHoraris(f, bloq) {
+    var c = el('input', { type: 'checkbox', title: 'Pot moure blocs de dia i hora a l\'editor d\'horaris' });
+    c.checked = teHoraris(f); c.disabled = bloq;
+    c.addEventListener('change', function () { desa(f, { arees: c.checked ? ['Horaris'] : [] }, c.checked ? 'Pot editar horaris' : 'Ja no pot editar horaris'); });
+    return c;
+  }
+  function seccioCoordinacio(arrel, correus) {
+    var co = correus.filter(function (f) { return f.Rol === 'Coordinació'; });
+    if (!co.length) return;
+    var t = el('table', { class: 'taula-gestio taula-permisos' }, [el('thead', {}, [el('tr', {}, [
+      el('th', { text: 'Coordinació' }), el('th', { text: 'Edició', title: 'Bloqueja tota l\'edició de la persona' }),
+      el('th', { text: 'Edició d\'horaris', class: 'c' })])])]);
+    var cos = el('tbody');
+    co.forEach(function (f) {
+      var bloq = f['Edició bloquejada'] === true, correu = String(f.Correu || '');
+      cos.appendChild(el('tr', { class: bloq ? 'fila-bloquejada' : '' }, [
+        el('td', {}, [el('strong', { text: f['Càrrec'] || correu }), el('div', { class: 'suau', text: [nomDe(correu), correu].filter(Boolean).join(' · ') })]),
+        el('td', {}, [interruptor(!bloq, function (v) { desa(f, { bloquejat: !v }, v ? 'Edició desbloquejada' : 'Edició bloquejada'); })]),
+        el('td', { class: 'c' }, [casellaHoraris(f, bloq)])
+      ]));
+    });
+    t.appendChild(cos);
+    arrel.appendChild(el('section', { class: 'seccio-meva' }, [
+      el('h2', { text: 'Coordinació' }),
+      el('p', { class: 'ajuda', text: 'La coordinació només consulta. Si vols, li pots deixar editar els horaris.' }),
+      el('div', { class: 'gestio-taula' }, [t])
     ]));
   }
 

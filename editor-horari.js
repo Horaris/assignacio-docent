@@ -640,7 +640,7 @@
   });
 
   window.EditorHorari = {
-    disponible: function () { A = window.App; return !!(A.estat.permisos && A.estat.permisos.blocs) && !!A.estat.pestanyes.Blocs; },
+    disponible: function () { A = window.App; return !!(A.estat.permisos && A.estat.permisos.horaris) && !!A.estat.pestanyes.Blocs; },
     pinta: pinta,
     canvisPendents: nCanvis
   };
