@@ -550,3 +550,27 @@ body.imprimint-horari .llegenda-graella { grid-template-columns: repeat(2, 1fr);
 .xip-permis { border: 1px solid var(--vora); background: #fff; color: var(--suau); border-radius: 999px; padding: 2px 9px; font-size: 11.5px; cursor: pointer; }
 .xip-permis.actiu { background: var(--verd-fons); border-color: var(--verd); color: var(--verd); font-weight: 600; }
 .xip-permis:disabled { opacity: .5; cursor: not-allowed; }
+
+/* ---------- Guàrdies i dedicacions ---------- */
+.gd-disposicio { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 16px; align-items: start; }
+.gd-panell { background: #fff; border: 1px solid var(--vora); border-radius: 12px; padding: 12px; position: sticky; top: 10px; display: flex; flex-direction: column; gap: 10px; }
+.gd-tipus { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; }
+.gd-tipus label { display: flex; align-items: center; gap: 6px; }
+.gd-filtres { display: flex; flex-direction: column; gap: 6px; }
+.gd-filtres .cerca { width: 100%; }
+.gd-botons { display: flex; gap: 6px; flex-wrap: wrap; }
+.gd-llista { max-height: 62vh; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; margin: 0 -4px; }
+.gd-persona { display: grid; grid-template-columns: 16px 12px 1fr auto; gap: 7px; align-items: center; padding: 4px 6px; border-radius: 6px; cursor: pointer; font-size: 12.5px; }
+.gd-persona:hover { background: var(--fons); }
+.gd-persona.marcat { background: var(--blau-clar); }
+.gd-mostra { width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--vora); background: #fff; }
+.gd-nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gd-hores { color: var(--suau); font-size: 11px; font-variant-numeric: tabular-nums; }
+.hb-xips { display: flex; flex-wrap: wrap; gap: 2px; justify-content: center; margin-top: 2px; }
+.hb-xip { font-size: 9.5px; font-weight: 700; padding: 0 4px; border-radius: 4px; border: 1px solid; line-height: 1.4; }
+body.imprimint-horari .gd-disposicio { display: block; }
+body.imprimint-horari .gd-panell { display: none; }
+@media print { .hb-xip { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+@media (max-width: 900px) { .gd-disposicio { grid-template-columns: 1fr; } .gd-panell { position: static; } }
+.horari-bloc.estret .hb-titol { font-size: 9.5px; letter-spacing: 0; word-break: break-all; }
+.horari-bloc.estret .hb-ini, .horari-bloc.estret .hb-fi { font-size: 8.5px; }
