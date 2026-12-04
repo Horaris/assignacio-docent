@@ -578,3 +578,26 @@ body.imprimint-horari .gd-panell { display: none; }
 .gd-grup:first-child { border-top: 0; margin-top: 0; }
 .gd-persona .gd-nom { display: flex; flex-direction: column; white-space: normal; line-height: 1.2; }
 .gd-sub { font-size: 11px; color: var(--suau); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- Qui hi ha? ---------- */
+.qui-disposicio { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+.qui-resultat { background: #fff; border: 1px solid var(--vora); border-radius: 12px; padding: 14px; position: sticky; top: 10px; max-height: calc(100vh - 30px); overflow-y: auto; }
+.qui-resultat h2 { margin: 0 0 2px; font-size: 17px; color: var(--blau); }
+.qui-resultat .suau { color: var(--suau); font-size: 12px; }
+.qui-tipus { font-size: 13px; margin: 14px 0 6px; color: var(--text); }
+.qui-codi { border: 1px solid var(--vora); border-left: 4px solid; border-radius: 8px; padding: 6px 10px; margin-bottom: 6px; }
+.qui-codi-cap { font-size: 12.5px; margin-bottom: 3px; }
+.qui-persones { margin: 0; padding-left: 16px; font-size: 12.5px; }
+.qui-persones li { margin: 1px 0; }
+.qui-cel { position: absolute; border: 1px solid #d8dee8; border-radius: 6px; background: #fff; cursor: pointer; padding: 2px 4px;
+  display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; font: inherit; text-align: left; overflow: hidden; }
+.qui-cel:hover { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(47,111,179,.15); }
+.qui-cel.qui-eso { background: #fbfaff; }
+.qui-cel.buida { background: #fafbfc; }
+.qui-cel.seleccionada { border: 2px solid var(--accent); background: var(--blau-clar); }
+.qui-hora { font-size: 10px; color: var(--suau); font-variant-numeric: tabular-nums; }
+.qui-comptes { display: flex; gap: 3px; flex-wrap: wrap; }
+.qui-n { font-size: 10.5px; font-weight: 700; padding: 0 4px; border-radius: 4px; }
+.qui-n.g { background: #fff4d6; color: #7a5a00; }
+.qui-n.d { background: #e4f1f6; color: #1c5870; }
+@media (max-width: 1000px) { .qui-disposicio { grid-template-columns: 1fr; } .qui-resultat { position: static; max-height: none; } }
