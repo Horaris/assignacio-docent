@@ -37,7 +37,7 @@
 
       // Franges d'hores
       arrel.appendChild(el('div', { class: 'franges' }, [
-        franja('Hores lectives', [['Base', d.lect], ['Càrrecs', d.cLect - d.tutoria], ['Tutoria', d.tutoria], ['Classes', d.classes], ['Per adjudicar', d.pendL]]),
+        franja('Hores lectives', [['Base', d.lect], ['Càrrecs', d.cLect - d.tutoria - d.plaLector], ['Tutoria', d.tutoria], ['Pla lector', d.plaLector], ['Classes', d.classes], ['Per adjudicar', d.pendL]]),
         franja('Hores de dedicació', [['Base', d.ded], ['Càrrecs', d.cDed], ['Reunió', d.reunio], ['Disponibles', d.dedDisp], ['Guàrdies', d.guardies]]),
         franja('Hores puntuals al centre', [['Base', d.centre], ['Càrrecs', d.cCentre], ['Disponibles', d.centreDisp]])
       ]));

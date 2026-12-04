@@ -42,6 +42,10 @@
     var t = String(s.Tipus || ''), c = String(s.Codi || '');
     return t === 'Tutoria' || (!t && /^(TUT|T[12][A-Z]{2}_|EO10[_-]T)/i.test(c));
   }
+  function esPlaLector(s) {
+    var t = String(s.Tipus || ''), c = String(s.Codi || '');
+    return !/^G/i.test(c) && (t === 'Pla lector' || /^PL-/i.test(c));
+  }
   /** Hores d'una sessió d'"Altres sessions" (mateix criteri que els blocs: matí pels minuts reals, tarda segons l'opció). */
   function horesSessio(s, cfg) {
     var i = minutsDe(s.Inici), f = minutsDe(s.Final);
@@ -130,16 +134,17 @@
       });
     });
     // Tutoria de grup (sessions de tipus Tutoria a "Altres sessions"): és lectiva. Es suma a les hores lectives de càrrecs.
+    // El pla lector (sessions PL-…) també és lectiu.
     files('Altres sessions').forEach(function (s) {
       var d = docents[String(s.Docent || '')];
-      if (!d || !esTutoria(s)) return;
-      var h = horesSessio(s, cfg);
-      d.tutoria = (d.tutoria || 0) + h;
-      d.cLect += h;
+      if (!d) return;
+      if (esTutoria(s)) { var h = horesSessio(s, cfg); d.tutoria = (d.tutoria || 0) + h; d.cLect += h; }
+      else if (esPlaLector(s)) { var p = horesSessio(s, cfg); d.plaLector = (d.plaLector || 0) + p; d.cLect += p; }
     });
     Object.keys(docents).forEach(function (a) {
       var d = docents[a];
       d.tutoria = d.tutoria || 0;
+      d.plaLector = d.plaLector || 0;
       d.lectOcupades = d.classes + d.cLect;
       d.lectDisp = d.lect - d.lectOcupades;
       d.pendL = d.lectDisp;

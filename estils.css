@@ -677,3 +677,35 @@ body.imprimint-horari .gd-panell { display: none; }
 .rol-xip.rol-cap-de-departament { background: #e4f1f6; color: #1c5870; border-color: #a9d3e3; }
 .rol-xip.rol-coordinacio { background: #fff4d6; color: #7a5a00; border-color: #ecd28a; }
 .rol-xip.rol-professorat { background: #e3f4e8; color: #1b5e3a; border-color: #a7d9b8; }
+
+/* ===== Quadre resum d'hores ===== */
+.quadre-full { margin-top: 18px; background: var(--fons-targeta, #fff); border: 1px solid var(--vora, #dde3ea); border-radius: 14px; padding: 16px 18px; }
+.qr-capcalera { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+.quadre-resum { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.quadre-resum th, .quadre-resum td { border: 1px solid #444; padding: 4px 6px; }
+.quadre-resum thead th { background: #d9d9d9; font-weight: 600; text-align: center; font-size: 12px; }
+.quadre-resum .qr-titol { background: #fff; font-size: 14px; letter-spacing: .5px; }
+.qr-nom { background: #e6e6e6; white-space: nowrap; }
+.qr-codi { background: #e6e6e6; text-align: center; white-space: nowrap; }
+.qr-num { border-right: 1px dotted #888 !important; color: #555; font-size: 11px; width: 34px; text-align: center; }
+.qr-val { text-align: center; font-weight: 700; min-width: 48px; font-variant-numeric: tabular-nums; }
+.qr-gris { background: #bdbdbd; }
+.quadre-resum .qr-sep { border: 0; width: 10px; background: transparent; }
+.qr-buida { border: 0 !important; }
+.qr-total-et { background: #d9d9d9; font-weight: 700; text-align: center; }
+.qr-total { font-size: 14px; }
+.qr-altres { font-weight: 400; font-size: 11px; color: #333; white-space: normal; }
+.qr-comprova { margin-top: 10px; padding: 8px 12px; border-radius: 10px; border: 2px solid var(--verd); background: var(--verd-fons); color: var(--verd); font-size: 13px; }
+.qr-comprova.falta { border-color: var(--taronja); background: var(--taronja-fons); color: var(--taronja); }
+.qr-comprova.passa { border-color: var(--vermell); background: var(--vermell-fons); color: var(--vermell); }
+@media print {
+  .quadre-full { break-before: page; page-break-before: always; border: 0; padding: 0; margin: 0; }
+  .quadre-resum { font-size: 11px; }
+  .qr-gris, .qr-nom, .qr-codi, .quadre-resum thead th, .qr-total-et, .qr-comprova { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+#impr-quadres { display: none; }
+body.imprimint-quadres > *:not(#impr-quadres) { display: none !important; }
+body.imprimint-quadres #impr-quadres { display: block; }
+body.imprimint-quadres #impr-quadres .quadre-full { break-before: auto; page-break-before: auto; break-after: page; page-break-after: always; border: 0; padding: 0; margin: 0 0 0; }
+body.imprimint-quadres #impr-quadres .quadre-full:last-child { break-after: auto; page-break-after: auto; }

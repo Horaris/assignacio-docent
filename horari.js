@@ -230,6 +230,14 @@
     var imprimeix = el('button', { class: 'boto boto-petit', type: 'button', text: '🖨 Imprimeix / PDF' });
     imprimeix.addEventListener('click', function () { preparaImpressio(); window.print(); });
 
+    var quadre = el('button', { class: 'boto boto-secundari boto-petit', type: 'button', text: '📄 Quadre resum', title: 'Imprimeix o desa en PDF el quadre resum d\'hores d\'aquest docent' });
+    quadre.addEventListener('click', function () { imprimeixQuadres([vista.acr]); });
+    var quadres = el('button', { class: 'boto boto-secundari boto-petit', type: 'button', text: '📚 Quadres de tot el professorat', title: 'Un PDF amb el quadre resum d\'hores de cada docent (un per pàgina)' });
+    quadres.addEventListener('click', function () {
+      var ctx = window.Assignacio.context();
+      imprimeixQuadres(Object.keys(ctx.docents).filter(function (a) { return ctx.docents[a].jornada > 0; })
+        .sort(function (x, y) { return ctx.docents[x].nom.localeCompare(ctx.docents[y].nom, 'ca'); }), ctx);
+    });
     var eines = [];
     if (potGrups) {
       var seg = el('div', { class: 'segmentat' });
@@ -243,6 +251,8 @@
     }
     if (opcions.length > 1) eines.push(anterior, sel, seguent);
     eines.push(imprimeix);
+    if (vista.tipus === 'docent' && vista.acr) eines.push(quadre);
+    if (vista.tipus === 'docent' && !nomesProfessorat()) eines.push(quadres);
 
     arrel.appendChild(el('div', { class: 'capcalera-seccio no-imprimir' }, [
       el('div', {}, [el('h1', { text: vista.tipus === 'edita-docent' ? 'Edita l\'horari del professorat' : vista.tipus === 'edita-grup' ? 'Edita l\'horari del grup' : vista.tipus === 'grup' ? 'Horari del grup' : vista.tipus === 'guardies' ? 'Guàrdies i dedicacions' : vista.tipus === 'qui' ? 'Qui hi ha de guàrdia o dedicació?' : 'Horari del professorat' }),
@@ -611,21 +621,13 @@
     arrel.appendChild(full);
 
     // Títol (també surt a la impressió)
-    var hores = { classe: 0, guardia: 0, reunio: 0, carrec: 0, dedLect: 0, altres: 0 };
-    caixes.forEach(function (s) {
-      if (s.tipus === 'Classe') hores.classe += s.durada;
-      else if (s.tipus === 'Guàrdia') hores.guardia += s.durada;
-      else if (s.tipus === 'Reunió') hores.reunio += s.durada;
-      else if (s.tipus === 'Càrrec o dedicació') hores.carrec += s.durada;
-      else if (s.tipus === 'Dedicació lectiva') hores.dedLect += s.durada;
-      else if (s.tipus !== 'Tutoria') hores.altres += s.durada;
-    });
-    var lectives = d.classes + d.cLect;
+    // Hores lectives i de dedicació, tal com surten al quadre resum (a partir de l'horari)
+    var q = quadreResum(caixes, ctx);
+    var lectives = q.totL, dedicacio = q.totA;
     var estatLect = lectives > d.lect + 0.01 ? 'passa' : lectives < d.lect - 0.01 ? 'falta' : 'ok';
-    // Hores de dedicació de l'horari: guàrdies + reunions + dedicacions no lectives + pla lector i altres
-    var dedicacio = hores.guardia + hores.reunio + hores.carrec + hores.altres;
     var total = lectives + dedicacio;
     var estatTotal = total > d.fix + 0.01 ? 'passa' : total < d.fix - 0.01 ? 'falta' : 'ok';
+    var hores = q.perTipus;
     full.appendChild(el('div', { class: 'horari-titol' }, [
       el('div', {}, [
         el('div', { class: 'cap-dep-titol' }, [el('span', { class: 'xip', text: vista.acr }), el('h2', { text: d.nom })]),
@@ -634,9 +636,8 @@
       el('div', { class: 'horari-lectives ' + estatLect }, [
         el('div', { class: 'hl-valor' }, [el('strong', { text: fmt(lectives) }), el('span', { text: ' / ' + fmt(d.lect) + ' h' })]),
         el('div', { class: 'hl-text', text: 'Hores lectives' }),
-        el('div', { class: 'hl-detall', text: 'Classes ' + fmt(d.classes) + ' h'
-          + (d.tutoria ? ' + tutoria ' + fmt(d.tutoria) + ' h' : '')
-          + (d.cLect - d.tutoria > 0.001 ? ' + càrrecs lectius ' + fmt(d.cLect - d.tutoria) + ' h' : '') })
+        el('div', { class: 'hl-detall', text: ['Classes ' + fmt(hores.classe) + ' h', hores.tutoria ? 'tutoria ' + fmt(hores.tutoria) + ' h' : '',
+          hores.plaLector ? 'pla lector ' + fmt(hores.plaLector) + ' h' : '', hores.dedLect ? 'dedicacions ' + fmt(hores.dedLect) + ' h' : ''].filter(Boolean).join(' + ') })
       ]),
       el('div', { class: 'horari-suma' }, [el('span', { text: '+' })]),
       el('div', { class: 'horari-lectives dedicacio' }, [
@@ -656,7 +657,8 @@
         resum(fmt(hores.reunio) + ' h', 'reunions', TIPUS['Reunió']),
         hores.dedLect ? resum(fmt(hores.dedLect) + ' h', 'dedicacions lectives', TIPUS['Dedicació lectiva']) : null,
         hores.carrec ? resum(fmt(hores.carrec) + ' h', 'dedicacions no lectives', TIPUS['Càrrec o dedicació']) : null,
-        hores.altres ? resum(fmt(hores.altres) + ' h', 'pla lector i altres', TIPUS['Pla lector']) : null
+        hores.plaLector ? resum(fmt(hores.plaLector) + ' h', 'pla lector', TIPUS['Pla lector']) : null,
+        hores.altres ? resum(fmt(hores.altres) + ' h', 'altres', TIPUS['Altres']) : null
       ])
     ]));
 
@@ -672,8 +674,151 @@
     }
 
     full.appendChild(llegenda(amb));
+    arrel.appendChild(pintaQuadre(q, d, ctx));
   }
 
+  /* ================= Quadre resum d'hores (full oficial) ================= */
+  // [clau, etiqueta, codi, núm. lectives, núm. altres hores FIX (null = casella grisa)]
+  var QUADRE_ESQ = [
+    ['ESO', 'ESO', 'ESO', 1, null], ['BAT', 'BATXILLERAT', 'BAT', 2, null], ['CFGB', 'C. FORM. G. BÀSIC', 'CFGB', 3, null],
+    ['CFGM', 'C. FORM. G. MITJÀ', 'CFGM', 4, null], ['CFGS', 'C. FORM. G. SUPERIOR', 'CFGS', 5, null],
+    ['T-ESO', 'TUTORIA ESO', 'T-ESO', 6, 7], ['T-BAT', 'TUTORIA Batxillerat', 'T-BAT', 8, 9], ['T-FP', 'TUTORIA FP', 'T-FP', 10, 11],
+    ['FCT', 'FCT - FP', 'FCT', 12, 13], ['PSI', 'Suport tècnic profes. (PSI)', 'PSI', 14, 15], ['SIEI', 'Suport inten. Ed inclusiva', 'SIEI', 16, 17]
+  ];
+  var QUADRE_DRE = [
+    ['IFE', 'Itin. form. profes. IFE', 'IFE', '', ''], ['PFI', 'Prog. de formació i inserció', 'PFI', 18, 19],
+    ['CAM', 'Curs accés CFGM', 'CAM', 20, null], ['CPIGS', 'Curs preparació inc. CFGS', 'CPIGS', 21, null], ['PPAS', 'Preparació proves accés', 'PPAS', 22, null],
+    ['IOC', 'IOC – suport', 'IOC', 23, null], ['CEFP', 'Curs d\'especialització', 'CEFP', 24, null],
+    ['CD', 'Càrrec directiu', 'CD', 25, 26], ['CC', 'Càrrec coordinació', 'CC', 27, 28],
+    ['RD', 'Reunions (depart., coord.)', 'RD/RC', null, 29], ['G', 'Guàrdies', 'G', null, 30], ['ALT', 'Altres', '', '', 31]
+  ];
+  function ensenyamentDe(grup, ctx) {
+    var g = ctx.grups[String(grup || '').split(/\s*[·,]\s*/)[0]];
+    if (!g) return '';
+    var c = files('Cicles').filter(function (x) { return String(x.ID) === String(g.Cicle); })[0];
+    return c ? String(c.Ensenyament || '') : '';
+  }
+  function esNoLectiu(nom) { return /no\s+lectiv|\+\s*18\s*h/i.test(nom); }
+  /** Fila del quadre i columna (L = lectiva, A = altres hores d'horari fix) d'una sessió de l'horari. */
+  function filaQuadre(s, ctx) {
+    var c = String(s.codi || ''), n = String(s.nom || ''), t = s.tipus, ens = ensenyamentDe(s.grup, ctx);
+    var perEns = { ESO: 'ESO', BAT: 'BAT', CFGB: 'CFGB', CFGM: 'CFGM', CFGS: 'CFGS', CE: 'CEFP', PFI: 'PFI', IFE: 'IFE' };
+    if (t === 'Classe' || t === 'Pla lector' || (t === 'Altres' && s.grup)) return { f: perEns[ens] || 'ALT', col: 'L' };
+    if (/^(TUT-)?AA$/i.test(c)) return { f: 'ESO', col: 'L' };                              // Aula d'acollida: lectiva com una matèria
+    if (t === 'Reunió' || /^X-/i.test(c) || /^Reuni/i.test(n)) return { f: 'RD', col: 'A' };
+    if (t === 'Guàrdia') return /lectiv/i.test(n) && !esNoLectiu(n) ? { f: 'CD', col: 'L' } : { f: 'G', col: 'A' };
+    if (t === 'Tutoria') {
+      var f = /PFI/i.test(c + n) || ens === 'PFI' ? 'PFI' : /IFE/i.test(c + n) || ens === 'IFE' ? 'IFE'
+        : ens === 'ESO' || /^TUT(-AA)?$/i.test(c) ? 'T-ESO' : ens === 'BAT' || /^TUTB/i.test(c) ? 'T-BAT' : 'T-FP';
+      return { f: f, col: 'L' };
+    }
+    if (t === 'Dedicació lectiva' || t === 'Càrrec o dedicació') {
+      var col = t === 'Dedicació lectiva' ? 'L' : 'A';
+      var fd = /^D-TUTESO/i.test(c) ? 'T-ESO' : /^D-TUTBAT/i.test(c) ? 'T-BAT' : /^D-TUTFP/i.test(c) ? 'T-FP'
+        : /^D-TUT-?PFI/i.test(c) ? 'PFI' : /^D-TUT-?IFE/i.test(c) ? 'IFE' : /^D-(DUAL|FCT)/i.test(c) ? 'FCT'
+        : /^D-DIREC/i.test(c) ? 'CD' : 'CC';
+      return { f: fd, col: col };
+    }
+    return { f: 'ALT', col: 'A' };
+  }
+  function quadreResum(caixes, ctx) {
+    var q = { files: {}, totL: 0, totA: 0, altres: {}, perTipus: { classe: 0, tutoria: 0, plaLector: 0, dedLect: 0, guardia: 0, reunio: 0, carrec: 0, altres: 0 } };
+    caixes.forEach(function (s) {
+      var h = s.durada || 0;
+      if (!h) return;
+      var r = filaQuadre(s, ctx), o = q.files[r.f] || (q.files[r.f] = { L: 0, A: 0, codis: {} });
+      o[r.col] += h; o.codis[s.codi] = (o.codis[s.codi] || 0) + h;
+      if (r.col === 'L') q.totL += h; else q.totA += h;
+      if (r.f === 'ALT') q.altres[netejaNom(s.nom, s.codi) !== '—' ? netejaNom(s.nom, s.codi) : s.codi] = true;
+      var pt = q.perTipus;
+      if (s.tipus === 'Classe' || (s.tipus === 'Altres' && s.grup) || /^(TUT-)?AA$/i.test(s.codi)) pt.classe += h;
+      else if (s.tipus === 'Tutoria') pt.tutoria += h;
+      else if (s.tipus === 'Pla lector') pt.plaLector += h;
+      else if (r.col === 'L') pt.dedLect += h;
+      else if (s.tipus === 'Guàrdia') pt.guardia += h;
+      else if (r.f === 'RD') pt.reunio += h;
+      else if (s.tipus === 'Càrrec o dedicació') pt.carrec += h;
+      else pt.altres += h;
+    });
+    return q;
+  }
+  /** Quadre resum d'un docent a partir del seu horari. */
+  function quadreDe(acr, ctx) {
+    var amb = sessions(ctx, acr).filter(function (s) { return DIES.indexOf(s.dia) >= 0 && s.ini != null && s.fi != null && s.fi > s.ini; });
+    return quadreResum(parteixPerPatis(fusiona(amb)), ctx);
+  }
+  /** Imprimeix (o desa en PDF) els quadres resum dels docents indicats, un per pàgina. */
+  function imprimeixQuadres(acrs, ctx) {
+    ctx = ctx || window.Assignacio.context();
+    var cont = document.getElementById('impr-quadres');
+    if (cont) cont.remove();
+    cont = el('div', { id: 'impr-quadres' });
+    acrs.forEach(function (a) { var d = ctx.docents[a]; if (d) cont.appendChild(pintaQuadre(quadreDe(a, ctx), d, ctx)); });
+    document.body.appendChild(cont);
+    document.body.classList.add('imprimint-quadres');
+    var titol = document.title;
+    document.title = acrs.length === 1 ? 'Quadre resum d\'hores ' + acrs[0] : 'Quadres resum d\'hores del professorat';
+    function acaba() {
+      document.body.classList.remove('imprimint-quadres');
+      var c = document.getElementById('impr-quadres'); if (c) c.remove();
+      document.title = titol;
+      window.removeEventListener('afterprint', acaba);
+    }
+    window.addEventListener('afterprint', acaba);
+    setTimeout(function () { window.print(); }, 50);
+  }
+  function pintaQuadre(q, d, ctx) {
+    var cfg = ctx.cfg || {};
+    function cel(v, ref) {
+      if (ref === null) return el('td', { class: 'qr-gris', colspan: '2' });
+      return [el('td', { class: 'qr-num', text: ref === '' ? '' : '(' + ref + ')' }), el('td', { class: 'qr-val', text: v ? fmt(v) : '' })];
+    }
+    function fila(def) {
+      var o = q.files[def[0]] || { L: 0, A: 0 };
+      var nom = def[0] === 'ALT' ? el('td', { class: 'qr-nom' }, [el('span', { text: 'Altres: ' }), el('span', { class: 'qr-altres', text: Object.keys(q.altres).join(', ') })])
+        : el('td', { class: 'qr-nom', text: def[1] });
+      return [nom, el('td', { class: 'qr-codi', text: def[2] })]
+        .concat(cel(o.L, def[3])).concat(cel(o.A, def[4]));
+    }
+    var cos = el('tbody');
+    var n = Math.max(QUADRE_ESQ.length, QUADRE_DRE.length);
+    for (var i = 0; i < n; i++) {
+      var tr = el('tr');
+      (QUADRE_ESQ[i] ? fila(QUADRE_ESQ[i]) : [el('td', { colspan: '6', class: 'qr-buida' })]).forEach(function (x) { tr.appendChild(x); });
+      tr.appendChild(el('td', { class: 'qr-sep' }));
+      (QUADRE_DRE[i] ? fila(QUADRE_DRE[i]) : [el('td', { colspan: '6', class: 'qr-buida' })]).forEach(function (x) { tr.appendChild(x); });
+      cos.appendChild(tr);
+    }
+    var reduccio = d.reduccio55 ? 'Reducció 55+ (' + fmt(num(cfg.jornada_1_lectives) - num(cfg.reduccio55_lectives)) + ' h lectives menys)'
+      : d.jornada && d.jornada < 1 ? 'Jornada de ' + fmt(d.jornada) : '';
+    var estat = Math.abs(q.totL + q.totA - d.fix) < 0.01 ? 'ok' : q.totL + q.totA < d.fix ? 'falta' : 'passa';
+    cos.appendChild(el('tr', { class: 'qr-peu' }, [
+      el('td', { colspan: '4', class: 'qr-nom', text: 'Si disposeu de reducció de jornada, indiqueu quina:' }),
+      el('td', { colspan: '2', class: 'qr-val', text: reduccio }),
+      el('td', { class: 'qr-sep' }),
+      el('td', { colspan: '2', class: 'qr-total-et', text: 'TOTAL' }),
+      el('td', { colspan: '2', class: 'qr-val qr-total', text: fmt(q.totL) }),
+      el('td', { colspan: '2', class: 'qr-val qr-total', text: fmt(q.totA) })
+    ]));
+    var cap = el('thead', {}, [
+      el('tr', {}, [el('th', { colspan: '13', class: 'qr-titol', text: 'QUADRE RESUM D\'HORES' })]),
+      el('tr', {}, [el('th', { text: '' }), el('th', { text: 'CODI' }), el('th', { colspan: '2', text: 'H. LECTIVES SETMANALS' }), el('th', { colspan: '2', text: 'Altres hores d\'horari FIX' }),
+        el('th', { class: 'qr-sep' }),
+        el('th', { text: '' }), el('th', { text: 'CODI' }), el('th', { colspan: '2', text: 'H. LECTIVES SETMANALS' }), el('th', { colspan: '2', text: 'Altres hores d\'horari FIX' })])
+    ]);
+    var curs = cfg.curs_actiu ? 'Curs ' + cfg.curs_actiu : '';
+    return el('section', { class: 'quadre-full' }, [
+      el('div', { class: 'qr-capcalera' }, [
+        el('div', {}, [el('span', { class: 'xip', text: d.acr }), ' ', el('strong', { text: d.nom })]),
+        el('div', { class: 'suau', text: [d.dep, curs, d.jornada ? 'jornada ' + fmt(d.jornada) : ''].filter(Boolean).join(' · ') })
+      ]),
+      el('table', { class: 'quadre-resum' }, [cap, cos]),
+      el('div', { class: 'qr-comprova ' + estat }, [
+        el('strong', { text: 'Total horari fix: ' + fmt(q.totL) + ' + ' + fmt(q.totA) + ' = ' + fmt(q.totL + q.totA) + ' h' }),
+        ' (ha de ser ' + fmt(d.fix) + ' h: ' + fmt(d.lect) + ' lectives + ' + fmt(d.fix - d.lect) + ' de dedicació)'
+      ])
+    ]);
+  }
 
   function resum(valor, text, c, classe) {
     var x = el('span', { class: 'horari-resum-xip' + (classe ? ' classe' : '') }, [el('strong', { text: valor }), ' ' + text]);
@@ -863,7 +1008,7 @@
     var full = document.querySelector('#vista-horari .horari-full');
     if (full) full.style.zoom = '';
   }
-  window.addEventListener('beforeprint', function () { if (!$('vista-horari').hidden) preparaImpressio(); });
+  window.addEventListener('beforeprint', function () { if (!$('vista-horari').hidden && !document.body.classList.contains('imprimint-quadres')) preparaImpressio(); });
   window.addEventListener('afterprint', acabaImpressio);
 
   window.Horari = {
