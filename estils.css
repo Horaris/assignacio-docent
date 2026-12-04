@@ -574,3 +574,7 @@ body.imprimint-horari .gd-panell { display: none; }
 @media (max-width: 900px) { .gd-disposicio { grid-template-columns: 1fr; } .gd-panell { position: static; } }
 .horari-bloc.estret .hb-titol { font-size: 9.5px; letter-spacing: 0; word-break: break-all; }
 .horari-bloc.estret .hb-ini, .horari-bloc.estret .hb-fi { font-size: 8.5px; }
+.gd-grup { display: grid; grid-template-columns: 16px 16px 1fr auto; gap: 6px; align-items: center; padding: 8px 6px 4px; font-size: 13px; border-top: 1px solid var(--vora); margin-top: 4px; cursor: pointer; }
+.gd-grup:first-child { border-top: 0; margin-top: 0; }
+.gd-persona .gd-nom { display: flex; flex-direction: column; white-space: normal; line-height: 1.2; }
+.gd-sub { font-size: 11px; color: var(--suau); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
