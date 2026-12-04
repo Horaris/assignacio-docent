@@ -81,20 +81,17 @@
 
     // Equip directiu
     var ed = correus.filter(function (f) { return f.Rol === 'Equip directiu'; });
-    var extres = ((A.estat.permisos && A.estat.permisos.areesPermeses) || []).filter(function (n) {
-      return !AREES.some(function (a) { return a.id === n; });
-    });
     var t1 = el('table', { class: 'taula-gestio taula-permisos' }, [el('thead', {}, [el('tr', {}, [
       el('th', { text: 'Membre de l\'equip directiu' }), el('th', { text: 'Edició' })
     ].concat(AREES.map(function (a) { return el('th', { text: a.text, title: a.ajuda, class: 'c' }); }))
-     .concat([el('th', { text: 'Altres pestanyes del full', title: 'Pestanyes que també pot modificar des de "Dades del full"' })]))])]);
+    )])]);
     var c1 = el('tbody');
     ed.forEach(function (f) {
       var correu = String(f.Correu || ''), esAdm = admins[correu.toLowerCase()], bloq = f['Edició bloquejada'] === true, ar = areesDe(f);
       var fila = el('tr', { class: bloq ? 'fila-bloquejada' : '' });
       fila.appendChild(el('td', {}, [el('strong', { text: f['Càrrec'] || correu }), el('div', { class: 'suau', text: [nomDe(correu), correu].filter(Boolean).join(' · ') })]));
       if (esAdm) {
-        fila.appendChild(el('td', { colspan: String(2 + AREES.length), class: 'suau', text: 'També és administrador/a: sempre pot editar-ho tot.' }));
+        fila.appendChild(el('td', { colspan: String(1 + AREES.length), class: 'suau', text: 'També és administrador/a: sempre pot editar-ho tot.' }));
       } else {
         fila.appendChild(el('td', {}, [interruptor(!bloq, function (v) { desa(f, { bloquejat: !v }, v ? 'Edició desbloquejada' : 'Edició bloquejada'); })]));
         AREES.forEach(function (a) {
@@ -108,27 +105,15 @@
           });
           fila.appendChild(el('td', { class: 'c' }, [chk]));
         });
-        var xips = el('div', { class: 'xips-permis' });
-        extres.forEach(function (n) {
-          var on = ar.indexOf(n) >= 0;
-          var x = el('button', { type: 'button', class: 'xip-permis' + (on ? ' actiu' : ''), text: (on ? '✓ ' : '') + n, title: on ? 'Pot modificar ' + n + ' (clica per treure-ho)' : 'Clica per deixar-li modificar ' + n });
-          x.disabled = bloq;
-          x.addEventListener('click', function () {
-            var nou = ar.filter(function (y) { return y !== n; });
-            if (!on) nou.push(n);
-            desa(f, { arees: nou }, 'Permisos desats');
-          });
-          xips.appendChild(x);
-        });
-        fila.appendChild(el('td', {}, [xips]));
+
       }
       c1.appendChild(fila);
     });
-    if (!ed.length) c1.appendChild(el('tr', {}, [el('td', { colspan: String(3 + AREES.length), class: 'buit', text: 'No hi ha cap membre de l\'equip directiu a Correus.' })]));
+    if (!ed.length) c1.appendChild(el('tr', {}, [el('td', { colspan: String(2 + AREES.length), class: 'buit', text: 'No hi ha cap membre de l\'equip directiu a Correus.' })]));
     t1.appendChild(c1);
     arrel.appendChild(el('section', { class: 'seccio-meva' }, [
       el('h2', { text: 'Equip directiu' }),
-      el('p', { class: 'ajuda', text: 'L\'interruptor bloqueja tota l\'edició de la persona. Les caselles indiquen què pot modificar quan està desbloquejada; a «Altres pestanyes» pots donar-li permís per modificar altres pestanyes des de «Dades del full». Sempre pot consultar-ho tot.' }),
+      el('p', { class: 'ajuda', text: 'L\'interruptor bloqueja tota l\'edició de la persona. Les caselles indiquen què pot modificar quan està desbloquejada. Sempre pot consultar-ho tot (excepte «Dades del full», que és només de l\'administrador).' }),
       el('div', { class: 'gestio-taula' }, [t1])
     ]));
 

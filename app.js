@@ -295,7 +295,7 @@
     var potHorari = !!(window.Horari && window.Horari.disponible());
     var potPermisos = !!(window.Permisos && window.Permisos.disponible());
     var rolsU = (estat.perfil && estat.perfil.rols) || [];
-    var potDades = !(rolsU.length === 1 && rolsU[0] === 'Professorat');   // el professorat no veu "Dades del full"
+    var potDades = rolsU.indexOf('Administrador') >= 0;   // "Dades del full" només per a l'administrador
     var disponibles = { tauler: potTauler, dades: potDades, assignacio: potAssignar, professorat: potGestionar, carrecs: potGestionar,
       meva: potMeva, registre: potRegistre, horari: potHorari, permisos: potPermisos };
     Array.prototype.forEach.call(document.querySelectorAll('.mode'), function (b) {

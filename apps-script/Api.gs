@@ -573,11 +573,8 @@ function potGestionar_(u) { return te_(u, 'Administrador') || te_(u, 'Equip dire
  *  Per defecte (columna buida): Professorat, Càrrecs i Blocs (assignació). A més, se li poden donar altres pestanyes del full. */
 var AREES_EDICIO = ['Professorat', 'Càrrecs', 'Blocs', 'Horaris'];
 var PESTANYES_NOMES_ADMIN = ['Correus', 'Configuració', 'Registre', 'Llistes', 'Professorat no actiu'];
-function areesPermeses_() {
-  return AREES_EDICIO.concat(Object.keys(ESQUEMA).filter(function (n) {
-    return AREES_EDICIO.indexOf(n) < 0 && PESTANYES_NOMES_ADMIN.indexOf(n) < 0 && PESTANYES_NO_EDITABLES.indexOf(n) < 0;
-  }));
-}
+/** «Dades del full» és només de l'administrador: l'equip directiu només edita les àrees de les seves pantalles. */
+function areesPermeses_() { return AREES_EDICIO.slice(); }
 function areaDePestanya_(nom) { return nom === 'Professorat no actiu' ? 'Professorat' : nom; }
 /** L'usuari pot editar aquesta àrea? (l'administrador sempre; l'equip directiu segons els seus permisos) */
 function potArea_(u, area) {
