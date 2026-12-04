@@ -622,6 +622,10 @@
     });
     var lectives = d.classes + d.cLect;
     var estatLect = lectives > d.lect + 0.01 ? 'passa' : lectives < d.lect - 0.01 ? 'falta' : 'ok';
+    // Hores de dedicació de l'horari: guàrdies + reunions + dedicacions no lectives + pla lector i altres
+    var dedicacio = hores.guardia + hores.reunio + hores.carrec + hores.altres;
+    var total = lectives + dedicacio;
+    var estatTotal = total > d.fix + 0.01 ? 'passa' : total < d.fix - 0.01 ? 'falta' : 'ok';
     full.appendChild(el('div', { class: 'horari-titol' }, [
       el('div', {}, [
         el('div', { class: 'cap-dep-titol' }, [el('span', { class: 'xip', text: vista.acr }), el('h2', { text: d.nom })]),
@@ -633,6 +637,19 @@
         el('div', { class: 'hl-detall', text: 'Classes ' + fmt(d.classes) + ' h'
           + (d.tutoria ? ' + tutoria ' + fmt(d.tutoria) + ' h' : '')
           + (d.cLect - d.tutoria > 0.001 ? ' + càrrecs lectius ' + fmt(d.cLect - d.tutoria) + ' h' : '') })
+      ]),
+      el('div', { class: 'horari-suma' }, [el('span', { text: '+' })]),
+      el('div', { class: 'horari-lectives dedicacio' }, [
+        el('div', { class: 'hl-valor' }, [el('strong', { text: fmt(dedicacio) }), el('span', { text: ' h' })]),
+        el('div', { class: 'hl-text', text: 'Hores de dedicació' }),
+        el('div', { class: 'hl-detall', text: ['Guàrdies ' + fmt(hores.guardia) + ' h', 'reunions ' + fmt(hores.reunio) + ' h',
+          hores.carrec ? 'dedicacions ' + fmt(hores.carrec) + ' h' : '', hores.altres ? 'altres ' + fmt(hores.altres) + ' h' : ''].filter(Boolean).join(' + ') })
+      ]),
+      el('div', { class: 'horari-suma' }, [el('span', { text: '=' })]),
+      el('div', { class: 'horari-lectives ' + estatTotal, title: 'Horari fix: lectives + dedicació. Jornada completa = 24 h (22 h amb reducció 55+, 18 h a 0,75, 12 h a mitja jornada).' }, [
+        el('div', { class: 'hl-valor' }, [el('strong', { text: fmt(total) }), el('span', { text: ' / ' + fmt(d.fix) + ' h' })]),
+        el('div', { class: 'hl-text', text: 'Total horari fix' }),
+        el('div', { class: 'hl-detall', text: estatTotal === 'ok' ? 'Quadra' : estatTotal === 'falta' ? 'Falten ' + fmt(d.fix - total) + ' h' : 'Sobren ' + fmt(total - d.fix) + ' h' })
       ]),
       el('div', { class: 'horari-resum' }, [
         resum(fmt(hores.guardia) + ' h', 'guàrdia', TIPUS['Guàrdia']),

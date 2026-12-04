@@ -514,6 +514,9 @@ body.imprimint-horari .llegenda-graella { grid-template-columns: repeat(2, 1fr);
   border-radius: 12px; border: 2px solid var(--verd); background: var(--verd-fons); color: var(--verd); min-width: 190px; }
 .horari-lectives.falta { border-color: var(--taronja); background: var(--taronja-fons); color: var(--taronja); }
 .horari-lectives.passa { border-color: var(--vermell); background: var(--vermell-fons); color: var(--vermell); }
+.horari-lectives.dedicacio { border-color: #7e57c2; background: #f5f0fd; color: #4a2c86; }
+.horari-titol .horari-lectives { flex: 0 0 auto; }
+.horari-suma { font-size: 26px; font-weight: 700; color: var(--suau); align-self: center; }
 .hl-valor strong { font-size: 30px; line-height: 1; }
 .hl-valor span { font-size: 15px; font-weight: 600; }
 .hl-text { font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: .6px; }
