@@ -338,6 +338,65 @@ var ACCIONS = {
   },
 
   /**
+   * Edició d'"Altres sessions" (guàrdies, dedicacions, reunions, tutoria…) des de l'editor d'horaris.
+   * params: { canvis: [{ id, versio, Dia?, Inici?, Final?, esborra?: true }] }
+   * Esborrar = posar Actiu a FALSE (la fila queda al full i es pot recuperar).
+   */
+  desaSessions: function (u, p) {
+    if (!potHoraris_(u)) throw errorPublic_('No tens permís per modificar els horaris.', 'permis');
+    var canvis = p.canvis || [];
+    if (!canvis.length) return { sessions: [] };
+    var registres = [], resultat = [];
+    var lock = LockService.getDocumentLock();
+    lock.waitLock(30000);
+    try {
+      var sh = full_('Altres sessions'), valors = sh.getDataRange().getValues(), cap = capcalera_(valors), iId = cap.indexOf('ID');
+      var fila = {};
+      for (var i = 1; i < valors.length; i++) fila[String(valors[i][iId])] = i;
+      canvis.forEach(function (c) {
+        var r = fila[String(c.id)];
+        if (r === undefined) throw errorPublic_('La sessió ' + c.id + ' ja no existeix. Torna a carregar les dades.', 'no_trobat');
+        var actual = filaObjecte_(cap, valors[r]);
+        if (c.versio !== undefined && c.versio !== null && c.versio !== '' && Number(c.versio) !== (Number(actual['Versió']) || 0))
+          throw conflicte_(actual, 'la sessió ' + c.id);
+        if (c.Dia && LLISTES['Dia'].indexOf(c.Dia) < 0) throw errorPublic_('Dia no vàlid: ' + c.Dia, 'valor');
+        ['Inici', 'Final'].forEach(function (k) {
+          if (c[k] && !/^\d{1,2}:\d{2}$/.test(String(c[k]))) throw errorPublic_(k + ' no vàlid: ' + c[k], 'valor');
+        });
+      });
+      canvis.forEach(function (c) {
+        var r = fila[String(c.id)], actual = filaObjecte_(cap, valors[r]), abans = [], despres = [];
+        var ref = (actual.Codi || '') + ' · ' + (actual.Docent || actual.Grup || '') + ' · ' + mostra_(actual.Dia) + ' ' + mostra_(actual.Inici) + '–' + mostra_(actual.Final);
+        if (c.esborra === true) {
+          var jA = cap.indexOf('Actiu');
+          if (jA < 0) throw errorPublic_('A "Altres sessions" hi falta la columna Actiu.', 'estructura');
+          sh.getRange(r + 1, jA + 1).setValue(false);
+          abans.push(ref); despres.push('Esborrada (Actiu = FALSE)');
+        } else {
+          ['Dia', 'Inici', 'Final'].forEach(function (k) {
+            if (!(k in c)) return;
+            var j = cap.indexOf(k); if (j < 0) return;
+            var v = String(c[k] == null ? '' : c[k]);
+            if (iguals_(valors[r][j], v)) return;
+            var rg = sh.getRange(r + 1, j + 1);
+            rg.setNumberFormat('@'); rg.setValue(v);
+            abans.push(k + ': ' + mostra_(valors[r][j])); despres.push(k + ': ' + mostra_(v));
+          });
+        }
+        if (!abans.length) return;
+        marcaControl_(sh, cap, r + 1, u, (Number(actual['Versió']) || 0) + 1);
+        registres.push([u, c.esborra === true ? 'Sessió esborrada' : 'Sessió modificada', 'Altres sessions', c.id, abans.join(' · '), despres.join(' · ')]);
+      });
+      SpreadsheetApp.flush();
+      canvis.forEach(function (c) { resultat.push(llegirFilaPerId_('Altres sessions', c.id)); });
+    } finally {
+      lock.releaseLock();
+      registres.forEach(function (x) { registrar_.apply(null, x); });
+    }
+    return { sessions: resultat };
+  },
+
+  /**
    * Permisos d'edició per persona (només l'administrador). Només toca les columnes "Edició bloquejada" i
    * "Permisos d'edició" d'una fila de Correus d'Equip directiu o de Cap de departament (el rol i el correu no es poden canviar).
    * params: { id, versio, bloquejat (bool), arees (llista d'AREES_EDICIO; buida o absent = totes) }
