@@ -158,10 +158,17 @@
   }
 
   /* ================= Dades ================= */
+  /** Format compacte del servidor ({ columnes, valors }) → { columnes, files: [{ col: valor }] }. */
+  function desplega(t) {
+    if (!t || t.files || !t.valors) return t;
+    var cols = t.columnes;
+    return { columnes: cols, parcial: !!t.parcial, files: t.valors.map(function (r) { var o = {}; for (var i = 0; i < cols.length; i++) o[cols[i]] = r[i]; return o; }) };
+  }
   function carregaDades() {
     carregant(true, 'Llegint el full…');
     return api('dades').then(function (d) {
       estat.perfil = d.perfil;
+      Object.keys(d.pestanyes).forEach(function (n) { d.pestanyes[n] = desplega(d.pestanyes[n]); });
       estat.pestanyes = d.pestanyes;
       estat.directori = d.directori || null;
       estat.permisos = d.permisos || {};
@@ -500,16 +507,19 @@
     if (mode === 'registre' && window.Registre) window.Registre.pinta();
     if (mode === 'horari' && window.Horari) window.Horari.pinta();
     if (mode === 'permisos' && window.Permisos) window.Permisos.pinta();
+    if (mode === 'dades' && estat.actual) obreVisor(estat.actual);
     if (estat.token && temporitzadorPresencia) enviaPresencia();
   }
 
   function obreVisor(nom) {
     if (!nom) return;
-    if (!estat.pestanyes[nom] && (estat.aDemanda || []).indexOf(nom) >= 0) {
+    // Pestanyes a demanda (RAs) o carregades sense columnes de control: es demana la pestanya sencera en obrir-la
+    if ((!estat.pestanyes[nom] && (estat.aDemanda || []).indexOf(nom) >= 0) || (estat.pestanyes[nom] && estat.pestanyes[nom].parcial)) {
+      if ($('vista-dades').hidden) { estat.actual = nom; return; }   // es demanarà quan s'obri "Dades del full"
       carregant(true, 'Carregant ' + nom + '…');
       api('pestanya', { nom: nom }).then(function (r) {
         carregant(false);
-        estat.pestanyes[nom] = r.pestanya;
+        estat.pestanyes[nom] = desplega(r.pestanya);
         var b = document.querySelector('.pestanya[data-pestanya="' + nom + '"] .pestanya-num');
         if (b) b.textContent = String(r.pestanya.files.filter(function (f) { return f.Actiu !== false; }).length);
         obreVisor(nom);

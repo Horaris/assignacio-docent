@@ -47,7 +47,7 @@ var ACCIONS = {
       if (nom === 'Registre') return;                       // es consulta amb l'acció "registre"
       if (!SpreadsheetApp.getActiveSpreadsheet().getSheetByName(nom)) return;   // pestanya encara no creada
       if (PESTANYES_A_DEMANDA.indexOf(nom) >= 0) { aDemanda.push(nom); return; }   // es carrega en obrir-la (acció "pestanya")
-      out[nom] = dadesPestanya_(u, nom);
+      out[nom] = dadesPestanya_(u, nom, true);              // compacte i sense columnes de control
     });
     return {
       perfil: perfilPublic_(u), pestanyes: out, llegitA: new Date().toISOString(), pestanyesADemanda: aDemanda,
@@ -68,7 +68,7 @@ var ACCIONS = {
     var nom = String(p.nom || '');
     if (pestanyesVisibles_(u).indexOf(nom) < 0 || nom === 'Registre') throw errorPublic_('No pots veure la pestanya ' + nom + '.', 'permis');
     if (!SpreadsheetApp.getActiveSpreadsheet().getSheetByName(nom)) throw errorPublic_('La pestanya ' + nom + ' no existeix.', 'no_trobat');
-    return { nom: nom, pestanya: dadesPestanya_(u, nom), llegitA: new Date().toISOString() };
+    return { nom: nom, pestanya: dadesPestanya_(u, nom, false), llegitA: new Date().toISOString() };
   },
 
   /**
@@ -1205,13 +1205,20 @@ function autoritzaExportacio() {
 /** Pestanyes que no es carreguen en obrir l'app: no les fa servir cap càlcul i només es consulten a "Dades del full". */
 var PESTANYES_A_DEMANDA = ['RAs'];
 
-/** Dades d'una pestanya tal com les veu l'usuari (columnes visibles i files filtrades). */
-function dadesPestanya_(u, nom) {
+/**
+ * Dades d'una pestanya tal com les veu l'usuari (columnes visibles i files filtrades).
+ * Format compacte: { columnes, valors: [[...], ...], parcial } (els noms de columna només una vegada).
+ * En la càrrega inicial (lleuger = true) no s'envien "Darrera modificació" ni "Modificat per": només calen
+ * a "Dades del full", que demana la pestanya sencera (acció "pestanya") quan s'obre.
+ */
+var COLS_CONTROL_LLEUGER = ['Darrera modificació', 'Modificat per'];
+function dadesPestanya_(u, nom, lleuger) {
   var t = llegirPestanya_(nom);
-  var cols = t.columnes.filter(function (c) { return potVeureColumna_(u, nom, c); });
+  var cols = t.columnes.filter(function (c) { return potVeureColumna_(u, nom, c) && !(lleuger && COLS_CONTROL_LLEUGER.indexOf(c) >= 0); });
   var files = filtraPerProfessorat_(u, nom, t.files);
   return {
     columnes: cols,
-    files: files.map(function (f) { var o = {}; cols.forEach(function (c) { o[c] = f[c]; }); return o; })
+    valors: files.map(function (f) { return cols.map(function (c) { var v = f[c]; return v === undefined ? '' : v; }); }),
+    parcial: !!lleuger && t.columnes.some(function (c) { return COLS_CONTROL_LLEUGER.indexOf(c) >= 0; })
   };
 }
