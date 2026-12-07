@@ -59,44 +59,50 @@
    * El servidor no informa de per on va mentre llegeix el full: fins que arriba la resposta, la barra avança
    * segons el que van trigar les últimes càrregues en aquest navegador (fins al 85 %). Quan arriben les dades,
    * avança pels bytes rebuts respecte als de l'última vegada (del 85 % al 100 %). */
-  var PROGRES = null, CLAU_PROGRES = 'assignacio_carrega';
+  var PROGRES = null, CLAU_PROGRES = 'assignacio_carrega2';
   function historicCarrega() {
-    try { return JSON.parse(localStorage.getItem(CLAU_PROGRES) || 'null') || { ms: 8000, bytes: 450000 }; } catch (e) { return { ms: 8000, bytes: 450000 }; }
+    try { return JSON.parse(localStorage.getItem(CLAU_PROGRES) || 'null') || { ms: 6000, bytes: 450000 }; } catch (e) { return { ms: 6000, bytes: 450000 }; }
   }
-  function iniciaProgres(text) {
+  function iniciaProgres(text, nParts) {
     var h = historicCarrega();
-    PROGRES = { inici: Date.now(), msPrevist: Math.max(1500, h.ms), bytesPrevist: Math.max(50000, h.bytes), fase: 'servidor', bytes: 0, pct: 0, text: text };
+    PROGRES = { inici: Date.now(), msPrevist: Math.max(1500, h.ms), bytesPrevist: Math.max(50000, h.bytes), parts: [], pct: 0, text: text, bytes: 0 };
+    for (var i = 0; i < (nParts || 1); i++) PROGRES.parts.push({ fase: 'servidor', bytes: 0 });
     $('carregant-progres').hidden = false;
     pintaProgres();
     PROGRES.interval = setInterval(pintaProgres, 120);
   }
   function pintaProgres() {
     var p = PROGRES; if (!p) return;
-    var pct;
-    if (p.fase === 'servidor') {
-      var t = (Date.now() - p.inici) / p.msPrevist;          // 1 = el temps que va trigar l'última vegada
-      pct = t < 1 ? 80 * t : 80 + 5 * (1 - Math.exp(-(t - 1) * 2));   // passat el temps previst, s'alenteix fins al 85 %
-    } else {
-      pct = 85 + 15 * Math.min(1, p.bytes / p.bytesPrevist);
-    }
+    var t = (Date.now() - p.inici) / p.msPrevist;            // 1 = el temps que va trigar l'última vegada
+    var temps = t < 1 ? 80 * t : 80 + 5 * (1 - Math.exp(-(t - 1) * 2));   // passat el temps previst, s'alenteix fins al 85 %
+    var bytes = 0, fetes = 0, rebent = false;
+    p.parts.forEach(function (x) { bytes += x.bytes; if (x.fi) fetes++; if (x.fase === 'dades' && !x.fi) rebent = true; });
+    p.bytes = bytes;
+    // Cada part acabada compta sencera; la resta avança pel temps previst
+    var n = p.parts.length, pct = (fetes * 100 + (n - fetes) * Math.min(temps, 85 + 15 * Math.min(1, bytes / p.bytesPrevist))) / n;
     p.pct = Math.max(p.pct, Math.min(99, pct));
     $('cp-ple').style.width = p.pct.toFixed(1) + '%';
     $('cp-pct').textContent = Math.floor(p.pct) + ' %';
-    $('carregant-text').textContent = p.fase === 'servidor' ? (p.text || 'Llegint el full…')
-      : 'Rebent dades… ' + Math.round(p.bytes / 1024) + ' KB';
+    $('carregant-text').textContent = (rebent ? 'Rebent dades… ' + Math.round(bytes / 1024) + ' KB' : (p.text || 'Llegint el full…'))
+      + (n > 1 ? ' (' + fetes + ' de ' + n + ' parts)' : '');
   }
-  function progresBytes(n, primer) {
-    if (!PROGRES) return;
-    if (primer) { PROGRES.fase = 'dades'; PROGRES.msServidor = Date.now() - PROGRES.inici; }
-    PROGRES.bytes = n;
+  function progresBytes(part, n, primer) {
+    if (!PROGRES || !PROGRES.parts[part]) return;
+    var x = PROGRES.parts[part];
+    if (primer) x.fase = 'dades';
+    x.bytes = n;
+  }
+  function progresFi(part) {
+    if (!PROGRES || !PROGRES.parts[part]) return;
+    PROGRES.parts[part].fi = true;
   }
   function aturaProgres(desa) {
     if (!PROGRES) return;
     clearInterval(PROGRES.interval);
-    if (desa && PROGRES.msServidor) {
-      var h = historicCarrega();
+    if (desa) {
+      var h = historicCarrega(), ms = Date.now() - PROGRES.inici;
       // mitjana amb les càrregues anteriors perquè la previsió no salti massa
-      var nou = { ms: Math.round((h.ms + PROGRES.msServidor) / 2), bytes: Math.round((h.bytes + PROGRES.bytes) / 2) };
+      var nou = { ms: Math.round((h.ms + ms) / 2), bytes: Math.round((h.bytes + PROGRES.bytes) / 2) };
       try { localStorage.setItem(CLAU_PROGRES, JSON.stringify(nou)); } catch (e) { /* res */ }
     }
     PROGRES = null;
@@ -126,6 +132,7 @@
   }
 
   /* ================= API ================= */
+  var PARTS_CARREGA = ['Blocs', 'Altres sessions', 'Càrrecs'];
   function api(accio, params, ambProgres) {
     return fetch(CFG.API_URL, {
       method: 'POST',
@@ -133,14 +140,17 @@
       body: JSON.stringify({ accio: accio, token: estat.token, suplanta: estat.suplanta || undefined, params: params || {} })
     }).then(function (r) {
       if (!r.ok) throw new Error('El servidor ha respost amb un error (' + r.status + ').');
-      if (!ambProgres || !r.body || !r.body.getReader || !window.TextDecoder) return r.json();
+      var part = typeof ambProgres === 'number' ? ambProgres : (ambProgres ? 0 : -1);
+      if (part < 0 || !r.body || !r.body.getReader || !window.TextDecoder) {
+        return r.json().then(function (j) { if (part >= 0) progresFi(part); return j; });
+      }
       // Llegeix la resposta a trossos per poder comptar els bytes rebuts
       var lector = r.body.getReader(), dec = new TextDecoder('utf-8'), text = '', n = 0;
-      progresBytes(0, true);
+      progresBytes(part, 0, true);
       function llegeix() {
         return lector.read().then(function (x) {
-          if (x.done) { text += dec.decode(); return JSON.parse(text); }
-          n += x.value.length; text += dec.decode(x.value, { stream: true }); progresBytes(n);
+          if (x.done) { text += dec.decode(); progresFi(part); return JSON.parse(text); }
+          n += x.value.length; text += dec.decode(x.value, { stream: true }); progresBytes(part, n);
           return llegeix();
         });
       }
@@ -226,8 +236,22 @@
   }
   function carregaDades() {
     carregant(true, 'Llegint el full…');
-    iniciaProgres('Llegint el full…');
-    return api('dades', {}, true).then(function (d) {
+    iniciaProgres('Llegint el full…', PARTS_CARREGA.length + 1);
+    // Es demana en paral·lel: les pestanyes grans per separat i la resta (amb el perfil i els permisos) en una altra petició
+    var peticions = [api('dades', { excepte: PARTS_CARREGA, meta: true }, 0)].concat(PARTS_CARREGA.map(function (n, i) {
+      return api('dades', { nomes: [n], meta: false }, i + 1);
+    }));
+    return Promise.all(peticions).then(function (res) {
+      var d = res[0];
+      // Servidor antic (sense params): la primera resposta ja ho porta tot
+      var tot = {};
+      res.forEach(function (r) { Object.keys(r.pestanyes || {}).forEach(function (n) { if (!tot[n]) tot[n] = r.pestanyes[n]; }); });
+      var ordenades = {};
+      (d.ordre || Object.keys(tot)).forEach(function (n) { if (tot[n]) ordenades[n] = tot[n]; });
+      Object.keys(tot).forEach(function (n) { if (!ordenades[n]) ordenades[n] = tot[n]; });
+      d.pestanyes = ordenades;
+      return d;
+    }).then(function (d) {
       aturaProgres(true);
       estat.perfil = d.perfil;
       Object.keys(d.pestanyes).forEach(function (n) { d.pestanyes[n] = desplega(d.pestanyes[n]); });

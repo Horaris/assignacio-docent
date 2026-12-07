@@ -41,17 +41,26 @@ var ACCIONS = {
     return perfilPublic_(u);
   },
   /** Totes les dades que l'usuari pot veure, segons el seu rol. */
-  dades: function (u) {
-    var out = {}, aDemanda = [];
+  /**
+   * params (opcionals, per carregar en paral·lel): { nomes: [pestanyes], excepte: [pestanyes], meta: true|false }
+   * Sense params retorna-ho tot (com sempre). Amb meta = false només retorna { pestanyes }.
+   */
+  dades: function (u, p) {
+    p = p || {};
+    var out = {}, aDemanda = [], ordre = [], ss = SpreadsheetApp.getActiveSpreadsheet();
     pestanyesVisibles_(u).forEach(function (nom) {
       if (nom === 'Registre') return;                       // es consulta amb l'acció "registre"
-      if (!SpreadsheetApp.getActiveSpreadsheet().getSheetByName(nom)) return;   // pestanya encara no creada
+      if (!ss.getSheetByName(nom)) return;                  // pestanya encara no creada
       if (PESTANYES_A_DEMANDA.indexOf(nom) >= 0) { aDemanda.push(nom); return; }   // es carrega en obrir-la (acció "pestanya")
+      ordre.push(nom);
+      if (p.nomes && p.nomes.indexOf(nom) < 0) return;
+      if (p.excepte && p.excepte.indexOf(nom) >= 0) return;
       out[nom] = dadesPestanya_(u, nom, true);              // compacte i sense columnes de control
     });
+    if (p.meta === false) return { pestanyes: out, parcial: true };
     return {
-      perfil: perfilPublic_(u), pestanyes: out, llegitA: new Date().toISOString(), pestanyesADemanda: aDemanda,
-      esquema: esquemaPublic_(Object.keys(out).concat(aDemanda)), llistes: LLISTES, potEditar: te_(u, 'Administrador'),
+      perfil: perfilPublic_(u), pestanyes: out, llegitA: new Date().toISOString(), pestanyesADemanda: aDemanda, ordre: ordre,
+      esquema: esquemaPublic_(ordre.concat(aDemanda)), llistes: LLISTES, potEditar: te_(u, 'Administrador'),
       rolsProtegits: ROLS_GESTIONATS_AL_FULL,
       departamentsEditables: departamentsEditables_(u),
       potGestionar: potGestionar_(u),
