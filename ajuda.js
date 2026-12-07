@@ -13,7 +13,7 @@
         { sub: ['Professorat'], titol: 'Horari del professorat', text: [
           'Tria el docent al desplegable o passa d\'un a l\'altre amb ◀ ▶.',
           'Les caixes de dalt sumen <b>hores lectives + hores de dedicació = total</b> (24 h a jornada completa).',
-          '<b>🖨 Imprimeix / PDF</b> treu l\'horari en paper o PDF. <b>📄 Quadre resum</b> fa el quadre oficial d\'hores del docent i <b>📚 Quadres de tot el professorat</b>, un PDF amb tots.'],
+          '<b>🖨 Imprimeix / PDF</b> treu l\'horari en una plana, en paper o PDF.', 'Només l\'administrador i l\'equip directiu: <b>📄 Quadre resum</b> fa el quadre oficial d\'hores del docent i <b>📚 Quadres de tot el professorat</b>, un PDF amb tots.'],
           imatges: [img('horari-menu', 'Pestanyes, docent i impressió'), img('horari-capsa', 'Recompte d\'hores'), img('horari-docent', 'L\'horari setmanal'), img('horari-quadre', 'Quadre resum d\'hores')] },
         { sub: ['Grups'], titol: 'Horari del grup', text: [
           'Tria un grup: veus les matèries o mòduls, els docents, les aules, la tutoria i el pla lector.',

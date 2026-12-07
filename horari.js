@@ -42,6 +42,8 @@
   function hora(min) { var h = Math.floor(min / 60), m = min % 60; return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m; }
 
   function rols() { return (A.estat.perfil && A.estat.perfil.rols) || []; }
+  /** El quadre resum d'hores només el veuen l'administrador i l'equip directiu. */
+  function veuQuadres() { var r = rols(); return r.indexOf('Administrador') >= 0 || r.indexOf('Equip directiu') >= 0; }
   function nomesProfessorat() { var r = rols(); return r.length === 1 && r[0] === 'Professorat'; }
 
   /* ================= Dades ================= */
@@ -280,8 +282,8 @@
     }
     if (opcions.length > 1) eines.push(anterior, sel, seguent);
     eines.push(imprimeix);
-    if (vista.tipus === 'docent' && vista.acr) eines.push(quadre);
-    if (vista.tipus === 'docent' && !nomesProfessorat()) eines.push(quadres);
+    if (vista.tipus === 'docent' && vista.acr && veuQuadres()) eines.push(quadre);
+    if (vista.tipus === 'docent' && veuQuadres()) eines.push(quadres);
 
     arrel.appendChild(el('div', { class: 'capcalera-seccio no-imprimir' }, [
       el('div', {}, [el('h1', { text: vista.tipus === 'edita-docent' ? 'Edita l\'horari del professorat' : vista.tipus === 'edita-grup' ? 'Edita l\'horari del grup' : vista.tipus === 'edita-aula' ? 'Edita l\'horari de l\'aula' : vista.tipus === 'grup' ? 'Horari del grup' : vista.tipus === 'guardies' ? 'Guàrdies i dedicacions' : vista.tipus === 'qui' ? 'Qui hi ha de guàrdia o dedicació?' : 'Horari del professorat' }),
@@ -703,7 +705,7 @@
     }
 
     full.appendChild(llegenda(amb));
-    arrel.appendChild(pintaQuadre(q, d, ctx));
+    if (veuQuadres()) arrel.appendChild(pintaQuadre(q, d, ctx));
   }
 
   /* ================= Quadre resum d'hores (full oficial) ================= */
@@ -833,6 +835,7 @@
   }
   /** Imprimeix (o desa en PDF) els quadres resum dels docents indicats, un per pàgina. */
   function imprimeixQuadres(acrs, ctx) {
+    if (!veuQuadres()) return;
     ctx = ctx || window.Assignacio.context();
     var cont = document.getElementById('impr-quadres');
     if (cont) cont.remove();
