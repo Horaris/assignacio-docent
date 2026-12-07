@@ -379,6 +379,65 @@
     return CACHE_REC;
   }
 
+  /* ================= Intercanvis (fase 3) ================= */
+  /** Executa fn amb uns canvis provisionals a l'esborrany (sense tocar res de debò). */
+  function simula(canvis, fn) {
+    var copia = E.esborrany, cache = CACHE_REC;
+    E.esborrany = JSON.parse(JSON.stringify(copia));
+    canvis.forEach(function (c) { E.esborrany[c.id] = Object.assign({}, E.esborrany[c.id] || {}, c.canvi); });
+    CACHE_REC = null;
+    try { return fn(); } finally { E.esborrany = copia; CACHE_REC = cache; }
+  }
+  function canviPos(pos) { return { Dia: pos.Dia, Inici: pos.Inici, Final: pos.Final }; }
+  /** Posició d'un bloc o en una franja on comença un altre (mateixa hora d'inici). */
+  function posA(o, dia, ini) {
+    var xo = ini >= 15 * 60 ? 'tarda' : xarxaMati(o), seq = graelles()[xo] || [];
+    var k = seq.map(function (f) { return f.ini; }).indexOf(ini);
+    return k >= 0 ? posicio(o, dia, xo, k) : null;
+  }
+  /** Intercanvis directes possibles per al bloc b amb altres blocs del mateix docent o grup (tots dos queden bé). */
+  function intercanvisPossibles(b, candidats) {
+    var pb = posActual(b); if (!pb) return [];
+    var out = [];
+    candidats.forEach(function (o) {
+      if (String(o.ID) === String(b.ID) || !teHora(o)) return;
+      var po = posActual(o);
+      if (po.Dia === pb.Dia && po.ini === pb.ini) return;
+      var nb = posA(b, po.Dia, po.ini), no = posA(o, pb.Dia, pb.ini);
+      if (!nb || !no) return;
+      var r = simula([{ id: b.ID, canvi: canviPos(nb) }, { id: o.ID, canvi: canviPos(no) }], function () {
+        return { cb: conflictes(b, nb), co: conflictes(o, no) };
+      });
+      var niv = pitjor(r.cb.concat(r.co));
+      if (niv === 'ok' || niv === 'baixa') out.push({ o: o, nb: nb, no: no, niv: niv, n: r.cb.length + r.co.length });
+    });
+    out.sort(function (x, y) { return x.n - y.n; });
+    return out;
+  }
+  /** Intercanvi en cadena: col·loca b a pos i busca la millor franja lliure per a cada bloc que hi molesta. */
+  function cadena(b, pos, molesten) {
+    if (!molesten.length || molesten.length > 3) return null;
+    var canvis = [{ id: b.ID, canvi: canviPos(pos) }], passos = [];
+    for (var i = 0; i < molesten.length; i++) {
+      var o = molesten[i];
+      var millor = simula(canvis.concat([{ id: o.ID, canvi: { Dia: '', Inici: '', Final: '' } }]), function () {
+        return recomanacions(o).llista.filter(function (r) { return !(r.dia === pos.Dia && r.pos.ini < pos.fi && r.pos.fi > pos.ini); })[0];
+      });
+      if (!millor) return null;
+      canvis.push({ id: o.ID, canvi: canviPos(millor.pos) });
+      passos.push({ o: o, pos: millor.pos, niv: millor.niv });
+    }
+    // comprovació final amb tots els canvis a la vegada
+    var tot = simula(canvis, function () {
+      var cf = conflictes(b, pos);
+      passos.forEach(function (p) { cf = cf.concat(conflictes(p.o, p.pos)); });
+      return cf;
+    });
+    var niv = pitjor(tot);
+    if (niv !== 'ok' && niv !== 'baixa') return null;
+    return { canvis: canvis, passos: passos, niv: niv };
+  }
+
   /** Pinta una casella segons el que passaria si s'hi deixés el bloc obj. */
   function marcaCela(c, obj) {
     var dia = c.getAttribute('data-dia'), x = c.getAttribute('data-xarxa'), k = Number(c.getAttribute('data-k'));
@@ -508,6 +567,21 @@
         return bt;
       })));
       if (teHora(b)) {
+        var inter = intercanvisPossibles(b, meus).slice(0, 4);
+        if (inter.length) {
+          var dC = { Dilluns: 'Dl', Dimarts: 'Dt', Dimecres: 'Dc', Dijous: 'Dj', Divendres: 'Dv' };
+          p.appendChild(el('h4', { class: 'ed-rec-titol', text: '⇄ Intercanvis possibles' }));
+          p.appendChild(el('div', { class: 'ed-rec' }, inter.map(function (it) {
+            var bt = el('button', { type: 'button', class: 'ed-rec-boto ' + it.niv, title: 'Tots dos blocs queden ' + (it.niv === 'ok' ? 'sense conflictes' : 'només amb recomanacions lleus') }, [
+              el('strong', { text: it.o['Mòdul'] + ' ' + it.o.Grup }),
+              el('span', { text: ' · ' + dC[it.o.Dia] + ' ' + it.o.Inici + ' ⇄ ' + dC[b.Dia] + ' ' + b.Inici })]);
+            bt.addEventListener('click', function () {
+              aplicaVarios([{ id: b.ID, canvi: canviPos(it.nb) }, { id: it.o.ID, canvi: canviPos(it.no) }], 'Intercanviar ' + b['Mòdul'] + ' i ' + it.o['Mòdul']);
+              E.sel = null; repinta();
+            });
+            return bt;
+          })));
+        }
         var cf = conflictes(b, posActual(b));
         if (cf.length) p.appendChild(llistaConflictes(cf));
         else p.appendChild(el('p', { class: 'ed-ok', text: '✓ Sense conflictes a la posició actual' }));
@@ -523,6 +597,9 @@
     // Sessió seleccionada (guàrdia, dedicació, reunió…)
     var ss = E.selS ? sessio(E.selS) : null;
     if (ss) dreta.appendChild(panellSessio(ss, sel));
+
+    // Hores per col·locar (com la llista de classes no planificades d'Untis)
+    dreta.appendChild(resumHores(sel, meus));
 
     // Safata
     var zona = el('div', { class: 'ed-safata' }, [el('h3', { text: '📥 Safata (' + safata.length + ')' }),
@@ -624,6 +701,50 @@
     obreModal('Canvia ' + (ss.Codi || 'la sessió') + ' de dia o d\'hora', cos, [aplicaB, opcio('Cancel·la', '', 'neutra', function () { })]);
   }
 
+  /** Hores de cada mòdul: currículum (grup), en blocs, col·locades a l'horari i pendents (a la safata). */
+  function resumHores(sel, meus) {
+    var ctx = E.vista && E.vista.ctx, files_ = {}, ordre = [];
+    function fila(grup, modul) {
+      var k = grup + '|' + modul;
+      if (!files_[k]) { files_[k] = { grup: grup, modul: modul, blocs: 0, col: 0 }; ordre.push(k); }
+      return files_[k];
+    }
+    if (sel.tipus === 'edita-grup') {
+      files('Mòduls per grup').forEach(function (m) {
+        if (String(m.Grup) === sel.grup && m.Actiu !== false) fila(sel.grup, String(m['Mòdul']));
+      });
+    }
+    meus.forEach(function (b) {
+      var f = fila(String(b.Grup), String(b['Mòdul'])), h = num(b.Durada);
+      f.blocs += h; if (teHora(b)) f.col += h;
+    });
+    var totB = 0, totC = 0, pend = 0;
+    var cos = el('tbody');
+    ordre.sort(function (a, c) { return a.localeCompare(c, 'ca'); }).forEach(function (k) {
+      var f = files_[k], curr = null;
+      if (ctx && ctx.grups && ctx.moduls && ctx.grups[f.grup]) { var m = ctx.moduls[ctx.grups[f.grup].Cicle + '-' + f.modul]; if (m) curr = num(m['Hores setmana']); }
+      var falta = f.blocs - f.col;
+      totB += f.blocs; totC += f.col; pend += falta;
+      var estat = falta > 0.01 ? 'pendent' : (curr != null && sel.tipus === 'edita-grup' && f.blocs + 0.01 < curr ? 'curt' : 'ok');
+      cos.appendChild(el('tr', { class: 'ed-hh-' + estat, title: curr != null ? 'Currículum: ' + fmt(curr) + ' h setmanals' : '' }, [
+        el('td', { text: f.modul + (sel.tipus === 'edita-grup' && f.grup === sel.grup ? '' : ' · ' + f.grup) }),
+        el('td', { class: 'n', text: curr != null && sel.tipus === 'edita-grup' ? fmt(curr) : '' }),
+        el('td', { class: 'n', text: fmt(f.blocs) }),
+        el('td', { class: 'n', text: fmt(f.col) }),
+        el('td', { class: 'n', text: falta > 0.01 ? fmt(falta) : '✓' })
+      ]));
+    });
+    return el('div', { class: 'ed-hores' }, [
+      el('h3', { text: '📊 Hores per col·locar' + (pend > 0.01 ? ' (' + fmt(pend) + ' h pendents)' : ' ✓') }),
+      el('table', { class: 'ed-hh' }, [
+        el('thead', {}, [el('tr', {}, [el('th', { text: 'Mòdul' }), el('th', { text: sel.tipus === 'edita-grup' ? 'Curr.' : '' }), el('th', { text: 'Blocs' }), el('th', { text: 'Horari' }), el('th', { text: 'Falta' })])]),
+        cos,
+        el('tfoot', {}, [el('tr', {}, [el('td', { text: 'Total' }), el('td'), el('td', { class: 'n', text: fmt(totB) }), el('td', { class: 'n', text: fmt(totC) }), el('td', { class: 'n', text: pend > 0.01 ? fmt(pend) : '✓' })])])
+      ]),
+      el('p', { class: 'ajuda', text: sel.tipus === 'edita-grup' ? 'Curr. = hores setmanals del currículum · Blocs = hores assignades en blocs · Horari = col·locades · Falta = a la safata. En taronja, mòduls amb menys hores en blocs que el currículum.' : 'Blocs = hores assignades · Horari = col·locades · Falta = blocs a la safata.' })
+    ]);
+  }
+
   function llistaConflictes(cf) {
     var ul = el('ul', { class: 'ed-llista-conf' });
     cf.forEach(function (z) { ul.appendChild(el('li', { class: z.gravetat }, [GRAVETAT[z.gravetat].icona + ' ' + z.text])); });
@@ -707,6 +828,19 @@
             aplicaVarios([{ id: b.ID, canvi: canvi }, { id: o.ID, canvi: { Dia: posO.Dia, Inici: posO.Inici, Final: posO.Final } }], 'Intercanviar ' + b['Mòdul'] + ' i ' + o['Mòdul']);
           }));
       }
+    }
+    // 1b. Intercanvi en cadena: els blocs que hi molesten passen a la seva millor franja lliure
+    var molesten = blocsConf.filter(function (o) { return teHora(o); });
+    var ch = cadena(b, pos, molesten);
+    // si la cadena és el mateix que l'intercanvi directe (el bloc que molesta va on era aquest), no es repeteix
+    if (ch && abans && ch.passos.length === 1 && ch.passos[0].pos.Dia === abans.Dia && ch.passos[0].pos.ini === abans.ini && blocsConf.length === 1) ch = null;
+    if (ch) {
+      var dCurt = { Dilluns: 'Dl', Dimarts: 'Dt', Dimecres: 'Dc', Dijous: 'Dj', Divendres: 'Dv' };
+      accions.push(opcio('🔁 Intercanvi en cadena',
+        ch.passos.map(function (p) { return p.o['Mòdul'] + ' (' + p.o.Grup + ') passa a ' + dCurt[p.pos.Dia] + ' ' + p.pos.Inici + '–' + p.pos.Final; }).join(' · ') +
+        (ch.niv === 'ok' ? ' · tot queda sense conflictes' : ' · només queden recomanacions lleus'), 'bona', function () {
+          aplicaVarios(ch.canvis, 'Intercanvi en cadena de ' + b['Mòdul']);
+        }));
     }
     // 2. Canviar d'aula si el conflicte és d'aula
     if (aula.length) {
@@ -831,6 +965,7 @@
   window.EditorHorari = {
     disponible: function () { A = window.App; return !!(A.estat.permisos && A.estat.permisos.horaris) && !!A.estat.pestanyes.Blocs; },
     pinta: pinta,
-    canvisPendents: nCanvis
+    canvisPendents: nCanvis,
+    _prova: { cadena: cadena, intercanvis: intercanvisPossibles, bloc: bloc, blocs: blocs, posActual: posActual, conflictes: conflictes }
   };
 })();

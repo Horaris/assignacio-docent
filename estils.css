@@ -767,3 +767,15 @@ body.imprimint-quadres #impr-quadres .quadre-full:last-child { break-after: auto
 .ed-rec-boto.baixa { border-left-color: #8bbf3c; background: #f8fbef; }
 .ed-rec-boto:hover { filter: brightness(.97); }
 .ed-graella.arrossegant .ed-cel .ed-disp, .ed-graella.arrossegant .ed-cel .ed-rang { pointer-events: none; }
+
+/* Fase 3: hores per col·locar */
+.ed-hores { background: var(--fons-targeta, #fff); border: 1px solid var(--vora, #dde3ea); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; }
+.ed-hores h3 { margin: 0 0 6px; font-size: 14px; }
+.ed-hh { width: 100%; border-collapse: collapse; font-size: 12px; }
+.ed-hh th { text-align: left; font-size: 11px; color: var(--suau); font-weight: 600; border-bottom: 1px solid var(--vora); padding: 2px 4px; }
+.ed-hh td { padding: 2px 4px; border-bottom: 1px solid #f0f2f5; }
+.ed-hh .n { text-align: right; font-variant-numeric: tabular-nums; }
+.ed-hh tfoot td { font-weight: 700; border-top: 1px solid var(--vora); border-bottom: 0; }
+.ed-hh tr.ed-hh-pendent td { background: #fff4e0; }
+.ed-hh tr.ed-hh-pendent td:last-child { color: #b06d00; font-weight: 700; }
+.ed-hh tr.ed-hh-curt td { background: #fdecea; }
