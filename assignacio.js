@@ -87,6 +87,15 @@
         d.fix += num(cfg[k + '_total_fix']); d.centre += num(cfg[k + '_centre']);
       }
     });
+    // Equip directiu: horari fix de 30 h (Configuració: equip_directiu_acronims i equip_directiu_total_fix).
+    // La diferència amb la jornada completa (24 h) s'afegeix a les hores de dedicació.
+    var extraED = num(cfg.equip_directiu_total_fix || 30) - num(cfg.jornada_1_total_fix || 24);
+    String(cfg.equip_directiu_acronims || '').split(/[;,\s]+/).forEach(function (a) {
+      var d = docents[a.trim()];
+      if (!d || d.equipDirectiu) return;
+      d.equipDirectiu = true;
+      if (extraED > 0) { d.fix += extraED; d.ded += extraED; }
+    });
     files('Càrrecs').forEach(function (c) {
       var d = docents[String(c.Docent || '')];
       if (!d) return;

@@ -660,7 +660,7 @@
           hores.carrec ? 'dedicacions ' + fmt(hores.carrec) + ' h' : '', hores.altres ? 'altres ' + fmt(hores.altres) + ' h' : ''].filter(Boolean).join(' + ') })
       ]),
       el('div', { class: 'horari-suma' }, [el('span', { text: '=' })]),
-      el('div', { class: 'horari-lectives ' + estatTotal, title: 'Horari fix: lectives + dedicació. Jornada completa = 24 h (22 h amb reducció 55+, 18 h a 0,75, 12 h a mitja jornada).' }, [
+      el('div', { class: 'horari-lectives ' + estatTotal, title: 'Horari fix: lectives + dedicació. Jornada completa = 24 h (equip directiu 30 h; 22 h amb reducció 55+, 18 h a 0,75, 12 h a mitja jornada).' }, [
         el('div', { class: 'hl-valor' }, [el('strong', { text: fmt(total) }), el('span', { text: ' / ' + fmt(d.fix) + ' h' })]),
         el('div', { class: 'hl-text', text: 'Total horari fix' }),
         el('div', { class: 'hl-detall', text: estatTotal === 'ok' ? 'Quadra' : estatTotal === 'falta' ? 'Falten ' + fmt(d.fix - total) + ' h' : 'Sobren ' + fmt(total - d.fix) + ' h' })
@@ -852,7 +852,7 @@
       q.reunionsSolapades.length ? el('p', { class: 'qr-nota', text: 'No es compten (coincideixen amb hores lectives): ' + q.reunionsSolapades.join(', ') + '.' }) : null,
       el('div', { class: 'qr-comprova ' + estat }, [
         el('strong', { text: 'Total horari fix: ' + fmt(q.totL) + ' + ' + fmt(q.totA) + ' = ' + fmt(q.totL + q.totA) + ' h' }),
-        ' (ha de ser ' + fmt(d.fix) + ' h: ' + fmt(d.lect) + ' lectives + ' + fmt(d.fix - d.lect) + ' de dedicació)'
+        ' (ha de ser ' + fmt(d.fix) + ' h: ' + fmt(d.lect) + ' lectives + ' + fmt(d.fix - d.lect) + ' de dedicació' + (d.equipDirectiu ? ', equip directiu' : '') + ')'
       ])
     ]);
   }
