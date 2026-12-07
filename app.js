@@ -393,7 +393,7 @@
     var rolsU = (estat.perfil && estat.perfil.rols) || [];
     var potDades = rolsU.indexOf('Administrador') >= 0;   // "Dades del full" només per a l'administrador
     var disponibles = { tauler: potTauler, dades: potDades, assignacio: potAssignar, professorat: potGestionar, carrecs: potGestionar,
-      meva: potMeva, registre: potRegistre, horari: potHorari, permisos: potPermisos };
+      meva: potMeva, registre: potRegistre, horari: potHorari, permisos: potPermisos, ajuda: true };
     Array.prototype.forEach.call(document.querySelectorAll('.mode'), function (b) {
       b.hidden = !disponibles[b.getAttribute('data-mode')];
     });
@@ -593,6 +593,7 @@
     if (mode === 'registre' && window.Registre) window.Registre.pinta();
     if (mode === 'horari' && window.Horari) window.Horari.pinta();
     if (mode === 'permisos' && window.Permisos) window.Permisos.pinta();
+    if (mode === 'ajuda' && window.Ajuda) window.Ajuda.pinta();
     if (mode === 'dades' && estat.actual) obreVisor(estat.actual);
     if (estat.token && temporitzadorPresencia) enviaPresencia();
   }
