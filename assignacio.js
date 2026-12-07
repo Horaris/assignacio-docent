@@ -64,11 +64,31 @@
     return Math.round((f - i) / 60 * 100) / 100;
   }
 
-  /** Acrònims del professorat d'ESO i Batxillerat (departaments de Configuració: departaments_eso_bat). */
+  /**
+   * Professorat d'ESO i Batxillerat (per persona): la majoria de les hores de classe dels seus blocs són en grups
+   * d'ESO o Batxillerat (segons l'ensenyament del cicle del grup). Si no té cap bloc, es mira el departament
+   * (Configuració: departaments_eso_bat).
+   */
   var ESO_BAT = {};
   function esoBatDe(cfg) {
-    var deps = String((cfg || config()).departaments_eso_bat || 'ORI; LLN; LLE; STM; EXP; SIF').split(/[;,\s]+/).filter(Boolean), m = {};
-    files('Professorat').forEach(function (f) { if (deps.indexOf(String(f.Departament || '')) >= 0) m[String(f['Acrònim'] || '')] = true; });
+    var deps = String((cfg || config()).departaments_eso_bat || 'ORI; LLN; STM; EXP; SIF').split(/[;,\s]+/).filter(Boolean), m = {};
+    var ensCicle = {}, ensGrup = {};
+    files('Cicles').forEach(function (c) { ensCicle[String(c.ID)] = String(c.Ensenyament || ''); });
+    files('Grups').forEach(function (g) { ensGrup[String(g.ID)] = ensCicle[String(g.Cicle)] || ''; });
+    var compte = {};
+    files('Blocs').forEach(function (b) {
+      var i = minutsDe(b.Inici), f = minutsDe(b.Final), min = i != null && f != null && f > i ? f - i : num(b.Durada) * 60;
+      var eso = /^(ESO|BAT)$/.test(ensGrup[String(b.Grup)] || '');
+      [b['Docent 1'], b['Docent 2']].forEach(function (a) {
+        if (!a) return;
+        var c = compte[a] || (compte[a] = { eso: 0, altres: 0 });
+        if (eso) c.eso += min; else c.altres += min;
+      });
+    });
+    files('Professorat').forEach(function (f) {
+      var a = String(f['Acrònim'] || ''), c = compte[a];
+      m[a] = c && (c.eso + c.altres) > 0 ? c.eso > c.altres : deps.indexOf(String(f.Departament || '')) >= 0;
+    });
     return m;
   }
 
