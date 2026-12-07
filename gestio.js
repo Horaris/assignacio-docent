@@ -222,7 +222,7 @@
       var t = el('table', { class: 'taula-gestio' }, [el('thead', {}, [el('tr', {}, [
         th('Docent'), th('Especialitats'), th('Jornada'), th('Sit.', 'Situació administrativa'), th('Correu'),
         th('LectL.', 'Hores lectives de la jornada'), th('DedL.', 'Hores lectives de càrrecs'), th('AsigL.', 'Hores de classe adjudicades'),
-        th('PendL.', 'Hores lectives pendents d\'adjudicar'), th('Ded.', 'Dedicació no lectiva (càrrecs + reunió)'), th('Guàrd.', 'Guàrdies = horari fix (24 h amb jornada completa) − AsigL. − DedL. − Ded.'), th('')
+        th('PendL.', 'Hores lectives pendents d\'adjudicar'), th('Ded.', 'Dedicació no lectiva (càrrecs + reunions)'), th('Guàrd.', 'Guàrdies = horari fix (24 h amb jornada completa) − AsigL. − DedL. − Ded.'), th('')
       ])])]);
       var cos = el('tbody');
       ordre.forEach(function (d) {

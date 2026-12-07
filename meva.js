@@ -39,7 +39,7 @@
       // Franges d'hores
       arrel.appendChild(el('div', { class: 'franges' }, [
         franja('Hores lectives', [['Base', d.lect], ['Càrrecs', d.cLect - d.tutoria - d.plaLector], ['Tutoria', d.tutoria], ['Pla lector', d.plaLector], ['Classes', d.classes], ['Per adjudicar', d.pendL]]),
-        franja('Hores de dedicació', [['Base', d.ded], ['Càrrecs', d.cDed], ['Reunió', d.reunio], ['Disponibles', d.dedDisp], ['Guàrdies', d.guardies]]),
+        franja('Hores de dedicació', [['Base', d.ded], ['Càrrecs', d.cDed], ['Reunions', d.reunio], ['Disponibles', d.dedDisp], ['Guàrdies', d.guardies]]),
         franja('Hores puntuals al centre', [['Base', d.centre], ['Càrrecs', d.cCentre], ['Disponibles', d.centreDisp]])
       ]));
 
@@ -76,7 +76,7 @@
           el('td', { class: 'n', text: num(c['Hores centre']) ? fmt(num(c['Hores centre'])) : '' })]));
       });
       if (d.reunioId) cos2.appendChild(el('tr', {}, [el('td', { text: 'Reunió de departament / equip docent' }), el('td', { class: 'suau', text: d.reunioId }),
-        el('td'), el('td', { class: 'n', text: fmt(d.reunio) }), el('td')]));
+        el('td'), el('td', { class: 'n', text: fmt(d.reunioDep) }), el('td')]));
       if (!d.carrecs.length && !d.reunioId) cos2.appendChild(el('tr', {}, [el('td', { colspan: '5', class: 'buit', text: 'Sense càrrecs.' })]));
       tk.appendChild(cos2);
       arrel.appendChild(el('section', { class: 'seccio-meva' }, [el('h2', { text: 'Els meus càrrecs i reunions' }), el('div', { class: 'gestio-taula' }, [tk])]));

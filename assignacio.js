@@ -104,7 +104,7 @@
       var d = docents[a] || (docents[a] = {
         acr: a, nom: [f.Nom, f['Cognom 1'], f['Cognom 2']].filter(Boolean).join(' '), dep: f.Departament,
         esp: [], vacant: f.Vacant === true, jornada: 0, lect: 0, ded: 0, fix: 0, centre: 0,
-        cLect: 0, cDed: 0, cCentre: 0, reunio: 0, classes: 0, perDep: {}, carrecs: []
+        cLect: 0, cDed: 0, cCentre: 0, reunio: 0, reunioDep: 0, reunioCarrecs: 0, classes: 0, perDep: {}, carrecs: []
       });
       if (!d.deps) d.deps = [];
       if (!d.dotacions) d.dotacions = [];
@@ -133,7 +133,10 @@
     files('Càrrecs').forEach(function (c) {
       var d = docents[String(c.Docent || '')];
       if (!d) return;
-      d.cLect += num(c['Hores lectives']); d.cDed += num(c['Hores dedicació']); d.cCentre += num(c['Hores centre']);
+      // Les places que són reunions (codi R-…, CR-…, Fem-BIA o nom "Reunió…") compten com a reunions, no com a càrrecs
+      var esReunio = /^(R-|CR-|FEM-?BIA)/i.test(String(c['Acrònim horari'] || '')) || /^Reuni/i.test(String(c['Càrrec'] || c['Nom a la llegenda'] || ''));
+      d.cLect += num(c['Hores lectives']); d.cCentre += num(c['Hores centre']);
+      if (esReunio) d.reunioCarrecs += num(c['Hores dedicació']); else d.cDed += num(c['Hores dedicació']);
       d.carrecs.push(c);
     });
     var reunioDep = {};
@@ -142,7 +145,9 @@
       var d = docents[a];
       var r = reunioDep[d.dep];
       // Hores de la reunió de departament / equip docent: les de la pestanya Reunions (2 h; PFI 1 h) o, si no n'hi ha, les de Configuració.
-      if (d.jornada > 0 && r) { d.reunio = num(r.Hores) || num(cfg.durada_reunio || 2); d.reunioId = r.ID; }
+      if (d.jornada > 0 && r) { d.reunioDep = num(r.Hores) || num(cfg.durada_reunio || 2); d.reunioId = r.ID; }
+      // Reunions = la de departament i equip docent + les reunions que surten a Càrrecs (consell de caps, coordinacions…)
+      d.reunio = d.reunioDep + d.reunioCarrecs;
     });
     ENS_GRUP = ensGrups();
     var blocs = files('Blocs');
@@ -564,7 +569,7 @@
     var taula = el('table', { class: 'resum' }, [el('thead', {}, [el('tr', {}, [
       th('Docent'), th('LectL.', 'Hores lectives de la jornada'), th('DedL.', 'Hores de dedicació lectiva (càrrecs i tutoria de grup)'),
       th('AsigL.', 'Hores de classe adjudicades (tots els departaments)'), th('PendL.', 'Hores lectives pendents d\'adjudicar = LectL. − DedL. − AsigL.'),
-      th('Ded.', 'Hores de dedicació no lectiva (càrrecs + reunió de departament)'), th('Guàrd.', 'Guàrdies = horari fix (24 h amb jornada completa) − AsigL. − DedL. − Ded.')
+      th('Ded.', 'Hores de dedicació no lectiva (càrrecs + reunions)'), th('Guàrd.', 'Guàrdies = horari fix (24 h amb jornada completa) − AsigL. − DedL. − Ded.')
     ])])]);
     var cos = el('tbody');
     propis.forEach(function (d) { cos.appendChild(filaDocent(d, dep)); });
@@ -588,7 +593,8 @@
       + '\nEspecialitats: ' + (d.esp.join(', ') || '—')
       + '\nClasses en aquest departament: ' + fmt(aqui) + ' h · en altres: ' + fmt(d.classes - aqui) + ' h'
       + (d.carrecs.length ? '\nCàrrecs: ' + d.carrecs.map(function (x) { return x['Càrrec']; }).join(', ') : '')
-      + (d.reunioId ? '\nReunió: ' + d.reunioId + ' (' + fmt(d.reunio) + ' h)' : '');
+      + (d.reunioId ? '\nReunió de departament: ' + d.reunioId + ' (' + fmt(d.reunioDep) + ' h)' : '')
+      + (d.reunioCarrecs ? '\nAltres reunions (Càrrecs): ' + fmt(d.reunioCarrecs) + ' h' : '');
     return el('tr', { class: d.pendL < 0 || d.guardies < 0 ? 'excedit' : '' }, [
       el('td', { class: 'nom', title: titol }, [el('strong', { text: d.acr }), ' ', el('span', { class: 'suau', text: d.vacant ? 'Vacant' : d.nom.split(' ')[0] })]),
       c(d.lect), c(d.cLect), c(d.classes), c(d.pendL, true), c(d.dedNL), c(d.guardies, true)
@@ -862,7 +868,7 @@
   }
   var CAP_RESUM = ['Acrònim', 'Nom', 'Jornada', 'Places de càrrec',
     'Lectives base', 'Lectives càrrecs i tutoria', 'Lectives aquí', 'Lectives altres dep.', 'Lectives disponibles',
-    'Dedicació base', 'Dedicació càrrecs', 'Reunions', 'Dedicació disponible', 'Guàrdies',
+    'Dedicació base', 'Dedicació càrrecs', 'Reunions (dep. i ED + altres)', 'Dedicació disponible', 'Guàrdies',
     'Puntuals al centre base', 'Puntuals al centre càrrecs', 'Puntuals al centre disponible'];
 
   function pintaResum(ctx, dep) {
@@ -872,7 +878,7 @@
       el('tr', {}, [el('th', { colspan: '4', text: '' }), el('th', { colspan: '5', class: 'grup-col amb-ajuda', text: 'Hores lectives (' + franja(ctx, 'jornada_1', 0) + ')', title: titolFranja(ctx, 0) }),
         el('th', { colspan: '5', class: 'grup-col amb-ajuda', text: 'Hores de dedicació (' + franja(ctx, 'jornada_1', 1) + ')', title: titolFranja(ctx, 1) }),
         el('th', { colspan: '3', class: 'grup-col amb-ajuda', text: 'Hores puntuals al centre (' + franja(ctx, 'jornada_1', 2) + ')', title: titolFranja(ctx, 2) })]),
-      el('tr', {}, ['Docent', '', 'Jornada', 'Places de càrrec', 'Base', 'Càrrecs', 'Aquí', 'Altres', 'Disponibles', 'Base', 'Càrrecs', 'Reunió', 'Disponibles', 'Guàrdies', 'Base', 'Càrrecs', 'Disponibles']
+      el('tr', {}, ['Docent', '', 'Jornada', 'Places de càrrec', 'Base', 'Càrrecs', 'Aquí', 'Altres', 'Disponibles', 'Base', 'Càrrecs', 'Reunions', 'Disponibles', 'Guàrdies', 'Base', 'Càrrecs', 'Disponibles']
         .map(function (x, i) { return el('th', { class: i >= 4 ? 'n' + ([4, 9, 14].indexOf(i) >= 0 ? ' sep' : '') : '', text: x }); }))
     ]));
     var cos = el('tbody');
