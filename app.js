@@ -702,6 +702,10 @@
       + (inactius && !estat.inactius ? ' · ' + inactius + ' inactives amagades' : '');
     $('visor-inactius').parentNode.hidden = !teActiu;
     $('visor-plega').hidden = !AGRUPA_PER[nom];
+    if (AGRUPA_PER[nom] && estat.plegats[nom]) {
+      var obert = t.files.some(function (f) { return !estat.plegats[nom][clauGrup(nom, f)]; });
+      $('visor-plega').textContent = obert ? '▸ Plega-ho tot' : '▾ Desplega-ho tot';
+    }
 
     var taula = $('visor-taula'); taula.innerHTML = '';
     var editable = pestanyaEditable(nom);
@@ -989,9 +993,10 @@
     });
     $('visor-plega').addEventListener('click', function () {
       var nom = estat.actual, t = estat.pestanyes[nom];
+      if (!t) return;
+      estat.plegats[nom] = estat.plegats[nom] || {};
       var algunObert = t.files.some(function (f) { return !estat.plegats[nom][clauGrup(nom, f)]; });
       t.files.forEach(function (f) { estat.plegats[nom][clauGrup(nom, f)] = algunObert; });
-      this.textContent = algunObert ? 'Desplega-ho tot' : 'Plega-ho tot';
       pintaTaula();
     });
     iniciaGoogle();

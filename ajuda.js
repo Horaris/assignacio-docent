@@ -124,6 +124,7 @@
       seccions: [
         { titol: 'Veure i modificar', text: [
           'Tria la pestanya a la fila de dalt.',
+          'Les pestanyes grans (Professorat, Càrrecs, Blocs…) surten agrupades: clica un grup per plegar-lo o desplegar-lo, o fes-ho amb tots de cop amb <b>▸ Plega-ho tot</b>.',
           'Clica una cel·la per modificar-la: <b>Intro</b> desa i <b>Esc</b> cancel·la.',
           '<b>Torna a llegir el full</b> recarrega les dades si s\'ha tocat el full directament.'],
           imatges: [img('dades-pest'), img('dades')] }
