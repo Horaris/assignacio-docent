@@ -38,7 +38,8 @@ var LLISTES = {
   'Torn': ['Matí', 'Tarda'],
   'Dia': ['Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres'],
   'Tipus de disponibilitat': ['Docent', 'Grup', 'Aula'],
-  'Nivell de disponibilitat': ['No disponible', 'Preferible no']
+  'Nivell de disponibilitat': ['No disponible', 'Preferible no'],
+  'Estat de substitució': ['Activa', 'Tancada']
 };
 
 /** Pestanyes on es busquen les matèries d'un grup: FP (Mòduls) i ESO / Batxillerat. */
@@ -174,6 +175,22 @@ var ESQUEMA = {
     { nom: 'Final', tipus: 'text' },
     { nom: 'Franja compartida', tipus: 'bool' },
     { nom: 'Fix', tipus: 'bool' }
+  ]},
+  // Substitucions per baixa: el substitut fa les classes / sessions / càrrecs / tutoria del titular mentre dura.
+  // "Traspassos" guarda quines cel·les es van canviar (per tornar-les al titular en tancar-la).
+  'Substitucions': { comunes: true, cols: [
+    { nom: 'Titular', tipus: 'text' },
+    { nom: 'Substitut', tipus: 'text' },
+    { nom: 'Inici', tipus: 'data' },
+    { nom: 'Final previst', tipus: 'data' },
+    { nom: 'Data de retorn', tipus: 'data' },
+    { nom: 'Estat', tipus: 'text', llista: 'Estat de substitució' },
+    { nom: 'Classes', tipus: 'bool' },
+    { nom: 'Sessions', tipus: 'bool' },
+    { nom: 'Càrrecs', tipus: 'bool' },
+    { nom: 'Tutoria', tipus: 'bool' },
+    { nom: 'Motiu', tipus: 'text' },
+    { nom: 'Traspassos', tipus: 'text' }
   ]},
   // Desiderates: franges en què un docent, un grup o una aula no està disponible o és preferible no posar-hi res
   'Disponibilitat': { comunes: true, cols: [

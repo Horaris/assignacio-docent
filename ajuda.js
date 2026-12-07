@@ -81,14 +81,22 @@
     { mode: 'professorat', titol: 'Professorat', icona: '👩‍🏫',
       intro: 'La llista de tot el professorat amb les seves dades i hores.',
       seccions: [
-        { titol: 'Llista', text: [
-          'Agrupada per departaments. Pots cercar per nom, acrònim o especialitat, triar un departament o veure només els que tenen avisos.',
-          'A dalt, en vermell, els <b>pendents de reassignar</b>.'],
-          imatges: [img('prof-llista')] },
-        { titol: 'Fitxa del docent', text: [
+        { sub: ['Professorat'], titol: 'Llista', text: [
+          'A dalt hi ha dues pestanyes: <b>👩‍🏫 Professorat</b> (la llista) i <b>🩹 Substitucions</b>.',
+          'La llista està agrupada per departaments. Clica la capçalera d\'un departament per plegar-lo o desplegar-lo, o fes-ho amb tots de cop amb <b>▸ Plega tots els departaments</b>.',
+          'Pots cercar per nom, acrònim o especialitat, triar un departament o veure només els que tenen avisos. A dalt, en vermell, els <b>pendents de reassignar</b>.',
+          'Qui és de baixa porta l\'etiqueta <b>🩹 de baixa</b> i el seu substitut, <b>↺ substitueix</b>.'],
+          imatges: [img('prof-plega'), img('prof-llista')] },
+        { sub: ['Professorat'], titol: 'Fitxa del docent', text: [
           'Clica una fila per obrir la fitxa i modificar-la. <b>+ Nou docent</b> n\'afegeix un.',
           'El DNI, el mòbil i la data de naixement només els veuen l\'administrador i l\'equip directiu.'],
-          imatges: [img('prof-fitxa')] }
+          imatges: [img('prof-fitxa')] },
+        { sub: ['Substitucions'], titol: 'Substitucions per baixa', text: [
+          'Prem <b>+ Nova substitució</b> i tria qui és de baixa i el substitut: algú de la llista o una <b>persona nova</b> (es crea amb el departament, la jornada i les especialitats del titular).',
+          'Marca què passa al substitut: <b>Tot</b>, o només classes, guàrdies/reunions/dedicacions, càrrecs o tutoria. Al costat surt quantes en té el titular.',
+          'Mentre dura, l\'horari, les hores i els càrrecs surten al nom del substitut.',
+          'Quan el titular torna, prem <b>↩ Torna el titular</b>: tot el que es va traspassar torna al seu nom. El que s\'hagi canviat a mà després no es toca. Les substitucions tancades queden guardades a sota.'],
+          imatges: [img('subs-llista'), img('subs-nova')] }
       ] },
     { mode: 'carrecs', titol: 'Càrrecs', icona: '🏷',
       intro: 'Les places de càrrec (direcció, coordinacions, caps de departament…) i qui les ocupa.',
@@ -146,7 +154,7 @@
   ];
 
   /* ================= Pintat d'un manual ================= */
-  function net(s) { return String(s || '').replace(/[^\wÀ-ÿ·' ?]/g, '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+  function net(s) { return String(s || '').replace(/\(.*\)/g, '').replace(/[^\wÀ-ÿ·' ?]/g, '').replace(/\s+/g, ' ').trim().toLowerCase(); }
   function html(s) { var d = document.createElement('div'); d.innerHTML = s; return d; }
   function amplia(src) {
     var fons = el('div', { class: 'ajuda-zoom', title: 'Clica per tancar' }, [el('img', { src: src, alt: '' })]);
@@ -217,7 +225,7 @@
   /* ================= Ajuda contextual (panell lateral) ================= */
   function subActiu(mode) {
     var x = mode === 'horari' ? document.querySelector('#vista-horari .segmentat .actiu')
-      : mode === 'assignacio' ? document.querySelector('#vista-assignacio .subvistes .subvista.actiu') : null;
+      : document.querySelector('#vista-' + mode + ' .subvistes .subvista.actiu');
     return x ? x.textContent : null;
   }
   function obre(mode) {
@@ -258,7 +266,8 @@
   function posaBoto(vista) {
     var mode = vista.id.replace('vista-', '');
     if (!MANUALS.some(function (m) { return m.mode === mode; })) return;
-    var on = mode === 'horari' ? vista.querySelector('.horari-eines') : vista.firstElementChild;
+    var on = mode === 'horari' ? vista.querySelector('.horari-eines')
+      : vista.querySelector(':scope > .cap-dep, :scope > .capcalera-seccio, :scope > nav.deps') || vista.firstElementChild;
     if (!on || on.querySelector(':scope > .boto-ajuda')) return;
     var b = el('button', { type: 'button', class: 'boto-ajuda no-imprimir', title: 'Ajuda d\'aquest apartat', 'aria-label': 'Ajuda d\'aquest apartat' }, [farmaciola()]);
     b.addEventListener('click', function (ev) { ev.stopPropagation(); obre(mode); });

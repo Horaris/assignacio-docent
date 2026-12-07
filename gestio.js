@@ -4,7 +4,7 @@
 
   var A = null;
   var vista = {
-    prof: { cerca: '', dep: '', nomesAvisos: false, inactiusOberts: false },
+    prof: { cerca: '', dep: '', nomesAvisos: false, inactiusOberts: false, plegats: {}, sub: 'llista', tancadesObertes: false },
     carr: { cerca: '', nomesIncidencies: false, nomesSenseDocent: false, plegats: {} },
     modal: null
   };
@@ -188,6 +188,17 @@
       boto('+ Nou docent', '', function () { editorDocent(null); })
     ]));
 
+    // Submenú: llista del professorat o substitucions per baixa
+    var actives = substitucions().filter(function (s) { return s.Estat !== 'Tancada'; });
+    var subs = el('div', { class: 'subvistes' });
+    [['llista', '👩‍🏫 Professorat'], ['substitucions', '🩹 Substitucions' + (actives.length ? ' (' + actives.length + ' actives)' : '')]].forEach(function (x) {
+      var b = el('button', { type: 'button', class: 'subvista' + (st.sub === x[0] ? ' actiu' : ''), text: x[1] });
+      b.addEventListener('click', function () { st.sub = x[0]; pintaProfessorat(); });
+      subs.appendChild(b);
+    });
+    arrel.appendChild(subs);
+    if (st.sub === 'substitucions') { pintaSubstitucions(arrel); return; }
+
     if (pend.blocs.length || pend.carrecs.length) arrel.appendChild(panellPendents(pend));
 
     // Eines
@@ -200,7 +211,8 @@
     var avisos = el('label', { class: 'interruptor' }, [el('input', { type: 'checkbox' }), ' Només amb avisos']);
     avisos.firstChild.checked = st.nomesAvisos;
     avisos.firstChild.addEventListener('change', function () { st.nomesAvisos = this.checked; pintaTaulaProf(); });
-    arrel.appendChild(el('div', { class: 'eines-gestio' }, [cerca, selDep, avisos]));
+    var plega = el('button', { type: 'button', class: 'boto-plega' });
+    arrel.appendChild(el('div', { class: 'eines-gestio' }, [plega, cerca, selDep, avisos]));
 
     var cont = el('div', { class: 'gestio-taula' });
     arrel.appendChild(cont);
@@ -218,6 +230,11 @@
       var grups = {}, ordre = [];
       llista.forEach(function (f) { var d = f.Departament || '—'; if (!grups[d]) { grups[d] = []; ordre.push(d); } grups[d].push(f); });
       ordre.sort(function (a, b) { return a.localeCompare(b, 'ca'); });
+      // Plegar i desplegar els departaments (tots de cop o un a un clicant-ne la capçalera)
+      var algunObert = ordre.some(function (d) { return !st.plegats[d]; });
+      plega.textContent = algunObert ? '▸ Plega tots els departaments' : '▾ Desplega tots els departaments';
+      plega.onclick = function () { ordre.forEach(function (d) { st.plegats[d] = algunObert; }); pintaTaulaProf(); };
+      var filtrat = !!(n || st.nomesAvisos);
       if (!ordre.length) { cont.appendChild(el('p', { class: 'buit', text: 'Cap docent coincideix amb el filtre.' })); return; }
       var t = el('table', { class: 'taula-gestio' }, [el('thead', {}, [el('tr', {}, [
         th('Docent'), th('Especialitats'), th('Jornada'), th('Sit.', 'Situació administrativa'), th('Correu'),
@@ -227,7 +244,12 @@
       var cos = el('tbody');
       ordre.forEach(function (d) {
         var info = (taula('Departaments').files.filter(function (x) { return x.ID === d; })[0]) || {};
-        cos.appendChild(el('tr', { class: 'fila-grup' }, [el('td', { colspan: '12' }, [xip(d), ' ', el('span', { text: info.Nom || '' }), el('span', { class: 'suau', text: ' · ' + grups[d].length })])]));
+        var plegat = !filtrat && !!st.plegats[d];
+        var fg = el('tr', { class: 'fila-grup clicable', title: plegat ? 'Clica per desplegar' : 'Clica per plegar' }, [el('td', { colspan: '12' }, [
+          el('span', { class: 'fletxa', text: plegat ? '▸ ' : '▾ ' }), xip(d), ' ', el('span', { text: info.Nom || '' }), el('span', { class: 'suau', text: ' · ' + grups[d].length })])]);
+        fg.addEventListener('click', function () { st.plegats[d] = !plegat; pintaTaulaProf(); });
+        cos.appendChild(fg);
+        if (plegat) return;
         grups[d].sort(function (a, b) { return String(a['Acrònim']).localeCompare(String(b['Acrònim']), 'ca'); })
           .forEach(function (f) { cos.appendChild(filaDocent(f, ctx, perCorreu)); });
       });
@@ -235,6 +257,168 @@
       cont.appendChild(t);
     }
     pintaTaulaProf();
+  }
+
+  /* ================= Substitucions per baixa ================= */
+  function substitucions() { return files('Substitucions'); }
+  function data(v) {
+    if (v == null || v === '') return '';
+    var m = String(v).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m) { var dt = new Date(v); if (!isNaN(dt)) return ('0' + dt.getDate()).slice(-2) + '/' + ('0' + (dt.getMonth() + 1)).slice(-2) + '/' + dt.getFullYear(); return m[3] + '/' + m[2] + '/' + m[1]; }
+    return String(v);
+  }
+  function avui() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function esTutoria(o, codiCol) { return String(o.Tipus || '') === 'Tutoria' || /^T(UT|\d)/i.test(String(o[codiCol] || '')); }
+  /** Què té un docent que es pot traspassar (per mostrar-ho al formulari). */
+  function traspassables(acr) {
+    var r = { classes: 0, sessions: 0, carrecs: 0, tutoria: 0 };
+    if (!acr) return r;
+    files('Blocs').forEach(function (b) { if (String(b['Docent 1']) === acr || String(b['Docent 2']) === acr) r.classes++; });
+    files('Altres sessions').forEach(function (s) { if (String(s.Docent) === acr) r[esTutoria(s, 'Codi') ? 'tutoria' : 'sessions']++; });
+    files('Càrrecs').forEach(function (c) { if (String(c.Docent) === acr) r[esTutoria(c, 'Acrònim horari') ? 'tutoria' : 'carrecs']++; });
+    return r;
+  }
+  /** Substitueix les pestanyes que retorna el servidor després d'una substitució. */
+  function posaPestanyes(p) {
+    Object.keys(p || {}).forEach(function (nom) {
+      var t = p[nom], cols = t.columnes;
+      A.estat.pestanyes[nom] = t.files ? t : { columnes: cols, files: (t.valors || []).map(function (v) { var o = {}; cols.forEach(function (c, i) { o[c] = v[i]; }); return o; }) };
+    });
+    A.substitueixFila('Professorat', null, null);
+  }
+  function nomDe(acr) { var f = acronimsActius()[acr]; return f ? nomComplet(f) : ''; }
+
+  function pintaSubstitucions(arrel) {
+    var st = vista.prof, totes = substitucions();
+    var act = totes.filter(function (s) { return s.Estat !== 'Tancada'; }), tanc = totes.filter(function (s) { return s.Estat === 'Tancada'; });
+    arrel.appendChild(el('div', { class: 'eines-gestio' }, [
+      boto('+ Nova substitució', '', function () { editorSubstitucio(); }),
+      el('span', { class: 'ajuda', text: 'Quan algú és de baixa, el substitut fa el que marquis del titular. En tancar la substitució, tot torna al titular.' })
+    ]));
+    function taulaSubs(llista, ambTanca) {
+      var t = el('table', { class: 'taula-gestio taula-subs' }, [el('thead', {}, [el('tr', {}, [
+        th('Titular (de baixa)'), th('Substitut'), th('Inici'), th(ambTanca ? 'Final previst' : 'Retorn'), th('Traspassat'), th('Motiu'), th('')])])]);
+      var cos = el('tbody');
+      llista.slice().sort(function (a, b) { return String(b.Inici).localeCompare(String(a.Inici)); }).forEach(function (s) {
+        var tr = []; try { tr = JSON.parse(s.Traspassos || '[]'); } catch (e) { tr = []; }
+        var que = [s.Classes === true ? 'classes' : '', s.Sessions === true ? 'guàrdies/reunions' : '', s['Càrrecs'] === true ? 'càrrecs' : '', s.Tutoria === true ? 'tutoria' : ''].filter(Boolean).join(', ');
+        var acc = el('td');
+        if (ambTanca) acc.appendChild(boto('↩ Torna el titular', 'boto-petit', function () { tancaSubstitucio(s); }));
+        cos.appendChild(el('tr', {}, [
+          el('td', { class: 'nom' }, [el('strong', { text: s.Titular }), ' ', el('span', { text: nomDe(String(s.Titular)) })]),
+          el('td', { class: 'nom' }, [el('strong', { text: s.Substitut }), ' ', el('span', { text: nomDe(String(s.Substitut)) })]),
+          el('td', { text: data(s.Inici) }), el('td', { text: data(ambTanca ? s['Final previst'] : s['Data de retorn']) }),
+          el('td', { class: 'suau', text: que + (tr.length ? ' · ' + tr.length + ' canvis' : '') }), el('td', { class: 'suau', text: s.Motiu || '' }), acc]));
+      });
+      t.appendChild(cos);
+      return t;
+    }
+    var cont = el('div', { class: 'gestio-taula' });
+    cont.appendChild(el('h2', { class: 'subs-titol', text: 'Actives (' + act.length + ')' }));
+    cont.appendChild(act.length ? taulaSubs(act, true) : el('p', { class: 'buit', text: 'No hi ha cap substitució activa.' }));
+    var cap = el('h2', { class: 'subs-titol clicable', text: (st.tancadesObertes ? '▾ ' : '▸ ') + 'Tancades (' + tanc.length + ')' });
+    cap.addEventListener('click', function () { st.tancadesObertes = !st.tancadesObertes; pintaProfessorat(); });
+    cont.appendChild(cap);
+    if (st.tancadesObertes && tanc.length) cont.appendChild(taulaSubs(tanc, false));
+    arrel.appendChild(cont);
+  }
+
+  function editorSubstitucio() {
+    var actius = acronimsActius(), acrs = Object.keys(actius).sort(function (a, b) { return a.localeCompare(b, 'ca'); });
+    var ocupats = {};
+    substitucions().forEach(function (s) { if (s.Estat !== 'Tancada') ocupats[String(s.Titular)] = s.Substitut; });
+    function opcio(a) { return el('option', { value: a, text: a + ' · ' + nomComplet(actius[a]) + (ocupats[a] ? ' (ja substituït per ' + ocupats[a] + ')' : '') }); }
+    var selTit = el('select', {}, [el('option', { value: '', text: '— Tria qui és de baixa —' })].concat(acrs.map(opcio)));
+    var selSub = el('select', {}, [el('option', { value: '', text: '— Tria el substitut —' })].concat(acrs.map(opcio)));
+    // Substitut: de la llista o persona nova
+    var modeNou = false;
+    var rLlista = el('input', { type: 'radio', name: 'tipus-subst', checked: 'checked' }), rNou = el('input', { type: 'radio', name: 'tipus-subst' });
+    var nou = {};
+    function camp(etiq, k, attrs) { var i = el('input', Object.assign({ type: 'text' }, attrs || {})); nou[k] = i; return el('label', { class: 'camp' }, [el('span', { text: etiq }), i]); }
+    var capsNou = el('div', { class: 'subs-nou', hidden: 'hidden' }, [
+      camp('Acrònim', 'Acrònim', { maxlength: '4', placeholder: 'p. ex. ABC' }), camp('Nom', 'Nom'), camp('Cognom 1', 'Cognom 1'), camp('Cognom 2', 'Cognom 2'),
+      camp('Correu @biada.net', 'Correu biada', { placeholder: 'nom@biada.net' })]);
+    var blocLlista = el('div', {}, [selSub]);
+    function canviaMode() { modeNou = rNou.checked; capsNou.hidden = !modeNou; blocLlista.hidden = modeNou; }
+    rLlista.addEventListener('change', canviaMode); rNou.addEventListener('change', canviaMode);
+    // Què es traspassa
+    var CAT = [['classes', 'Classes (blocs)'], ['sessions', 'Guàrdies, reunions i dedicacions'], ['carrecs', 'Càrrecs i coordinacions'], ['tutoria', 'Tutoria']];
+    var xecs = {}, tot = el('input', { type: 'checkbox', checked: 'checked' });
+    var llistaXecs = el('div', { class: 'subs-xecs' });
+    CAT.forEach(function (c) { xecs[c[0]] = el('input', { type: 'checkbox', checked: 'checked' }); });
+    function pintaXecs() {
+      var n = traspassables(selTit.value);
+      llistaXecs.innerHTML = '';
+      llistaXecs.appendChild(el('label', { class: 'subs-tot' }, [tot, el('strong', { text: ' Tot' })]));
+      CAT.forEach(function (c) {
+        llistaXecs.appendChild(el('label', {}, [xecs[c[0]], ' ' + c[1], el('span', { class: 'suau', text: selTit.value ? ' · ' + n[c[0]] : '' })]));
+      });
+    }
+    tot.addEventListener('change', function () { CAT.forEach(function (c) { xecs[c[0]].checked = tot.checked; }); });
+    CAT.forEach(function (c) { xecs[c[0]].addEventListener('change', function () { tot.checked = CAT.every(function (x) { return xecs[x[0]].checked; }); }); });
+    selTit.addEventListener('change', pintaXecs);
+    pintaXecs();
+    var inici = el('input', { type: 'date', value: avui() }), finalP = el('input', { type: 'date' }), motiu = el('input', { type: 'text', placeholder: 'p. ex. baixa mèdica' });
+    var cos = [
+      el('label', { class: 'camp' }, [el('span', { text: 'Qui és de baixa (titular)' }), selTit]),
+      el('fieldset', { class: 'grup-camps subs-fs' }, [el('legend', { text: 'Substitut' }),
+        el('div', { class: 'subs-mode' }, [el('label', {}, [rLlista, ' Algú de la llista']), el('label', {}, [rNou, ' Persona nova'])]),
+        blocLlista, capsNou,
+        el('p', { class: 'ajuda', text: 'La persona nova es crea al professorat amb el departament, la jornada i les especialitats del titular.' })]),
+      el('fieldset', { class: 'grup-camps subs-fs' }, [el('legend', { text: 'Què passa al substitut' }), llistaXecs]),
+      el('div', { class: 'subs-dates' }, [
+        el('label', { class: 'camp' }, [el('span', { text: 'Inici' }), inici]),
+        el('label', { class: 'camp' }, [el('span', { text: 'Final previst (opcional)' }), finalP]),
+        el('label', { class: 'camp camp-ample' }, [el('span', { text: 'Motiu (opcional)' }), motiu])])
+    ];
+    obreModal(['🩹 Nova substitució'], cos, [], [
+      boto('Cancel·la', 'boto-secundari', tancaModal),
+      boto('Fes la substitució', '', function () {
+        var tit = selTit.value;
+        if (!tit) { A.toast('Tria qui és de baixa.', 'error'); return; }
+        var q = {}; CAT.forEach(function (c) { q[c[0]] = xecs[c[0]].checked; });
+        if (!CAT.some(function (c) { return q[c[0]]; })) { A.toast('Marca què passa al substitut.', 'error'); return; }
+        var p = { titular: tit, inici: inici.value, finalPrevist: finalP.value, motiu: motiu.value, quines: q };
+        if (modeNou) {
+          var t = actius[tit], nd = { 'Departament': t.Departament, 'Jornada': t.Jornada, 'Situació': 'I',
+            'Especialitat 1': t['Especialitat 1'] || '', 'Especialitat 2': t['Especialitat 2'] || '', 'Especialitat 3': t['Especialitat 3'] || '' };
+          ['Acrònim', 'Nom', 'Cognom 1', 'Cognom 2', 'Correu biada'].forEach(function (k) { nd[k] = nou[k].value.trim(); });
+          nd['Acrònim'] = nd['Acrònim'].toUpperCase();
+          if (!nd['Acrònim'] || !nd.Nom) { A.toast('Cal l\'acrònim i el nom del substitut.', 'error'); return; }
+          if (actius[nd['Acrònim']]) { A.toast('Ja hi ha un docent amb l\'acrònim ' + nd['Acrònim'] + '.', 'error'); return; }
+          if (nd['Correu biada'] && !correuValid(nd['Correu biada'])) { A.toast('El correu ha de ser @biada.net.', 'error'); return; }
+          Object.keys(nd).forEach(function (k) { if (nd[k] === '' || nd[k] == null) delete nd[k]; });
+          p.nouDocent = nd;
+        } else {
+          if (!selSub.value) { A.toast('Tria el substitut.', 'error'); return; }
+          if (selSub.value === tit) { A.toast('El substitut ha de ser una altra persona.', 'error'); return; }
+          p.substitut = selSub.value;
+        }
+        crida('substitueix', p, 'Fent la substitució…').then(function (r) {
+          tancaModal(); posaPestanyes(r.pestanyes);
+          A.toast('Substitució feta: ' + (p.substitut || p.nouDocent['Acrònim']) + ' substitueix ' + tit, 'ok');
+          vista.prof.sub = 'substitucions'; pintaProfessorat();
+        });
+      })
+    ]);
+  }
+
+  function tancaSubstitucio(s) {
+    var retorn = el('input', { type: 'date', value: avui() });
+    obreModal(['↩ Torna el titular'], [
+      el('p', { text: s.Titular + ' torna i ' + s.Substitut + ' deixa la substitució. Tot el que es va traspassar torna a ' + s.Titular + ' (el que s\'hagi canviat a mà després, no es toca).' }),
+      el('label', { class: 'camp' }, [el('span', { text: 'Data de retorn' }), retorn]),
+      el('p', { class: 'ajuda', text: 'El substitut continua a la llista del professorat; si ja no hi ha de ser, dona\'l de baixa des de la seva fitxa.' })
+    ], [], [
+      boto('Cancel·la', 'boto-secundari', tancaModal),
+      boto('Torna el titular', '', function () {
+        crida('tancaSubstitucio', { id: s.ID, retorn: retorn.value }, 'Tornant-ho tot al titular…').then(function (r) {
+          tancaModal(); posaPestanyes(r.pestanyes);
+          A.toast(s.Titular + ' torna a tenir les seves hores', 'ok');
+          pintaProfessorat();
+        });
+      })
+    ]);
   }
 
   function indicador(valor, text, tipus) {
@@ -265,6 +449,11 @@
       nom.appendChild(el('span', { class: 'etiqueta-petita', title: 'Aquesta persona té ' + dotacions.length + ' dotacions: ' + dotacions.map(function (x) { return x['Acrònim'] + ' (' + x.Departament + ', ' + fmt(num(x.Jornada)) + ')'; }).join(', ') + ' · total ' + fmt(total), text: dotacions.length + ' dotacions' }));
     }
     if (f['Aplica reducció 55+'] === true) nom.appendChild(el('span', { class: 'etiqueta-petita', text: '55+' }));
+    substitucions().forEach(function (s) {
+      if (s.Estat === 'Tancada') return;
+      if (String(s.Titular) === String(f['Acrònim'])) nom.appendChild(el('span', { class: 'etiqueta-petita etiqueta-baixa', text: '🩹 de baixa · ' + s.Substitut, title: 'Substituït per ' + s.Substitut + ' des del ' + data(s.Inici) }));
+      if (String(s.Substitut) === String(f['Acrònim'])) nom.appendChild(el('span', { class: 'etiqueta-petita etiqueta-subst', text: '↺ substitueix ' + s.Titular, title: 'Substitueix ' + s.Titular + ' des del ' + data(s.Inici) }));
+    });
     var esp = el('td', {}, [f['Especialitat 1'], f['Especialitat 2'], f['Especialitat 3']].filter(Boolean).map(function (e) { return el('span', { class: 'esp', text: e }); }));
     var correu = el('td', { class: 'correu' + (correuValid(f['Correu biada']) ? '' : ' alerta'), text: f['Correu biada'] || (f.Vacant === true ? '' : 'sense correu') });
     function c(v, neg) { return el('td', { class: 'n' + (neg && v < 0 ? ' negatiu' : '') + (!v ? ' zero' : ''), text: d ? fmt(v) : '' }); }

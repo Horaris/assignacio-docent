@@ -857,3 +857,30 @@ nav.deps { display: flex; flex-wrap: wrap; align-items: center; }
 /* En imprimir l'horari d'un docent, només l'horari (el quadre resum té el seu botó) */
 body.imprimint-horari #vista-horari .quadre-full { display: none !important; }
 @media print { #vista-horari > .quadre-full { display: none !important; } body.imprimint-quadres #impr-quadres .quadre-full { display: block !important; } }
+
+/* Substitucions */
+.etiqueta-petita.etiqueta-baixa { background: #fdecea; color: #b3261e; border-color: #f1c3c0; }
+.etiqueta-petita.etiqueta-subst { background: #e8f3ff; color: #1f5fa8; border-color: #b7d3f2; }
+.taula-gestio tr.fila-grup.clicable { cursor: pointer; }
+.taula-gestio tr.fila-grup.clicable:hover td { background: #e8eef7; }
+.fila-grup .fletxa { color: var(--suau); }
+.subs-titol { font-size: 15px; margin: 14px 0 6px; }
+.subs-titol.clicable { cursor: pointer; color: var(--suau); }
+.subs-mode { display: flex; gap: 18px; margin-bottom: 8px; font-size: 13.5px; }
+.subs-nou { display: grid; grid-template-columns: 110px 1fr 1fr 1fr; gap: 8px; }
+.subs-nou .camp:last-child { grid-column: 1 / -1; }
+.subs-xecs { display: flex; flex-direction: column; gap: 5px; font-size: 13.5px; }
+.subs-xecs .subs-tot { border-bottom: 1px solid var(--vora); padding-bottom: 5px; }
+.subs-dates { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.subs-dates .camp-ample { grid-column: 1 / -1; }
+.modal select { max-width: 100%; }
+.grup-camps.subs-fs { display: block; }
+.subs-fs > * + * { margin-top: 8px; }
+.subs-nou { grid-template-columns: 90px 1fr 1fr 1fr; }
+.subs-nou input, .subs-dates input { width: 100%; box-sizing: border-box; }
+.camp select { font: inherit; font-size: 13px; color: var(--text); padding: 4px 7px; border: 1px solid var(--vora); border-radius: 6px; background: #fff; }
+.subs-fs select { width: 100%; font: inherit; font-size: 13px; padding: 4px 7px; border: 1px solid var(--vora); border-radius: 6px; }
+.subs-mode label, .subs-xecs label { display: flex; align-items: center; gap: 6px; color: var(--text); }
+.subs-xecs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; }
+.subs-xecs .subs-tot { grid-column: 1 / -1; }
+.subs-dates input[type=date] { font: inherit; font-size: 13px; padding: 4px 7px; border: 1px solid var(--vora); border-radius: 6px; }

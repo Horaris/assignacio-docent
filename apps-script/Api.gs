@@ -354,6 +354,119 @@ var ACCIONS = {
   },
 
   /**
+   * Substitució per baixa: el substitut passa a fer el que es marqui del titular (classes, guàrdies/reunions/dedicacions,
+   * càrrecs, tutoria). Es canvia l'acrònim a les cel·les i es guarda quines eren per tornar-les al titular en tancar-la.
+   * params: { titular, substitut?, nouDocent? {Acrònim, Nom, Cognom 1, Cognom 2, Departament, Jornada, Situació, Correu biada},
+   *           inici, finalPrevist?, motiu?, quines: { classes, sessions, carrecs, tutoria } }
+   */
+  substitueix: function (u, p) {
+    comprovaEscriptura_(u, 'Professorat');
+    var tit = net(p.titular), q = p.quines || {};
+    if (!tit) throw errorPublic_('Tria qui està de baixa.', 'valor');
+    if (!q.classes && !q.sessions && !q.carrecs && !q.tutoria) throw errorPublic_('Marca què passa al substitut.', 'valor');
+    var actius = {};
+    llegirPestanya_('Professorat').files.forEach(function (f) { if (f.Actiu !== false && f['Acrònim']) actius[String(f['Acrònim'])] = f; });
+    if (!actius[tit]) throw errorPublic_('No trobo ' + tit + ' al professorat actiu.', 'valor');
+    var sub = net(p.substitut);
+    if (p.nouDocent) {
+      var nd = p.nouDocent, ac = net(nd['Acrònim']).toUpperCase();
+      if (!ac) throw errorPublic_('Cal l\'acrònim del substitut.', 'valor');
+      if (actius[ac]) throw errorPublic_('Ja hi ha un docent amb l\'acrònim ' + ac + '.', 'valor');
+      nd['Acrònim'] = ac;
+      ACCIONS.afegeix(u, { pestanya: 'Professorat', valors: nd });
+      sub = ac;
+    } else if (!actius[sub]) throw errorPublic_('Tria el substitut.', 'valor');
+    if (sub === tit) throw errorPublic_('El substitut ha de ser una altra persona.', 'valor');
+    var inici = p.inici ? dataDe_(p.inici) : new Date();
+    var finalP = p.finalPrevist ? dataDe_(p.finalPrevist) : '';
+
+    var registres = [], traspassos = [], compte = {};
+    var lock = LockService.getDocumentLock();
+    lock.waitLock(30000);
+    try {
+      function esTutoria(o, codiCol) { return String(o.Tipus || '') === 'Tutoria' || /^T(UT|\d)/i.test(String(o[codiCol] || '')); }
+      function traspassa(nom, cols, filtre, clau) {
+        var sh = full_(nom), valors = sh.getDataRange().getValues(), cap = capcalera_(valors), iId = cap.indexOf('ID'), iAct = cap.indexOf('Actiu');
+        for (var r = 1; r < valors.length; r++) {
+          if (iAct >= 0 && (valors[r][iAct] === false || String(valors[r][iAct]).toLowerCase() === 'false')) continue;
+          var o = filaObjecte_(cap, valors[r]);
+          if (!filtre(o)) continue;
+          var canviada = false;
+          cols.forEach(function (c) {
+            var j = cap.indexOf(c);
+            if (j < 0 || String(valors[r][j]).trim() !== tit) return;
+            sh.getRange(r + 1, j + 1).setValue(sub);
+            traspassos.push([nom, String(valors[r][iId]), c]);
+            canviada = true;
+          });
+          if (canviada) { marcaControl_(sh, cap, r + 1, u, (Number(o['Versió']) || 0) + 1); compte[clau] = (compte[clau] || 0) + 1; }
+        }
+      }
+      if (q.classes) traspassa('Blocs', ['Docent 1', 'Docent 2'], function () { return true; }, 'classes');
+      if (q.sessions || q.tutoria) traspassa('Altres sessions', ['Docent'], function (o) { return esTutoria(o, 'Codi') ? !!q.tutoria : !!q.sessions; }, 'sessions');
+      if (q.carrecs || q.tutoria) traspassa('Càrrecs', ['Docent'], function (o) { return esTutoria(o, 'Acrònim horari') ? !!q.tutoria : !!q.carrecs; }, 'carrecs');
+      if (!traspassos.length) throw errorPublic_(tit + ' no té res del que has marcat per traspassar.', 'valor');
+
+      var sh = full_('Substitucions'), valors = sh.getDataRange().getValues(), cap = capcalera_(valors), iId = cap.indexOf('ID');
+      var existents = {};
+      for (var i = 1; i < valors.length; i++) existents[String(valors[i][iId])] = true;
+      var id = idAutomatic_('Substitucions', {}, existents);
+      var fila = { 'ID': id, 'Actiu': true, 'Titular': tit, 'Substitut': sub, 'Inici': inici, 'Final previst': finalP, 'Data de retorn': '',
+        'Estat': 'Activa', 'Classes': !!q.classes, 'Sessions': !!q.sessions, 'Càrrecs': !!q.carrecs, 'Tutoria': !!q.tutoria,
+        'Motiu': net(p.motiu || ''), 'Traspassos': JSON.stringify(traspassos), 'Darrera modificació': new Date(), 'Modificat per': u.real || u.email, 'Versió': 1 };
+      var n = sh.getLastRow() + 1;
+      sh.getRange(n, 1, 1, cap.length).setValues([cap.map(function (c) { return c in fila ? fila[c] : ''; })]);
+      SpreadsheetApp.flush();
+      registres.push([u, 'Substitució', 'Substitucions', id, tit, sub + ' · ' + traspassos.length + ' cel·les (' +
+        Object.keys(compte).map(function (k) { return k + ' ' + compte[k]; }).join(', ') + ')']);
+    } finally {
+      lock.releaseLock();
+      registres.forEach(function (x) { registrar_.apply(null, x); });
+    }
+    return pestanyesSubstitucio_(u);
+  },
+
+  /** Tanca una substitució: torna al titular les cel·les que encara són del substitut. params: { id, retorn? } */
+  tancaSubstitucio: function (u, p) {
+    comprovaEscriptura_(u, 'Professorat');
+    var registres = [];
+    var lock = LockService.getDocumentLock();
+    lock.waitLock(30000);
+    try {
+      var sh = full_('Substitucions'), valors = sh.getDataRange().getValues(), cap = capcalera_(valors), iId = cap.indexOf('ID'), r = -1;
+      for (var i = 1; i < valors.length; i++) if (String(valors[i][iId]) === String(p.id)) { r = i; break; }
+      if (r < 0) throw errorPublic_('Aquesta substitució ja no existeix.', 'no_trobat');
+      var s = filaObjecte_(cap, valors[r]);
+      if (s.Estat === 'Tancada') throw errorPublic_('Aquesta substitució ja està tancada.', 'valor');
+      var tr = []; try { tr = JSON.parse(s.Traspassos || '[]'); } catch (e) { tr = []; }
+      var perFull = {}, tornades = 0, nomes = 0;
+      tr.forEach(function (x) { (perFull[x[0]] = perFull[x[0]] || []).push(x); });
+      Object.keys(perFull).forEach(function (nom) {
+        var f = full_(nom), v = f.getDataRange().getValues(), c = capcalera_(v), jId = c.indexOf('ID'), fila = {};
+        for (var k = 1; k < v.length; k++) fila[String(v[k][jId])] = k;
+        var tocades = {};
+        perFull[nom].forEach(function (x) {
+          var rr = fila[x[1]], j = c.indexOf(x[2]);
+          if (rr === undefined || j < 0) return;
+          if (String(v[rr][j]).trim() !== String(s.Substitut)) { nomes++; return; }   // ja s'ha canviat a mà: no es toca
+          f.getRange(rr + 1, j + 1).setValue(s.Titular); tornades++; tocades[rr] = true;
+        });
+        Object.keys(tocades).forEach(function (rr) { var o = filaObjecte_(c, v[rr]); marcaControl_(f, c, Number(rr) + 1, u, (Number(o['Versió']) || 0) + 1); });
+      });
+      var retorn = p.retorn ? dataDe_(p.retorn) : new Date();
+      sh.getRange(r + 1, cap.indexOf('Estat') + 1).setValue('Tancada');
+      sh.getRange(r + 1, cap.indexOf('Data de retorn') + 1).setValue(retorn);
+      marcaControl_(sh, cap, r + 1, u, (Number(s['Versió']) || 0) + 1);
+      SpreadsheetApp.flush();
+      registres.push([u, 'Substitució tancada', 'Substitucions', s.ID, s.Substitut, s.Titular + ' · ' + tornades + ' cel·les tornades' + (nomes ? ', ' + nomes + ' ja canviades a mà' : '')]);
+    } finally {
+      lock.releaseLock();
+      registres.forEach(function (x) { registrar_.apply(null, x); });
+    }
+    return pestanyesSubstitucio_(u);
+  },
+
+  /**
    * Desiderates (pestanya Disponibilitat) des de l'editor d'horaris.
    * params: { canvis: [{ id?, Tipus, Element, Dia, Inici, Final, Nivell, Motiu? } | { id, esborra: true }] }
    * Sense id = fila nova. Esborrar = treure la fila (és una preferència, no cal guardar-la).
@@ -699,7 +812,7 @@ var ACCIONS = {
 
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
-var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-' };
+var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-' };
 
 /** Pestanyes que l'equip directiu també pot modificar des de l'app (Fase 3). */
 var PESTANYES_EQUIP_DIRECTIU = ['Professorat', 'Professorat no actiu', 'Càrrecs'];
@@ -1063,6 +1176,18 @@ function idAutomatic_(nom, f, existents) {
   if (nom === 'Mòduls per grup' && f['Grup'] && f['Mòdul']) return f['Grup'] + '-' + f['Mòdul'];
   if (nom === 'RAs' && f['Codi Generalitat'] && f['Mòdul'] && f['RA']) return f['Codi Generalitat'] + '-' + f['Mòdul'] + '-' + f['RA'];
   return '';
+}
+
+/** 'AAAA-MM-DD' → data local (sense desplaçament d'hora). */
+function dataDe_(x) {
+  var m = String(x).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(x);
+}
+/** Pestanyes que canvien amb una substitució, per refrescar-les a l'app. */
+function pestanyesSubstitucio_(u) {
+  var out = {};
+  ['Substitucions', 'Professorat', 'Blocs', 'Altres sessions', 'Càrrecs'].forEach(function (n) { out[n] = dadesPestanya_(u, n, false); });
+  return { pestanyes: out };
 }
 
 function marcaControl_(sh, cap, n, u, versio) {
