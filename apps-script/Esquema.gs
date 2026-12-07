@@ -121,7 +121,8 @@ var ESQUEMA = {
     { nom: 'Major de 55 a 1/9', tipus: 'bool' },
     { nom: 'Aplica reducció 55+', tipus: 'bool' },
     { nom: 'DNI', tipus: 'text', sensible: true },
-    { nom: 'Mòbil', tipus: 'text', sensible: true }
+    { nom: 'Mòbil', tipus: 'text', sensible: true },
+    { nom: 'Incorporació a la docència', tipus: 'data' }
   ]},
   'Professorat no actiu': { comunes: true, colsDe: 'Professorat', colsExtra: [
     { nom: 'Data de baixa', tipus: 'data' },

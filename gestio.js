@@ -249,7 +249,9 @@
     var d = ctx.docents[String(f['Acrònim'])];
     if (d && d.pendL < 0) a.push('Supera les hores lectives');
     if (d && d.guardies < 0) a.push('Guàrdies negatives');
-    if (f['Major de 55 a 1/9'] === true && f['Aplica reducció 55+'] !== true && num(f.Jornada) === 1) a.push('Té 55 anys o més: pot demanar la reducció');
+    var p55 = d && d.proposta55;
+    if (p55 && p55.pot && f['Aplica reducció 55+'] !== true) a.push('Proposta: pot tenir la reducció de 55+');
+    if (p55 && !p55.pot && f['Aplica reducció 55+'] === true) a.push('Té la reducció de 55+ però ' + p55.motius.join('; '));
     return a;
   }
 
@@ -327,7 +329,7 @@
     ['Identificació', ['Acrònim', 'Nom', 'Cognom 1', 'Cognom 2', 'Vacant']],
     ['Dotació', ['Departament', 'Especialitat 1', 'Especialitat 2', 'Especialitat 3', 'Jornada', 'Situació']],
     ['Contacte', ['Correu biada', 'Correu XTEC', 'Mòbil', 'DNI']],
-    ['Edat i reducció', ['Naixement', 'Aplica reducció 55+']]
+    ['Edat i reducció', ['Naixement', 'Incorporació a la docència', 'Aplica reducció 55+']]
   ];
 
   function editorDocent(f) {
@@ -345,10 +347,16 @@
       if (!camps.length) return;
       var fs = el('fieldset', { class: 'grup-camps' }, [el('legend', { text: g[0] })]);
       camps.forEach(function (c) { ctrls[c] = control(defs[c], f ? f[c] : (c === 'Jornada' ? 1 : '')); fs.appendChild(ctrls[c].node); });
-      if (g[0] === 'Edat i reducció' && f) fs.appendChild(el('p', { class: 'ajuda', text: f['Major de 55 a 1/9'] === true ? '✓ Té 55 anys o més a l\'inici de curs.' : 'No arriba a 55 anys a l\'inici de curs (o falta la data de naixement).' }));
+      if (g[0] === 'Edat i reducció' && f) {
+        var p = d && d.proposta55;
+        fs.appendChild(el('p', { class: 'ajuda', text: f['Major de 55 a 1/9'] === true ? '✓ Té 55 anys o més a l\'inici de curs.' : 'No arriba a 55 anys a l\'inici de curs (o falta la data de naixement).' }));
+        if (p) fs.appendChild(el('p', { class: 'avis ' + (p.pot ? 'avis-ok' : 'avis-alerta'), text: p.pot
+          ? 'Proposta de l\'app: POT tenir la reducció de 55+.' + (d.anysDocencia == null ? ' (Sense data d\'incorporació: se suposa que fa més de 10 anys que és docent.)' : '')
+          : 'Proposta de l\'app: NO pot tenir la reducció de 55+ perquè ' + p.motius.join('; ') + '.' }));
+      }
       cos.push(fs);
     });
-    cos.push(el('p', { class: 'ajuda', text: 'La reducció de 55+ només es pot aplicar amb jornada completa i 55 anys complerts a l\'inici de curs.' }));
+    cos.push(el('p', { class: 'ajuda', text: 'Reducció de 55+: cal jornada completa, 55 anys complerts a l\'inici de curs, 10 anys o més de docència (si no hi ha data d\'incorporació se suposa que sí) i no tenir un càrrec amb complement (equip directiu, cap de departament o de seminari, coordinació de mobilitat, PRL, cicles mitjans o superiors, batxillerat, DUAL o la coordinació digital amb complement). L\'app en fa la proposta; la decisió és la casella «Aplica reducció 55+».' }));
 
     var desa = boto(nou ? 'Afegeix el docent' : 'Desa', '', function () {
       var valors = {}, errors = [];

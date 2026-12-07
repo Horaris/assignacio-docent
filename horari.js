@@ -724,14 +724,7 @@
     if (d && d.carrecs) d.carrecs.forEach(function (c) {
       if (String(c['Acrònim horari'] || '') === codi) noms.push(String(c['Nom a la llegenda'] || ''), String(c['Càrrec'] || ''));
     });
-    var t = noms.join(' | ');
-    if (/^D-DIREC/i.test(codi) || /equip directiu|c[àa]rrec directiu/i.test(t)) return 'CD';
-    if (/cap de (departament|seminari)|mobilitat|\bPRL\b|prevenci[óo] de riscos|cicles mitjans|cicles superiors|coordinaci[óo] de batxillerat|coordinaci[óo] dual/i.test(t)) return 'CC';
-    if (/digital/i.test(t)) {
-      var llista = String((ctx.cfg || {}).coordinacio_digital_carrec || '').split(/[;,\s]+/).filter(Boolean);
-      if (llista.indexOf(acr) >= 0) return 'CC';
-    }
-    return 'ALT';
+    return window.Assignacio.tipusCarrec(codi, noms.join(' | '), acr, ctx.cfg);
   }
   function filaQuadre(s, ctx, acr) {
     var c = String(s.codi || ''), n = String(s.nom || ''), t = s.tipus, ens = ensenyamentDe(s.grup, ctx);
@@ -756,29 +749,38 @@
   }
   function quadreResum(caixes, ctx, acr) {
     var q = { files: {}, totL: 0, totA: 0, altres: {}, reunionsSolapades: [], perTipus: { classe: 0, tutoria: 0, plaLector: 0, dedLect: 0, guardia: 0, reunio: 0, carrec: 0, altres: 0 } };
-    // Franges lectives de cada dia: una reunió que hi coincideix no es compta (compta la lectiva)
-    var lectives = {};
-    caixes.forEach(function (s) {
-      if (s.ini == null || s.fi == null) return;
-      if (filaQuadre(s, ctx, acr).col === 'L') (lectives[s.dia] = lectives[s.dia] || []).push([s.ini, s.fi]);
+    // Prioritat quan dues sessions del docent coincideixen: lectiva > reunió > dedicació no lectiva.
+    // La de menys prioritat no es compta (o només la part que no coincideix).
+    function rang(s, r) {
+      if (r.col === 'L') return 3;
+      if (r.f === 'RD') return 2;
+      if (s.tipus === 'Càrrec o dedicació') return 1;
+      return 0;
+    }
+    var franges = {};   // dia → [[ini, fi, rang]]
+    var info = caixes.map(function (s) {
+      var r = filaQuadre(s, ctx, acr), k = rang(s, r);
+      if (s.ini != null && s.fi != null && k > 0) (franges[s.dia] = franges[s.dia] || []).push([s.ini, s.fi, k]);
+      return r;
     });
-    function solapament(s) {
-      var v = (lectives[s.dia] || []).map(function (x) { return [Math.max(x[0], s.ini), Math.min(x[1], s.fi)]; })
+    function solapament(s, k) {
+      var v = (franges[s.dia] || []).filter(function (x) { return x[2] > k; })
+        .map(function (x) { return [Math.max(x[0], s.ini), Math.min(x[1], s.fi)]; })
         .filter(function (x) { return x[1] > x[0]; }).sort(function (a, b) { return a[0] - b[0]; });
       var tot = 0, fi = -1;
       v.forEach(function (x) { var a = Math.max(x[0], fi); if (x[1] > a) tot += x[1] - a; fi = Math.max(fi, x[1]); });
       return tot;
     }
-    caixes.forEach(function (s) {
+    var DIA_CURT = { Dilluns: 'Dl', Dimarts: 'Dt', Dimecres: 'Dc', Dijous: 'Dj', Divendres: 'Dv' };
+    caixes.forEach(function (s, i) {
       var h = s.durada || 0;
       if (!h) return;
-      var r = filaQuadre(s, ctx, acr);
-      if (r.f === 'RD' && s.fi > s.ini) {
-        var sol = solapament(s);
+      var r = info[i], k = rang(s, r);
+      if ((k === 1 || k === 2) && s.fi > s.ini) {
+        var sol = solapament(s, k);
         if (sol > 0) {
-          var hNova = Math.max(0, h * (1 - sol / (s.fi - s.ini)));
-          q.reunionsSolapades.push((s.codi || 'Reunió') + ' ' + ({ Dilluns: 'Dl', Dimarts: 'Dt', Dimecres: 'Dc', Dijous: 'Dj', Divendres: 'Dv' }[s.dia] || s.dia) + ' ' + hora(s.ini) + '–' + hora(s.fi));
-          h = Math.round(hNova * 100) / 100;
+          q.reunionsSolapades.push((s.codi || s.tipus) + ' ' + (DIA_CURT[s.dia] || s.dia) + ' ' + hora(s.ini) + '–' + hora(s.fi));
+          h = Math.round(Math.max(0, h * (1 - sol / (s.fi - s.ini))) * 100) / 100;
           if (!h) return;
         }
       }
@@ -869,7 +871,7 @@
         el('div', { class: 'suau', text: [d.dep, curs, d.jornada ? 'jornada ' + fmt(d.jornada) : ''].filter(Boolean).join(' · ') })
       ]),
       el('table', { class: 'quadre-resum' }, [cap, cos]),
-      q.reunionsSolapades.length ? el('p', { class: 'qr-nota', text: 'No es compten (coincideixen amb hores lectives): ' + q.reunionsSolapades.join(', ') + '.' }) : null,
+      q.reunionsSolapades.length ? el('p', { class: 'qr-nota', text: 'No es compten perquè coincideixen amb una hora lectiva o amb una reunió: ' + q.reunionsSolapades.join(', ') + '.' }) : null,
       el('div', { class: 'qr-comprova ' + estat }, [
         el('strong', { text: 'Total horari fix: ' + fmt(q.totL) + ' + ' + fmt(q.totA) + ' = ' + fmt(q.totL + q.totA) + ' h' }),
         ' (ha de ser ' + fmt(d.fix) + ' h: ' + fmt(d.lect) + ' lectives + ' + fmt(d.fix - d.lect) + ' de dedicació' + (d.equipDirectiu ? ', equip directiu' : '') + ')'

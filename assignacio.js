@@ -150,6 +150,35 @@
       if (esTutoria(s)) { var h = horesSessio(s, cfg); d.tutoria = (d.tutoria || 0) + h; d.cLect += h; }
       else if (esPlaLector(s)) { var p = horesSessio(s, cfg); d.plaLector = (d.plaLector || 0) + p; d.cLect += p; }
     });
+    // Proposta de reducció de 55+ (la decisió final és la columna "Aplica reducció 55+", que tria l'administració)
+    var inici = String(cfg.data_inici_curs || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    files('Professorat').forEach(function (f) {
+      var d = docents[String(f['Acrònim'] || '')];
+      if (!d || !f['Incorporació a la docència']) return;
+      var m = String(f['Incorporació a la docència']).match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (m) d.incorporacio = m[3] + '/' + m[2] + '/' + m[1];
+      if (m && inici) {
+        var anys = Number(inici[1]) - Number(m[1]) - ((Number(inici[2]) * 100 + Number(inici[3])) < (Number(m[2]) * 100 + Number(m[3])) ? 1 : 0);
+        d.anysDocencia = anys;
+      }
+    });
+    Object.keys(docents).forEach(function (a) {
+      var d = docents[a];
+      d.carrecsOficials = [];
+      d.carrecs.forEach(function (c) {
+        // les reunions i les tutories no són càrrecs amb complement
+        if (/^(R-|CR-|X-|Fem-?BIA|T)/i.test(String(c['Acrònim horari'] || '')) || /^Reuni/i.test(String(c['Càrrec'] || c['Nom a la llegenda'] || ''))) return;
+        var t = tipusCarrec(c['Acrònim horari'], [c['Nom a la llegenda'], c['Càrrec']].join(' | '), a, cfg);
+        if ((t === 'CD' || t === 'CC') && d.carrecsOficials.indexOf(c['Càrrec'] || c['Nom a la llegenda']) < 0) d.carrecsOficials.push(c['Càrrec'] || c['Nom a la llegenda']);
+      });
+      if (d.equipDirectiu && !d.carrecsOficials.some(function (x) { return /directiu|direcci/i.test(x); })) d.carrecsOficials.unshift('Equip directiu');
+      var motius = [];
+      if (!d.major55) motius.push('no té 55 anys a l\'inici de curs (o falta la data de naixement)');
+      if (d.jornada !== 1) motius.push('no té jornada completa');
+      if (d.carrecsOficials.length) motius.push('té un càrrec amb complement: ' + d.carrecsOficials.join(', '));
+      if (d.anysDocencia != null && d.anysDocencia < 10) motius.push('fa menys de 10 anys que és docent (' + d.anysDocencia + ' anys, des del ' + d.incorporacio + ')');
+      d.proposta55 = { pot: !motius.length, motius: motius };
+    });
     Object.keys(docents).forEach(function (a) {
       var d = docents[a];
       d.tutoria = d.tutoria || 0;
@@ -163,6 +192,23 @@
       d.centreDisp = d.centre - d.cCentre;
     });
     return { cfg: cfg, grups: grups, moduls: moduls, deps: deps, mpg: mpg, depDe: depDe, docents: docents, blocs: blocs };
+  }
+
+  /**
+   * Tipus de càrrec (per al quadre resum i la reducció de 55+):
+   *  'CD' càrrec directiu · 'CC' coordinació del Departament d'Educació (amb complement) · 'ALT' altres (del centre).
+   * CC: caps de departament i de seminari, coordinació de mobilitat, PRL, cicles mitjans, cicles superiors, batxillerat,
+   * DUAL i la coordinació digital de la persona indicada a Configuració (coordinacio_digital_carrec).
+   */
+  function tipusCarrec(codi, text, acr, cfg) {
+    codi = String(codi || ''); text = String(text || '');
+    if (/^D-DIREC/i.test(codi) || /equip directiu|c[àa]rrec directiu/i.test(text)) return 'CD';
+    if (/cap de (departament|seminari)|mobilitat|\bPRL\b|prevenci[óo] de riscos|cicles mitjans|cicles superiors|coordinaci[óo] de batxillerat|coordinaci[óo] dual/i.test(text)) return 'CC';
+    if (/digital/i.test(text)) {
+      var llista = String((cfg || {}).coordinacio_digital_carrec || '').split(/[;,\s]+/).filter(Boolean);
+      if (llista.indexOf(acr) >= 0) return 'CC';
+    }
+    return 'ALT';
   }
 
   function minutsDe(h) { var m = String(h == null ? '' : h).trim().match(/^(\d{1,2})[:.h](\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : null; }
@@ -920,7 +966,7 @@
     },
     pinta: pinta,
     context: function () { A = window.App; return context(); },
-    clustersCompartits: clustersCompartits, horesCadena: horesCadena,
+    clustersCompartits: clustersCompartits, horesCadena: horesCadena, tipusCarrec: tipusCarrec,
     horesDocent: function (b) { A = window.App; return horesDocent(b); }, horesSessio: function (x) { A = window.App; return horesSessio(x); }, sessio55: function () { A = window.App; return sessio55(); },
     progres: function (on, text) { A = window.App; progres(on, text); },
     depActual: function () { return vista.dep; },
