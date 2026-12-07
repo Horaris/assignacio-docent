@@ -608,7 +608,7 @@
         carregant(false);
         estat.pestanyes[nom] = desplega(r.pestanya);
         var b = document.querySelector('.pestanya[data-pestanya="' + nom + '"] .pestanya-num');
-        if (b) b.textContent = String(r.pestanya.files.filter(function (f) { return f.Actiu !== false; }).length);
+        if (b) b.textContent = String(estat.pestanyes[nom].files.filter(function (f) { return f.Actiu !== false; }).length);
         obreVisor(nom);
       }).catch(function (e) { carregant(false); toast(e.message || String(e), 'error'); });
       return;
