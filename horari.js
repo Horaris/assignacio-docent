@@ -1001,14 +1001,14 @@
     if (s.tipus === 'Classe' && s.modalitat !== 'Sol' && vista.tipus !== 'grup') {
       linies.push(el('span', { class: 'hb-extra', text: (s.modalitat === 'Codocència' ? '👥 amb ' : '⇄ desdobla amb ') + (s.amb || '—') }));
     }
-    b.appendChild(el('span', { class: 'hb-ini', text: hora(s.ini) }));
+    b.appendChild(el('span', { class: 'hb-ini', text: hora(s.ini) + 'h' }));
     if (s.xips) linies.push(el('div', { class: 'hb-xips' }, s.xips.map(function (x) {
       var c = el('span', { class: 'hb-xip', text: x.acr, title: x.titol });
       c.style.background = x.color.fons; c.style.borderColor = x.color.vora; c.style.color = x.color.text;
       return c;
     })));
     b.appendChild(el('div', { class: 'hb-centre' }, linies));
-    b.appendChild(el('span', { class: 'hb-fi', text: hora(s.fi) }));
+    b.appendChild(el('span', { class: 'hb-fi', text: hora(s.fi) + 'h' }));
     if (s.tipus === 'Classe' && s.modalitat !== 'Sol') b.appendChild(el('span', { class: 'hb-mod', text: s.modalitat === 'Codocència' ? 'CO' : 'DS', title: s.modalitat }));
 
     b.title = [hora(s.ini) + '–' + hora(s.fi) + ' · ' + s.dia,

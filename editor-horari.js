@@ -357,11 +357,16 @@
     d.style.left = 'calc(' + left + '% + 2px)'; d.style.width = 'calc(' + w + '% - 4px)';
     d.style.background = c.fons; d.style.borderColor = c.vora; d.style.color = c.text;
     var sub = sel.tipus === 'edita-grup' ? docents(b).join(' / ') : b.Grup;
-    d.appendChild(el('span', { class: 'ed-bloc-hora', text: hora(ini) + '–' + hora(fi) + (nTros ? ' (cont.)' : '') }));
-    d.appendChild(el('strong', { class: 'ed-bloc-codi', text: b['Mòdul'] + (b.Modalitat === 'Desdoblament' && b['Mòdul 2'] && b['Mòdul 2'] !== b['Mòdul'] ? ' / ' + b['Mòdul 2'] : '') }));
-    d.appendChild(el('span', { class: 'ed-bloc-sub', text: sub + (sel.tipus === 'edita-grup' && b.Grup !== sel.grup ? ' · ' + b.Grup : '') }));
+    // Inici a dalt i final a baix (com a la vista Horari)
+    var alt = (fi - ini) * PX;
+    if (alt < 34) d.classList.add('compacte');
+    d.appendChild(el('span', { class: 'ed-h-ini', text: hora(ini) + 'h' + (nTros ? ' ↳' : '') }));
+    d.appendChild(el('span', { class: 'ed-h-fi', text: hora(fi) + 'h' }));
     var aules = espaisDe(b).join(' · ');
-    if (aules) d.appendChild(el('span', { class: 'ed-bloc-aula', text: '🚪 ' + aules }));
+    d.appendChild(el('div', { class: 'ed-bloc-cos' }, [
+      el('strong', { class: 'ed-bloc-codi', text: b['Mòdul'] + (b.Modalitat === 'Desdoblament' && b['Mòdul 2'] && b['Mòdul 2'] !== b['Mòdul'] ? ' / ' + b['Mòdul 2'] : '') }),
+      el('span', { class: 'ed-bloc-sub', text: sub + (sel.tipus === 'edita-grup' && b.Grup !== sel.grup ? ' · ' + b.Grup : '') }),
+      aules ? el('span', { class: 'ed-bloc-aula', text: '🚪 ' + aules }) : null]));
     if (niv !== 'ok' && !nTros) d.appendChild(el('span', { class: 'ed-bloc-avis', text: GRAVETAT[niv].icona }));
     d.title = [b.ID + ' · ' + b.Grup + ' · ' + b['Mòdul'] + ' · ' + fmt(num(b.Durada)) + ' h · ' + (b.Modalitat || 'Sol'),
       'Docents: ' + (docents(b).join(', ') || '—'), aules ? 'Aula: ' + aules : '']
@@ -439,16 +444,26 @@
       if (bb && teHora(bb)) aplica(id, { Dia: '', Inici: '', Final: '' }, 'Treure ' + bb['Mòdul'] + ' a la safata');
       repinta();
     });
+    var graellaSafata = el('div', { class: 'ed-safata-blocs' });
+    zona.appendChild(graellaSafata);
     safata.sort(function (x, y) { return (x.Grup + x['Mòdul']).localeCompare(y.Grup + y['Mòdul'], 'ca'); }).forEach(function (sb) {
-      var c = colorBloc(sb);
-      var it = el('div', { class: 'ed-item' + (E.sel === sb.ID ? ' seleccionat' : '') + (E.esborrany[sb.ID] ? ' modificat' : ''), draggable: 'true', tabindex: '0', title: 'Arrossega\'l a l\'horari o clica\'l i després clica una franja' }, [
-        el('strong', { text: sb['Mòdul'] }), el('span', { text: ' ' + (sel.tipus === 'edita-grup' ? docents(sb).join(' / ') : sb.Grup) }),
-        el('span', { class: 'suau', text: ' · ' + fmt(num(sb.Durada)) + ' h' })]);
-      it.style.borderLeftColor = c.vora; it.style.background = c.fons;
+      // A la safata el bloc té el mateix aspecte que a l'horari, però sense hora: XX:XXh a dalt i a baix
+      var c = colorBloc(sb), aulesS = espaisDe(sb).join(' · '), durS = num(sb.Durada) || 1;
+      var it = el('div', { class: 'ed-bloc ed-bloc-safata' + (E.sel === sb.ID ? ' seleccionat' : '') + (E.esborrany[sb.ID] ? ' modificat' : ''), draggable: 'true', tabindex: '0',
+        title: sb.ID + ' · ' + sb.Grup + ' · ' + sb['Mòdul'] + ' · ' + fmt(durS) + ' h · ' + (sb.Modalitat || 'Sol') + '\nDocents: ' + (docents(sb).join(', ') || '—') + (aulesS ? '\nAula: ' + aulesS : '') + '\nArrossega\'l a l\'horari o clica\'l i després clica una franja' }, [
+        el('span', { class: 'ed-h-ini', text: 'XX:XXh' }),
+        el('span', { class: 'ed-h-fi', text: 'XX:XXh' }),
+        el('span', { class: 'ed-bloc-durada', text: fmt(durS) + ' h' }),
+        el('div', { class: 'ed-bloc-cos' }, [
+          el('strong', { class: 'ed-bloc-codi', text: sb['Mòdul'] + (sb.Modalitat === 'Desdoblament' && sb['Mòdul 2'] && sb['Mòdul 2'] !== sb['Mòdul'] ? ' / ' + sb['Mòdul 2'] : '') }),
+          el('span', { class: 'ed-bloc-sub', text: sel.tipus === 'edita-grup' ? docents(sb).join(' / ') + (sb.Grup !== sel.grup ? ' · ' + sb.Grup : '') : sb.Grup }),
+          aulesS ? el('span', { class: 'ed-bloc-aula', text: '🚪 ' + aulesS }) : null])]);
+      it.style.background = c.fons; it.style.borderColor = c.vora; it.style.color = c.text;
+      it.style.height = Math.max(58, Math.min(160, durS * 55 * PX)) + 'px';
       it.addEventListener('dragstart', function (ev) { iniciaArrossegament(sb.ID, ev); });
       it.addEventListener('dragend', acabaArrossegament);
-      it.addEventListener('click', function () { E.sel = E.sel === sb.ID ? null : sb.ID; repinta(); });
-      zona.appendChild(it);
+      it.addEventListener('click', function () { E.sel = E.sel === sb.ID ? null : sb.ID; E.selS = null; repinta(); });
+      graellaSafata.appendChild(it);
     });
     if (!safata.length) zona.appendChild(el('p', { class: 'buit', text: 'Buida' }));
     dreta.appendChild(zona);
