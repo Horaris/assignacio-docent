@@ -720,3 +720,4 @@ body.imprimint-quadres #impr-quadres .quadre-full:last-child { break-after: auto
 .ed-form-hora { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin: 8px 0 12px; }
 .ed-form-hora label { display: flex; gap: 6px; align-items: center; font-weight: 600; }
 .ed-err { color: var(--vermell); margin: 0; width: 100%; min-height: 1em; }
+.qr-nota { margin: 8px 0 0; font-size: 12px; color: var(--suau, #555); }
