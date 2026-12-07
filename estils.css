@@ -779,3 +779,22 @@ body.imprimint-quadres #impr-quadres .quadre-full:last-child { break-after: auto
 .ed-hh tr.ed-hh-pendent td { background: #fff4e0; }
 .ed-hh tr.ed-hh-pendent td:last-child { color: #b06d00; font-weight: 700; }
 .ed-hh tr.ed-hh-curt td { background: #fdecea; }
+
+/* Fase 4: blocs fixats i desiderates */
+.ed-bloc.fix { cursor: default; border-style: solid; }
+.ed-cadenat { position: absolute; top: 1px; right: 3px; font-size: 11px; }
+.ed-cel.ed-des-no { background: repeating-linear-gradient(135deg, #fde3e1 0 6px, #fff 6px 12px); border: 1px solid #e8a19c; }
+.ed-cel.ed-des-pref { background: repeating-linear-gradient(135deg, #fff1cc 0 6px, #fff 6px 12px); border: 1px solid #ecc76a; }
+.ed-des { position: absolute; left: 4px; top: 2px; font-size: 10px; font-weight: 700; }
+.ed-graella.mode-dis .ed-bloc, .ed-graella.mode-dis .ed-fixa { pointer-events: none; opacity: .35; }
+.ed-graella.mode-dis .ed-cel { z-index: 3; cursor: crosshair; }
+.ed-dispo.actiu { border: 2px solid #d9534f; }
+.ed-dispo-qui { display: flex; gap: 6px; align-items: center; margin: 8px 0 6px; font-weight: 600; font-size: 12.5px; }
+.ed-dispo-nivell { display: flex; gap: 6px; flex-wrap: wrap; }
+.ed-dispo-b { border: 1px solid var(--vora); background: #fff; border-radius: 16px; padding: 3px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+.ed-dispo-b.no.actiu { background: #fde3e1; border-color: #d9534f; font-weight: 700; }
+.ed-dispo-b.pref.actiu { background: #fff1cc; border-color: #e0a23b; font-weight: 700; }
+.ed-dispo-llista { list-style: none; padding: 0; margin: 6px 0 0; font-size: 12px; }
+.ed-dispo-llista li { display: flex; justify-content: space-between; align-items: center; padding: 2px 6px; border-radius: 4px; margin: 2px 0; }
+.ed-dispo-llista li.no { background: #fdecea; } .ed-dispo-llista li.pref { background: #fff4e0; }
+.ed-dispo-x { border: 0; background: none; cursor: pointer; color: var(--suau); }

@@ -329,13 +329,14 @@ var ACCIONS = {
       // 2. Escriure
       canvis.forEach(function (c) {
         var r = fila[String(c.id)], actual = filaObjecte_(cap, valors[r]), abans = [], despres = [];
-        ['Dia', 'Inici', 'Final', 'Espais 1', 'Espais 2', 'Franja compartida'].forEach(function (k) {
+        ['Dia', 'Inici', 'Final', 'Espais 1', 'Espais 2', 'Franja compartida', 'Fix'].forEach(function (k) {
           if (!(k in c)) return;
           var j = cap.indexOf(k); if (j < 0) return;
-          var v = k === 'Franja compartida' ? c[k] === true : String(c[k] == null ? '' : c[k]);
+          var esBool = k === 'Franja compartida' || k === 'Fix';
+          var v = esBool ? c[k] === true : String(c[k] == null ? '' : c[k]);
           if (iguals_(valors[r][j], v)) return;
           var rg = sh.getRange(r + 1, j + 1);
-          if (k !== 'Franja compartida') rg.setNumberFormat('@');
+          if (!esBool) rg.setNumberFormat('@'); else rg.setNumberFormat('General');
           rg.setValue(v);
           abans.push(k + ': ' + mostra_(valors[r][j])); despres.push(k + ': ' + mostra_(v));
         });
@@ -350,6 +351,68 @@ var ACCIONS = {
       registres.forEach(function (x) { registrar_.apply(null, x); });
     }
     return { blocs: resultat };
+  },
+
+  /**
+   * Desiderates (pestanya Disponibilitat) des de l'editor d'horaris.
+   * params: { canvis: [{ id?, Tipus, Element, Dia, Inici, Final, Nivell, Motiu? } | { id, esborra: true }] }
+   * Sense id = fila nova. Esborrar = treure la fila (és una preferència, no cal guardar-la).
+   * Retorna { pestanya } amb totes les files, per substituir-la a l'app.
+   */
+  desaDisponibilitat: function (u, p) {
+    if (!potHoraris_(u)) throw errorPublic_('No tens permís per modificar els horaris.', 'permis');
+    var canvis = p.canvis || [], registres = [];
+    var lock = LockService.getDocumentLock();
+    lock.waitLock(30000);
+    try {
+      var sh = full_('Disponibilitat'), valors = sh.getDataRange().getValues(), cap = capcalera_(valors), iId = cap.indexOf('ID');
+      var fila = {}, existents = {};
+      for (var i = 1; i < valors.length; i++) { fila[String(valors[i][iId])] = i; existents[String(valors[i][iId])] = true; }
+      canvis.forEach(function (c) {
+        if (c.esborra) return;
+        if (LLISTES['Tipus de disponibilitat'].indexOf(c.Tipus) < 0) throw errorPublic_('Tipus no vàlid: ' + c.Tipus, 'valor');
+        if (LLISTES['Nivell de disponibilitat'].indexOf(c.Nivell) < 0) throw errorPublic_('Nivell no vàlid: ' + c.Nivell, 'valor');
+        if (LLISTES['Dia'].indexOf(c.Dia) < 0) throw errorPublic_('Dia no vàlid: ' + c.Dia, 'valor');
+        ['Inici', 'Final'].forEach(function (k) { if (!/^\d{1,2}:\d{2}$/.test(String(c[k] || ''))) throw errorPublic_(k + ' no vàlid: ' + c[k], 'valor'); });
+        if (!net(c.Element)) throw errorPublic_('Falta l\'element (docent, grup o aula).', 'valor');
+      });
+      // Esborrats: de baix a dalt perquè no es moguin les files
+      var aEsborrar = canvis.filter(function (c) { return c.esborra && fila[String(c.id)] !== undefined; })
+        .map(function (c) { return fila[String(c.id)]; }).sort(function (a, b) { return b - a; });
+      aEsborrar.forEach(function (r) {
+        var o = filaObjecte_(cap, valors[r]);
+        sh.deleteRow(r + 1);
+        registres.push([u, 'Disponibilitat esborrada', 'Disponibilitat', o.ID, [o.Tipus, o.Element, o.Dia, mostra_(o.Inici) + '–' + mostra_(o.Final), o.Nivell].join(' · '), '']);
+      });
+      if (aEsborrar.length) { valors = sh.getDataRange().getValues(); fila = {}; for (var j = 1; j < valors.length; j++) fila[String(valors[j][iId])] = j; }
+      canvis.forEach(function (c) {
+        if (c.esborra) return;
+        var r = c.id ? fila[String(c.id)] : undefined;
+        if (r !== undefined) {
+          var jN = cap.indexOf('Nivell'), jM = cap.indexOf('Motiu');
+          sh.getRange(r + 1, jN + 1).setValue(c.Nivell);
+          if (jM >= 0 && 'Motiu' in c) sh.getRange(r + 1, jM + 1).setValue(net(c.Motiu));
+          var act = filaObjecte_(cap, valors[r]);
+          marcaControl_(sh, cap, r + 1, u, (Number(act['Versió']) || 0) + 1);
+          registres.push([u, 'Disponibilitat modificada', 'Disponibilitat', c.id, act.Nivell, c.Nivell]);
+          return;
+        }
+        var id = idAutomatic_('Disponibilitat', {}, existents); existents[id] = true;
+        var nova = cap.map(function (col) {
+          return ({ 'ID': id, 'Actiu': true, 'Tipus': c.Tipus, 'Element': net(c.Element), 'Dia': c.Dia, 'Inici': String(c.Inici), 'Final': String(c.Final),
+            'Nivell': c.Nivell, 'Motiu': net(c.Motiu || ''), 'Darrera modificació': new Date(), 'Modificat per': u.real || u.email, 'Versió': 1 })[col];
+        });
+        var n = sh.getLastRow() + 1;
+        sh.getRange(n, cap.indexOf('Inici') + 1, 1, 2).setNumberFormat('@');
+        sh.getRange(n, 1, 1, nova.length).setValues([nova.map(function (v) { return v === undefined ? '' : v; })]);
+        registres.push([u, 'Disponibilitat nova', 'Disponibilitat', id, '', [c.Tipus, c.Element, c.Dia, c.Inici + '–' + c.Final, c.Nivell].join(' · ')]);
+      });
+      SpreadsheetApp.flush();
+    } finally {
+      lock.releaseLock();
+      registres.forEach(function (x) { registrar_.apply(null, x); });
+    }
+    return { pestanya: dadesPestanya_(u, 'Disponibilitat', false) };
   },
 
   /**
@@ -636,7 +699,7 @@ var ACCIONS = {
 
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
-var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-' };
+var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-' };
 
 /** Pestanyes que l'equip directiu també pot modificar des de l'app (Fase 3). */
 var PESTANYES_EQUIP_DIRECTIU = ['Professorat', 'Professorat no actiu', 'Càrrecs'];
@@ -1127,7 +1190,7 @@ function pestanyesVisibles_(u) {
   // Professorat: de moment, només les dades de referència i la seva fitxa
   return ['Configuració', 'Departaments', 'Especialitats', 'Ensenyaments', 'Cicles', 'Grups', 'Mòduls', 'Matèries ESO', 'Matèries Batxillerat',
     'Franges horàries', 'Mòduls per grup', 'Espais', 'Professorat',
-    'Blocs', 'Càrrecs', 'Reunions', 'Altres sessions'];
+    'Blocs', 'Càrrecs', 'Reunions', 'Altres sessions', 'Disponibilitat'];
 }
 
 function potVeureColumna_(u, nomPestanya, col) {

@@ -36,7 +36,9 @@ var LLISTES = {
   'Tipus d\'espai': ['Taller', 'Aula de teoria', 'Laboratori', 'Altres'],
   'Rol': ['Administrador', 'Equip directiu', 'Coordinació', 'Cap de departament'],
   'Torn': ['Matí', 'Tarda'],
-  'Dia': ['Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres']
+  'Dia': ['Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres'],
+  'Tipus de disponibilitat': ['Docent', 'Grup', 'Aula'],
+  'Nivell de disponibilitat': ['No disponible', 'Preferible no']
 };
 
 /** Pestanyes on es busquen les matèries d'un grup: FP (Mòduls) i ESO / Batxillerat. */
@@ -170,7 +172,18 @@ var ESQUEMA = {
     { nom: 'Dia', tipus: 'text', llista: 'Dia' },
     { nom: 'Inici', tipus: 'text' },
     { nom: 'Final', tipus: 'text' },
-    { nom: 'Franja compartida', tipus: 'bool' }
+    { nom: 'Franja compartida', tipus: 'bool' },
+    { nom: 'Fix', tipus: 'bool' }
+  ]},
+  // Desiderates: franges en què un docent, un grup o una aula no està disponible o és preferible no posar-hi res
+  'Disponibilitat': { comunes: true, cols: [
+    { nom: 'Tipus', tipus: 'text', llista: 'Tipus de disponibilitat' },
+    { nom: 'Element', tipus: 'text' },
+    { nom: 'Dia', tipus: 'text', llista: 'Dia' },
+    { nom: 'Inici', tipus: 'text' },
+    { nom: 'Final', tipus: 'text' },
+    { nom: 'Nivell', tipus: 'text', llista: 'Nivell de disponibilitat' },
+    { nom: 'Motiu', tipus: 'text' }
   ]},
   'Matèries ESO': { comunes: true, colsDe: 'Mòduls' },
   'Matèries Batxillerat': { comunes: true, colsDe: 'Mòduls' },
