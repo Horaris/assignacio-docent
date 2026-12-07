@@ -730,3 +730,9 @@ body.imprimint-quadres #impr-quadres .quadre-full:last-child { break-after: auto
 .cp-ple { height: 100%; width: 0; border-radius: 6px; background: linear-gradient(90deg, #3b6fb0, #1f3a5f); transition: width .12s linear; }
 .cp-pct { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 3.5em; text-align: right; }
 .carregant-progres[hidden] { display: none; }
+
+/* Logotip GHO al centre de la barra de dalt */
+.barra { position: relative; }
+.logo-gho { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); height: 44px; width: auto; pointer-events: none; }
+@media (max-width: 1100px) { .logo-gho { display: none; } }
+@media print { .logo-gho { display: none; } }
