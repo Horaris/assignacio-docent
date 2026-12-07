@@ -721,3 +721,10 @@ body.imprimint-quadres #impr-quadres .quadre-full:last-child { break-after: auto
 .ed-form-hora label { display: flex; gap: 6px; align-items: center; font-weight: 600; }
 .ed-err { color: var(--vermell); margin: 0; width: 100%; min-height: 1em; }
 .qr-nota { margin: 8px 0 0; font-size: 12px; color: var(--suau, #555); }
+
+/* Barra de progrés de la càrrega */
+.carregant-progres { display: flex; align-items: center; gap: 10px; width: min(360px, 80vw); margin-top: 6px; }
+.cp-barra { flex: 1; height: 10px; border-radius: 6px; background: rgba(31, 58, 95, .15); overflow: hidden; }
+.cp-ple { height: 100%; width: 0; border-radius: 6px; background: linear-gradient(90deg, #3b6fb0, #1f3a5f); transition: width .12s linear; }
+.cp-pct { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 3.5em; text-align: right; }
+.carregant-progres[hidden] { display: none; }
