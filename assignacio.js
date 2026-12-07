@@ -14,6 +14,13 @@
   function perId(nom) { var o = {}; files(nom).forEach(function (f) { o[String(f.ID)] = f; }); return o; }
   function num(x) { var n = Number(String(x == null ? '' : x).replace(',', '.')); return isNaN(n) ? 0 : n; }
   function fmt(n) { return (Math.round(n * 100) / 100).toString().replace('.', ','); }
+  /** Hores en hores i minuts: 17,3 → "17 h 18 min"; 18 → "18 h"; 0,5 → "30 min". */
+  function fmtHM(n) {
+    n = Number(n) || 0;
+    var neg = n < 0, m = Math.round(Math.abs(n) * 60), h = Math.floor(m / 60), r = m % 60;
+    var t = h && r ? h + ' h ' + r + ' min' : h ? h + ' h' : r + ' min';
+    return (neg ? '−' : '') + (m ? t : '0 h');
+  }
   function config() {
     var c = {};
     files('Configuració').forEach(function (f) { c[f.ID] = f.Valor; });
@@ -32,9 +39,10 @@
     return i % 30 === 0 && f % 30 === 0 ? 60 : 55;
   }
   /** Hores que el bloc compta per al docent: al matí pels minuts reals; a la tarda, segons l'opció de Configuració. */
-  function horesDocent(b, cfg) {
+  function horesDocent(b, cfg, esoBat) {
     var d = num(b.Durada);
     if (esTarda(b) && sessio55(cfg)) return d;
+    if (esoBat && minutsSessio(b) === 55) return d;          // professorat d'ESO i Batxillerat: 55 min = 60 min
     return Math.round(d * minutsSessio(b) / 60 * 100) / 100;
   }
 
@@ -47,12 +55,21 @@
     return !/^G/i.test(c) && (t === 'Pla lector' || /^PL-/i.test(c));
   }
   /** Hores d'una sessió d'"Altres sessions" (mateix criteri que els blocs: matí pels minuts reals, tarda segons l'opció). */
-  function horesSessio(s, cfg) {
+  function horesSessio(s, cfg, esoBat) {
     var i = minutsDe(s.Inici), f = minutsDe(s.Final);
     if (i == null || f == null || f <= i) return 0;
     if (f - i <= 35) return 0.5;
-    if (i >= INICI_TARDA && sessio55(cfg)) return 1;
+    if (i >= INICI_TARDA && sessio55(cfg)) return Math.max(1, Math.round((f - i) / 55));
+    if (esoBat && (f - i) % 55 === 0) return (f - i) / 55;    // professorat d'ESO i Batxillerat: 55 min (o múltiples) = 60 min (o múltiples)
     return Math.round((f - i) / 60 * 100) / 100;
+  }
+
+  /** Acrònims del professorat d'ESO i Batxillerat (departaments de Configuració: departaments_eso_bat). */
+  var ESO_BAT = {};
+  function esoBatDe(cfg) {
+    var deps = String((cfg || config()).departaments_eso_bat || 'ORI; LLN; LLE; STM; EXP; SIF').split(/[;,\s]+/).filter(Boolean), m = {};
+    files('Professorat').forEach(function (f) { if (deps.indexOf(String(f.Departament || '')) >= 0) m[String(f['Acrònim'] || '')] = true; });
+    return m;
   }
 
   /** Índexs que es recalculen cada vegada que es pinta. */
@@ -110,13 +127,15 @@
       // Hores de la reunió de departament / equip docent: les de la pestanya Reunions (2 h; PFI 1 h) o, si no n'hi ha, les de Configuració.
       if (d.jornada > 0 && r) { d.reunio = num(r.Hores) || num(cfg.durada_reunio || 2); d.reunioId = r.ID; }
     });
+    ESO_BAT = esoBatDe(cfg);
+    Object.keys(docents).forEach(function (a) { docents[a].esoBat = !!ESO_BAT[a]; });
     var blocs = files('Blocs');
     blocs.forEach(function (b) {
       var dep = depDe[b.Grup + '|' + b['Mòdul']] || '?';
-      var hd = horesDocent(b, cfg);
       [b['Docent 1'], b['Docent 2']].forEach(function (a) {
         var d = docents[String(a || '')];
         if (!d) return;
+        var hd = horesDocent(b, cfg, d.esoBat);
         d.classes += hd;
         d.perDep[dep] = (d.perDep[dep] || 0) + hd;
       });
@@ -131,13 +150,13 @@
     });
     Object.keys(perDocent).forEach(function (a) {
       var d = docents[a];
-      clustersCompartits(perDocent[a], function (b) { return horesDocent(b, cfg); }).forEach(function (c) {
+      clustersCompartits(perDocent[a], function (b) { return horesDocent(b, cfg, d.esoBat); }).forEach(function (c) {
         var exces = c.suma - c.hores;
         if (exces <= 0.001) return;
         d.classes -= exces;
         c.blocs.forEach(function (b) {
           var dep = depDe[b.Grup + '|' + b['Mòdul']] || '?';
-          d.perDep[dep] = (d.perDep[dep] || 0) - exces * horesDocent(b, cfg) / c.suma;
+          d.perDep[dep] = (d.perDep[dep] || 0) - exces * horesDocent(b, cfg, d.esoBat) / c.suma;
         });
         d.franjesCompartides = (d.franjesCompartides || 0) + exces;
       });
@@ -147,8 +166,8 @@
     files('Altres sessions').forEach(function (s) {
       var d = docents[String(s.Docent || '')];
       if (!d) return;
-      if (esTutoria(s)) { var h = horesSessio(s, cfg); d.tutoria = (d.tutoria || 0) + h; d.cLect += h; }
-      else if (esPlaLector(s)) { var p = horesSessio(s, cfg); d.plaLector = (d.plaLector || 0) + p; d.cLect += p; }
+      if (esTutoria(s)) { var h = horesSessio(s, cfg, d.esoBat); d.tutoria = (d.tutoria || 0) + h; d.cLect += h; }
+      else if (esPlaLector(s)) { var p = horesSessio(s, cfg, d.esoBat); d.plaLector = (d.plaLector || 0) + p; d.cLect += p; }
     });
     // Proposta de reducció de 55+ (la decisió final és la columna "Aplica reducció 55+", que tria l'administració)
     var inici = String(cfg.data_inici_curs || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -967,7 +986,9 @@
     pinta: pinta,
     context: function () { A = window.App; return context(); },
     clustersCompartits: clustersCompartits, horesCadena: horesCadena, tipusCarrec: tipusCarrec,
-    horesDocent: function (b) { A = window.App; return horesDocent(b); }, horesSessio: function (x) { A = window.App; return horesSessio(x); }, sessio55: function () { A = window.App; return sessio55(); },
+    horesDocent: function (b, acr) { A = window.App; return horesDocent(b, null, !!ESO_BAT[acr]); },
+    horesSessio: function (x, acr) { A = window.App; return horesSessio(x, null, !!ESO_BAT[acr]); },
+    fmtHM: fmtHM, sessio55: function () { A = window.App; return sessio55(); },
     progres: function (on, text) { A = window.App; progres(on, text); },
     depActual: function () { return vista.dep; },
     departaments: function () { A = window.App; return departamentsVisibles(context()); },

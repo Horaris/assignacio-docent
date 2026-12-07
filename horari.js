@@ -9,6 +9,7 @@
   function files(nom) { var t = A.estat.pestanyes[nom]; return t ? t.files.filter(function (f) { return f.Actiu !== false; }) : []; }
   function num(x) { var n = Number(String(x == null ? '' : x).replace(',', '.')); return isNaN(n) ? 0 : n; }
   function fmt(n) { return (Math.round(n * 100) / 100).toString().replace('.', ','); }
+  function hm(n) { return window.Assignacio.fmtHM(n); }
 
   var DIES = ['Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres'];
   var PX_MIN = 1.25;                       // alçada (px) per minut
@@ -84,7 +85,7 @@
         tipus: 'Classe', id: b.ID, dia: b.Dia, ini: minuts(b.Inici), fi: minuts(b.Final),
         codi: String(codi || ''), nom: m ? m.Nom : '', grup: String(b.Grup || ''), espais: String(espais || ''),
         modalitat: b.Modalitat || 'Sol', amb: b.Modalitat === 'Sol' ? '' : String((es2 ? b['Docent 1'] : b['Docent 2']) || ''),
-        durada: window.Assignacio.horesDocent(b), clauColor: String(b.Grup) + '|' + codi, compartida: b['Franja compartida'] === true
+        durada: window.Assignacio.horesDocent(b, acr), clauColor: String(b.Grup) + '|' + codi, compartida: b['Franja compartida'] === true
       });
     });
     files('Altres sessions').forEach(function (s) {
@@ -93,7 +94,7 @@
       llista.push({
         tipus: tipusDe(s), id: s.ID, dia: s.Dia, ini: ini, fi: fi,
         codi: String(s.Codi || ''), nom: String(s.Nom || ''), grup: String(s.Grup || ''), espais: String(s.Espai || ''),
-        durada: window.Assignacio.horesSessio(s)
+        durada: window.Assignacio.horesSessio(s, acr)
       });
     });
     return llista;
@@ -356,12 +357,12 @@
         el('div', { class: 'horari-dep', text: [gr.Cicle, gr.Torn, nomsTutors.length ? 'Tutoria: ' + nomsTutors.join(', ') : ''].filter(Boolean).join(' · ') })
       ]),
       el('div', { class: 'horari-lectives ok' }, [
-        el('div', { class: 'hl-valor' }, [el('strong', { text: fmt(h.classe + h.tutoria) }), el('span', { text: ' h' })]),
+        el('div', { class: 'hl-valor' }, [el('strong', { text: hm(h.classe + h.tutoria) })]),
         el('div', { class: 'hl-text', text: 'Hores de classe setmanals' }),
-        el('div', { class: 'hl-detall', text: 'Matèries ' + fmt(h.classe) + ' h' + (h.tutoria ? ' + tutoria ' + fmt(h.tutoria) + ' h' : '') })
+        el('div', { class: 'hl-detall', text: 'Matèries ' + hm(h.classe) + (h.tutoria ? ' + tutoria ' + hm(h.tutoria) : '') })
       ]),
       el('div', { class: 'horari-resum' }, [
-        h.lector ? resum(fmt(h.lector) + ' h', 'pla lector', TIPUS['Pla lector']) : null,
+        h.lector ? resum(hm(h.lector), 'pla lector', TIPUS['Pla lector']) : null,
         resum(String(docents.length), docents.length === 1 ? 'docent' : 'docents', TIPUS['Càrrec o dedicació'])
       ])
     ]));
@@ -391,7 +392,7 @@
       var o = perCodi[codi] || (perCodi[codi] = { codi: codi, tipus: t, nom: netejaNom(String(x.Nom || ''), codi), sessions: [], docents: {}, hores: 0 });
       o.sessions.push(x);
       if (x.Docent) o.docents[String(x.Docent)] = true;
-      o.hores += window.Assignacio.horesSessio(x);
+      o.hores += window.Assignacio.horesSessio(x, String(x.Docent || ''));
     });
     var codis = Object.keys(perCodi).sort(function (x, y) { return x.localeCompare(y, 'ca'); });
     var colors = {}, marcats = codis.filter(function (c) { return st.marcats[c]; });
@@ -647,31 +648,31 @@
         el('div', { class: 'horari-dep', text: [d.dep, d.jornada ? 'jornada ' + fmt(d.jornada) : ''].filter(Boolean).join(' · ') })
       ]),
       el('div', { class: 'horari-lectives ' + estatLect }, [
-        el('div', { class: 'hl-valor' }, [el('strong', { text: fmt(lectives) }), el('span', { text: ' / ' + fmt(d.lect) + ' h' })]),
+        el('div', { class: 'hl-valor' }, [el('strong', { text: hm(lectives) }), el('span', { text: ' / ' + hm(d.lect) })]),
         el('div', { class: 'hl-text', text: 'Hores lectives' }),
-        el('div', { class: 'hl-detall', text: ['Classes ' + fmt(hores.classe) + ' h', hores.tutoria ? 'tutoria ' + fmt(hores.tutoria) + ' h' : '',
-          hores.plaLector ? 'pla lector ' + fmt(hores.plaLector) + ' h' : '', hores.dedLect ? 'dedicacions ' + fmt(hores.dedLect) + ' h' : ''].filter(Boolean).join(' + ') })
+        el('div', { class: 'hl-detall', text: ['Classes ' + hm(hores.classe), hores.tutoria ? 'tutoria ' + hm(hores.tutoria) : '',
+          hores.plaLector ? 'pla lector ' + hm(hores.plaLector) : '', hores.dedLect ? 'dedicacions ' + hm(hores.dedLect) : ''].filter(Boolean).join(' + ') })
       ]),
       el('div', { class: 'horari-suma' }, [el('span', { text: '+' })]),
       el('div', { class: 'horari-lectives dedicacio' }, [
-        el('div', { class: 'hl-valor' }, [el('strong', { text: fmt(dedicacio) }), el('span', { text: ' h' })]),
+        el('div', { class: 'hl-valor' }, [el('strong', { text: hm(dedicacio) })]),
         el('div', { class: 'hl-text', text: 'Hores de dedicació' }),
-        el('div', { class: 'hl-detall', text: ['Guàrdies ' + fmt(hores.guardia) + ' h', 'reunions ' + fmt(hores.reunio) + ' h',
-          hores.carrec ? 'dedicacions ' + fmt(hores.carrec) + ' h' : '', hores.altres ? 'altres ' + fmt(hores.altres) + ' h' : ''].filter(Boolean).join(' + ') })
+        el('div', { class: 'hl-detall', text: ['Guàrdies ' + hm(hores.guardia), 'reunions ' + hm(hores.reunio),
+          hores.carrec ? 'dedicacions ' + hm(hores.carrec) : '', hores.altres ? 'altres ' + hm(hores.altres) : ''].filter(Boolean).join(' + ') })
       ]),
       el('div', { class: 'horari-suma' }, [el('span', { text: '=' })]),
       el('div', { class: 'horari-lectives ' + estatTotal, title: 'Horari fix: lectives + dedicació. Jornada completa = 24 h (equip directiu 30 h; 22 h amb reducció 55+, 18 h a 0,75, 12 h a mitja jornada).' }, [
-        el('div', { class: 'hl-valor' }, [el('strong', { text: fmt(total) }), el('span', { text: ' / ' + fmt(d.fix) + ' h' })]),
+        el('div', { class: 'hl-valor' }, [el('strong', { text: hm(total) }), el('span', { text: ' / ' + hm(d.fix) })]),
         el('div', { class: 'hl-text', text: 'Total horari fix' }),
-        el('div', { class: 'hl-detall', text: estatTotal === 'ok' ? 'Quadra' : estatTotal === 'falta' ? 'Falten ' + fmt(d.fix - total) + ' h' : 'Sobren ' + fmt(total - d.fix) + ' h' })
+        el('div', { class: 'hl-detall', text: estatTotal === 'ok' ? 'Quadra' : estatTotal === 'falta' ? 'Falten ' + hm(d.fix - total) : 'Sobren ' + hm(total - d.fix) })
       ]),
       el('div', { class: 'horari-resum' }, [
-        resum(fmt(hores.guardia) + ' h', 'guàrdia', TIPUS['Guàrdia']),
-        resum(fmt(hores.reunio) + ' h', 'reunions', TIPUS['Reunió']),
-        hores.dedLect ? resum(fmt(hores.dedLect) + ' h', 'dedicacions lectives', TIPUS['Dedicació lectiva']) : null,
-        hores.carrec ? resum(fmt(hores.carrec) + ' h', 'dedicacions no lectives', TIPUS['Càrrec o dedicació']) : null,
-        hores.plaLector ? resum(fmt(hores.plaLector) + ' h', 'pla lector', TIPUS['Pla lector']) : null,
-        hores.altres ? resum(fmt(hores.altres) + ' h', 'altres', TIPUS['Altres']) : null
+        resum(hm(hores.guardia), 'guàrdia', TIPUS['Guàrdia']),
+        resum(hm(hores.reunio), 'reunions', TIPUS['Reunió']),
+        hores.dedLect ? resum(hm(hores.dedLect), 'dedicacions lectives', TIPUS['Dedicació lectiva']) : null,
+        hores.carrec ? resum(hm(hores.carrec), 'dedicacions no lectives', TIPUS['Càrrec o dedicació']) : null,
+        hores.plaLector ? resum(hm(hores.plaLector), 'pla lector', TIPUS['Pla lector']) : null,
+        hores.altres ? resum(hm(hores.altres), 'altres', TIPUS['Altres']) : null
       ])
     ]));
 
@@ -829,7 +830,7 @@
     var cfg = ctx.cfg || {};
     function cel(v, ref) {
       if (ref === null) return el('td', { class: 'qr-gris', colspan: '2' });
-      return [el('td', { class: 'qr-num', text: ref === '' ? '' : '(' + ref + ')' }), el('td', { class: 'qr-val', text: v ? fmt(v) : '' })];
+      return [el('td', { class: 'qr-num', text: ref === '' ? '' : '(' + ref + ')' }), el('td', { class: 'qr-val', text: v ? hm(v) : '' })];
     }
     function fila(def) {
       var o = q.files[def[0]] || { L: 0, A: 0 };
@@ -847,7 +848,7 @@
       (QUADRE_DRE[i] ? fila(QUADRE_DRE[i]) : [el('td', { colspan: '6', class: 'qr-buida' })]).forEach(function (x) { tr.appendChild(x); });
       cos.appendChild(tr);
     }
-    var reduccio = d.reduccio55 ? 'Reducció 55+ (' + fmt(num(cfg.jornada_1_lectives) - num(cfg.reduccio55_lectives)) + ' h lectives menys)'
+    var reduccio = d.reduccio55 ? 'Reducció 55+ (' + hm(num(cfg.jornada_1_lectives) - num(cfg.reduccio55_lectives)) + ' lectives menys)'
       : d.jornada && d.jornada < 1 ? 'Jornada de ' + fmt(d.jornada) : '';
     var estat = Math.abs(q.totL + q.totA - d.fix) < 0.01 ? 'ok' : q.totL + q.totA < d.fix ? 'falta' : 'passa';
     cos.appendChild(el('tr', { class: 'qr-peu' }, [
@@ -855,8 +856,8 @@
       el('td', { colspan: '2', class: 'qr-val', text: reduccio }),
       el('td', { class: 'qr-sep' }),
       el('td', { colspan: '2', class: 'qr-total-et', text: 'TOTAL' }),
-      el('td', { colspan: '2', class: 'qr-val qr-total', text: fmt(q.totL) }),
-      el('td', { colspan: '2', class: 'qr-val qr-total', text: fmt(q.totA) })
+      el('td', { colspan: '2', class: 'qr-val qr-total', text: hm(q.totL) }),
+      el('td', { colspan: '2', class: 'qr-val qr-total', text: hm(q.totA) })
     ]));
     var cap = el('thead', {}, [
       el('tr', {}, [el('th', { colspan: '13', class: 'qr-titol', text: 'QUADRE RESUM D\'HORES' })]),
@@ -873,8 +874,8 @@
       el('table', { class: 'quadre-resum' }, [cap, cos]),
       q.reunionsSolapades.length ? el('p', { class: 'qr-nota', text: 'No es compten perquè coincideixen amb una hora lectiva o amb una reunió: ' + q.reunionsSolapades.join(', ') + '.' }) : null,
       el('div', { class: 'qr-comprova ' + estat }, [
-        el('strong', { text: 'Total horari fix: ' + fmt(q.totL) + ' + ' + fmt(q.totA) + ' = ' + fmt(q.totL + q.totA) + ' h' }),
-        ' (ha de ser ' + fmt(d.fix) + ' h: ' + fmt(d.lect) + ' lectives + ' + fmt(d.fix - d.lect) + ' de dedicació' + (d.equipDirectiu ? ', equip directiu' : '') + ')'
+        el('strong', { text: 'Total horari fix: ' + hm(q.totL) + ' + ' + hm(q.totA) + ' = ' + hm(q.totL + q.totA) }),
+        ' (ha de ser ' + hm(d.fix) + ': ' + hm(d.lect) + ' lectives + ' + hm(d.fix - d.lect) + ' de dedicació' + (d.equipDirectiu ? ', equip directiu' : '') + ')'
       ])
     ]);
   }
@@ -1041,7 +1042,7 @@
         mostra,
         el('span', { class: 'llegenda-codi', text: o.codi }),
         el('span', { class: 'llegenda-nom', text: netejaNom(o.nom, o.codi) + (o.grups.length && o.tipus === 'Classe' ? ' — ' + o.grups.join(', ') : '') }),
-        el('span', { class: 'llegenda-h', text: fmt(o.hores) + ' h' })
+        el('span', { class: 'llegenda-h', text: hm(o.hores) })
       ]));
     });
     return sec;

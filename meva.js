@@ -8,6 +8,7 @@
   function files(nom) { var t = A.estat.pestanyes[nom]; return t ? t.files.filter(function (f) { return f.Actiu !== false; }) : []; }
   function num(x) { var n = Number(String(x == null ? '' : x).replace(',', '.')); return isNaN(n) ? 0 : n; }
   function fmt(n) { return (Math.round(n * 100) / 100).toString().replace('.', ','); }
+  function hm(n) { return window.Assignacio.fmtHM(n); }
   function nomesProfessorat() { var r = A.estat.perfil.rols; return r.length === 1 && r[0] === 'Professorat'; }
 
   function pinta() {
@@ -27,10 +28,10 @@
       var cap = el('div', { class: 'cap-dep' }, [
         el('div', { class: 'cap-dep-titol' }, [el('span', { class: 'xip', text: acr }), el('h1', { text: d.nom })]),
         el('div', { class: 'indicadors' }, [
-          indicador(fmt(d.classes) + ' h', 'de classe', 'ok'),
-          indicador(fmt(d.pendL) + ' h', 'lectives per adjudicar', d.pendL < 0 ? 'no' : 'ok'),
-          indicador(fmt(d.guardies) + ' h', 'de guàrdia', d.guardies < 0 ? 'no' : 'ok'),
-          indicador(fmt(d.centreDisp) + ' h', 'puntuals al centre', d.centreDisp < 0 ? 'no' : 'ok')
+          indicador(hm(d.classes), 'de classe', 'ok'),
+          indicador(hm(d.pendL), 'lectives per adjudicar', d.pendL < 0 ? 'no' : 'ok'),
+          indicador(hm(d.guardies), 'de guàrdia', d.guardies < 0 ? 'no' : 'ok'),
+          indicador(hm(d.centreDisp), 'puntuals al centre', d.centreDisp < 0 ? 'no' : 'ok')
         ])
       ]);
       arrel.appendChild(cap);
@@ -61,7 +62,7 @@
         ]));
       });
       if (!blocs.length) cos.appendChild(el('tr', {}, [el('td', { colspan: '7', class: 'buit', text: 'Encara no tens cap bloc de classe assignat (o el departament encara no l\'ha publicat).' })]));
-      else cos.appendChild(el('tr', { class: 'fila-total' }, [el('td', { colspan: '3', text: 'Total' }), el('td', { class: 'n', text: fmt(d.classes) }), el('td', { colspan: '3' })]));
+      else cos.appendChild(el('tr', { class: 'fila-total' }, [el('td', { colspan: '3', text: 'Total' }), el('td', { class: 'n', text: hm(d.classes) }), el('td', { colspan: '3' })]));
       tc.appendChild(cos);
       arrel.appendChild(el('section', { class: 'seccio-meva' }, [el('h2', { text: 'Les meves classes' }), el('div', { class: 'gestio-taula' }, [tc])]));
 
@@ -88,7 +89,7 @@
   }
   function franja(titol, parells) {
     return el('div', { class: 'franja' }, [el('h3', { text: titol })].concat(parells.map(function (p) {
-      return el('div', { class: 'franja-fila' }, [el('span', { text: p[0] }), el('strong', { class: p[1] < 0 ? 'negatiu' : '', text: fmt(p[1]) + ' h' })]);
+      return el('div', { class: 'franja-fila' }, [el('span', { text: p[0] }), el('strong', { class: p[1] < 0 ? 'negatiu' : '', text: hm(p[1]) })]);
     })));
   }
   function avisPublicats(ctx) {
