@@ -217,8 +217,47 @@
   }
 
   /* ================= Pintat ================= */
+  /** Element que s'edita: { tipus: 'Docent' | 'Grup' | 'Aula', element }. */
+  function quiDe(sel) {
+    return sel.tipus === 'edita-grup' ? { tipus: 'Grup', element: sel.grup } : sel.tipus === 'edita-aula' ? { tipus: 'Aula', element: sel.aula } : { tipus: 'Docent', element: sel.acr };
+  }
+  function selDe(q) { return q.tipus === 'Grup' ? { tipus: 'edita-grup', grup: q.element } : q.tipus === 'Aula' ? { tipus: 'edita-aula', aula: q.element } : { tipus: 'edita-docent', acr: q.element }; }
+  function nomEspai(a) { var e = files('Espais').filter(function (x) { return String(x.ID) === String(a); })[0]; return e && e.Nom ? e.Nom : ''; }
+  function titolDe(q) {
+    return q.tipus === 'Grup' ? q.element + ' · ' + (grupInfo(q.element).Nom || '') : q.tipus === 'Aula' ? 'Aula ' + q.element + (nomEspai(q.element) ? ' · ' + nomEspai(q.element) : '') : q.element + ' · ' + nomDocent(q.element);
+  }
+  /** Text secundari d'un bloc segons la vista: al docent, el grup; al grup, els docents; a l'aula, tots dos. */
+  function subBloc(b, sel) {
+    if (sel.tipus === 'edita-grup') return docents(b).join(' / ') + (b.Grup !== sel.grup ? ' · ' + b.Grup : '');
+    if (sel.tipus === 'edita-aula') return b.Grup + ' · ' + docents(b).join(' / ');
+    return b.Grup;
+  }
+  function sessioDe(s, sel) {
+    if (sel.tipus === 'edita-grup') return String(s.Grup) === sel.grup;
+    if (sel.tipus === 'edita-aula') return llista(s.Espai).indexOf(sel.aula) >= 0;
+    return String(s.Docent) === sel.acr;
+  }
+  /** Docents, grups o aules que tenen blocs (i, per a les aules, totes les assignables). */
+  function opcionsEntitat(tipus) {
+    var s = {};
+    blocs().forEach(function (b) {
+      if (tipus === 'Docent') docents(b).forEach(function (a) { s[a] = 1; });
+      else if (tipus === 'Grup') { if (b.Grup) s[String(b.Grup)] = 1; }
+      else espaisDe(b).forEach(function (a) { s[a] = 1; });
+    });
+    if (tipus === 'Aula') files('Espais').forEach(function (e) { if (e['Assignable a classes'] !== false && e.ID) s[String(e.ID)] = 1; });
+    return Object.keys(s).sort(function (a, b) { return a.localeCompare(b, 'ca', { numeric: true }); });
+  }
+  function matinsDe(meus) {
+    var m = {};
+    meus.forEach(function (b) { m[xarxaMati(b)] = true; });
+    if (!Object.keys(m).length) m.fp = true;
+    return ['fp', 'eso'].filter(function (x) { return m[x]; });
+  }
+
   function entitat(sel) {
     var totes = blocs();
+    if (sel.tipus === 'edita-aula') return totes.filter(function (b) { return espaisDe(b).indexOf(sel.aula) >= 0; });
     if (sel.tipus === 'edita-grup') {
       var gs = grupsAlumnes(sel.grup).filter(function (g) { return g === sel.grup || String(g).indexOf('-') < 0; });
       return totes.filter(function (b) { return gs.indexOf(String(b.Grup)) >= 0; });
@@ -229,20 +268,16 @@
   function pinta(arrel, ctx, sel) {
     A = window.App;
     CACHE_G = null;
-    var clau = sel.tipus + '|' + (sel.tipus === 'edita-grup' ? sel.grup : sel.acr);
+    var clau = sel.tipus + '|' + quiDe(sel).element;
     if (E.clau !== clau) { E.sel = null; E.selS = null; E.clau = clau; E.disQui = null; }
-    if (!E.disQui) E.disQui = sel.tipus === 'edita-grup' ? { tipus: 'Grup', element: sel.grup } : { tipus: 'Docent', element: sel.acr };   // en canviar de docent o grup, es deixa de triar
+    if (!E.disQui) E.disQui = quiDe(sel);   // en canviar de docent o grup, es deixa de triar
     E.vista = { arrel: arrel, ctx: ctx, sel: sel };
     if (!A.estat.pestanyes.Blocs) { arrel.appendChild(el('p', { class: 'avis avis-alerta', text: 'No hi ha la pestanya Blocs.' })); return; }
-    if (sel.tipus === 'edita-grup' && !sel.grup) { arrel.appendChild(el('p', { class: 'avis avis-info', text: 'Tria un grup.' })); return; }
-    if (sel.tipus !== 'edita-grup' && !sel.acr) { arrel.appendChild(el('p', { class: 'avis avis-info', text: 'Tria un docent.' })); return; }
+    if (!quiDe(sel).element) { arrel.appendChild(el('p', { class: 'avis avis-info', text: 'Tria ' + ({ Grup: 'un grup', Aula: 'una aula', Docent: 'un docent' })[quiDe(sel).tipus] + '.' })); return; }
 
     var meus = entitat(sel);
     var ambHora = meus.filter(teHora), safata = meus.filter(function (b) { return !teHora(b); });
-    var matins = {};
-    meus.forEach(function (b) { matins[xarxaMati(b)] = true; });
-    if (!Object.keys(matins).length) matins.fp = true;
-    var M = ['fp', 'eso'].filter(function (x) { return matins[x]; });
+    var M = matinsDe(meus);
 
     var cont = el('div', { class: 'ed-disposicio' });
     arrel.appendChild(cont);
@@ -252,7 +287,7 @@
     cont.appendChild(dreta);
 
     // Capçalera
-    var titol = sel.tipus === 'edita-grup' ? sel.grup + ' · ' + (grupInfo(sel.grup).Nom || '') : sel.acr + ' · ' + nomDocent(sel.acr);
+    var titol = titolDe(quiDe(sel));
     esquerra.appendChild(el('div', { class: 'horari-titol' }, [
       el('div', {}, [el('h2', { text: titol }),
         el('div', { class: 'horari-dep', text: 'Arrossega els blocs per canviar-los d\'hora, o deixa\'ls a la safata. També pots clicar un bloc i després la franja on el vols. Les caselles es pinten segons els conflictes. Clica una guàrdia, dedicació o reunió (ratllades en gris) per esborrar-la o canviar-la de dia o d\'hora.' })]),
@@ -263,6 +298,7 @@
     ]));
 
     esquerra.appendChild(graella(sel, ambHora, M));
+    esquerra.appendChild(vistaDoble(sel));
     pintaPanell(dreta, sel, meus, safata);
   }
 
@@ -272,7 +308,51 @@
     return (A.estat.directori || {})[a] || a;
   }
 
-  function graella(sel, ambHora, M) {
+  /**
+   * Vista doble (com a Untis): a sota, l'horari d'un altre docent, grup o aula. Per defecte segueix el bloc triat
+   * (al docent, el seu grup; al grup, el seu docent; a l'aula, el grup). Els blocs es poden moure en totes dues graelles.
+   */
+  function vistaDoble(sel) {
+    var cont = el('div', { class: 'ed-doble' + (E.doble ? ' oberta' : '') });
+    var barra = el('div', { class: 'ed-doble-barra' });
+    cont.appendChild(barra);
+    barra.appendChild(boto(E.doble ? '✕ Tanca la vista doble' : '🪟 Vista doble', E.doble ? 'boto-secundari boto-petit' : 'boto-petit', function () { E.doble = !E.doble; repinta(); },
+      'Mostra a sota l\'horari d\'un altre docent, grup o aula per moure blocs veient-los tots dos alhora'));
+    if (!E.doble) { barra.appendChild(el('span', { class: 'ajuda', text: 'Veu alhora l\'horari del grup (o del docent, o de l\'aula) del bloc que triïs.' })); return cont; }
+    var q = quiDe(sel);
+    if (E.segueix !== false && E.sel) {
+      var b = bloc(E.sel);
+      if (b) E.parella = q.tipus === 'Grup' ? (docents(b)[0] ? { tipus: 'Docent', element: docents(b)[0] } : E.parella) : { tipus: 'Grup', element: String(b.Grup) };
+    }
+    if (!E.parella || !E.parella.element) {
+      var t0 = q.tipus === 'Grup' ? 'Docent' : 'Grup', meus = entitat(sel);
+      var e0 = meus.length ? (t0 === 'Grup' ? String(meus[0].Grup) : docents(meus[0])[0]) : null;
+      E.parella = { tipus: t0, element: e0 || opcionsEntitat(t0)[0] };
+    }
+    var st = el('select', { 'aria-label': 'Tipus' }, ['Docent', 'Grup', 'Aula'].map(function (t) {
+      var o = el('option', { value: t, text: t }); if (t === E.parella.tipus) o.selected = true; return o;
+    }));
+    st.addEventListener('change', function () { E.parella = { tipus: st.value, element: opcionsEntitat(st.value)[0] }; E.segueix = false; repinta(); });
+    var ops = opcionsEntitat(E.parella.tipus);
+    if (ops.indexOf(E.parella.element) < 0) ops.unshift(E.parella.element);
+    var se = el('select', { 'aria-label': 'Element' }, ops.map(function (a) {
+      var o = el('option', { value: a, text: E.parella.tipus === 'Docent' ? a + ' · ' + nomDocent(a) : E.parella.tipus === 'Grup' ? a + (grupInfo(a).Nom ? ' · ' + grupInfo(a).Nom : '') : a + (nomEspai(a) ? ' · ' + nomEspai(a) : '') });
+      if (a === E.parella.element) o.selected = true; return o;
+    }));
+    se.addEventListener('change', function () { E.parella = { tipus: E.parella.tipus, element: se.value }; E.segueix = false; repinta(); });
+    var ch = el('input', { type: 'checkbox' }); ch.checked = E.segueix !== false;
+    ch.addEventListener('change', function () { E.segueix = ch.checked; repinta(); });
+    barra.appendChild(el('span', { class: 'ed-doble-tria' }, [st, se]));
+    barra.appendChild(el('label', { class: 'ed-doble-segueix', title: 'En triar un bloc, a sota surt el seu grup (o el seu docent)' }, [ch, ' Segueix el bloc triat']));
+    var sel2 = selDe(E.parella), meus2 = entitat(sel2);
+    var pendents = meus2.filter(function (b) { return !teHora(b); }).length;
+    cont.appendChild(el('h3', { class: 'ed-doble-titol' }, [titolDe(E.parella),
+      pendents ? el('span', { class: 'ed-doble-pend', text: ' · ' + pendents + ' blocs sense hora (a la seva safata)' }) : null]));
+    cont.appendChild(graella(sel2, meus2.filter(teHora), matinsDe(meus2), true));
+    return cont;
+  }
+
+  function graella(sel, ambHora, M, secundaria) {
     var G = graelles(), xarxes = M.concat(['tarda']);
     var min = Infinity, max = -Infinity;
     xarxes.forEach(function (x) { G[x].forEach(function (f) { min = Math.min(min, f.ini); max = Math.max(max, f.fi); }); });
@@ -281,9 +361,10 @@
     var alt = (max - min) * PX, partit = M.length > 1;
     function horitzontal(x) { return x === 'tarda' || !partit ? [0, 100] : x === 'fp' ? [0, 50] : [50, 50]; }
 
-    var g = el('div', { class: 'horari-graella ed-graella' + (E.sel && !E.modeDis ? ' triant' : '') + (E.modeDis ? ' mode-dis' : '') });
+    var dis = E.modeDis && !secundaria;
+    var g = el('div', { class: 'horari-graella ed-graella' + (secundaria ? ' ed-graella-2' : '') + (E.sel && !E.modeDis ? ' triant' : '') + (dis ? ' mode-dis' : '') });
     // Desiderates que es mostren: les de l'element que s'està marcant, o les del docent / grup de la vista
-    var quiDis = E.modeDis ? E.disQui : (sel.tipus === 'edita-grup' ? { tipus: 'Grup', element: sel.grup } : { tipus: 'Docent', element: sel.acr });
+    var quiDis = dis ? E.disQui : quiDe(sel);
     var eix = el('div', { class: 'horari-eix' }, [el('div', { class: 'horari-cap' })]);
     var cosEix = el('div', { class: 'horari-cos' }); cosEix.style.height = alt + 'px';
     for (var t = min; t <= max; t += 60) { var e = el('span', { class: 'horari-hora', text: hora(t) }); e.style.top = (t - min) * PX + 'px'; cosEix.appendChild(e); }
@@ -312,11 +393,11 @@
           if (ds) {
             var no = ds.Nivell === 'No disponible';
             c.classList.add(no ? 'ed-des-no' : 'ed-des-pref');
-            c.appendChild(el('span', { class: 'ed-des', text: (no ? '🚫 ' : '⚠ ') + (E.modeDis ? ds.Nivell : ''), title: quiDis.element + ': ' + ds.Nivell + (ds.Motiu ? ' · ' + ds.Motiu : '') }));
+            c.appendChild(el('span', { class: 'ed-des', text: (no ? '🚫 ' : '⚠ ') + (dis ? ds.Nivell : ''), title: quiDis.element + ': ' + ds.Nivell + (ds.Motiu ? ' · ' + ds.Motiu : '') }));
             c._base = c.title += '\n' + (no ? '🚫 ' : '⚠ ') + quiDis.element + ': ' + ds.Nivell;
           }
           c.addEventListener('click', function () {
-            if (E.modeDis) {                                    // marcar disponibilitat
+            if (dis) {                                          // marcar disponibilitat
               var act = desideratesDe(E.disQui.tipus, [E.disQui.element], dia, f.ini, f.fi)[0];
               posaDis(E.disQui.tipus, E.disQui.element, dia, f.ini, f.fi, act && act.Nivell === E.disNivell && minuts(act.Inici) === f.ini ? null : E.disNivell);
               repinta(); return;
@@ -329,7 +410,7 @@
       // Sessions fixes (guàrdies, reunions, tutoria…) com a referència
       var fixes = files('Altres sessions').map(efS).filter(function (s) {
         if (s.Dia !== dia || minuts(s.Inici) == null) return false;
-        return sel.tipus === 'edita-grup' ? String(s.Grup) === sel.grup : String(s.Docent) === sel.acr;
+        return sessioDe(s, sel);
       });
       var items = ambHora.filter(function (b) { return b.Dia === dia; }).map(function (b) {
         return { b: b, ini: minuts(b.Inici), fi: minuts(b.Final), x: minuts(b.Inici) >= 15 * 60 ? 'tarda' : xarxaMati(b) };
@@ -549,7 +630,7 @@
     d.style.top = (ini - min) * PX + 1 + 'px'; d.style.height = Math.max((fi - ini) * PX - 3, 16) + 'px';
     d.style.left = 'calc(' + left + '% + 2px)'; d.style.width = 'calc(' + w + '% - 4px)';
     d.style.background = c.fons; d.style.borderColor = c.vora; d.style.color = c.text;
-    var sub = sel.tipus === 'edita-grup' ? docents(b).join(' / ') : b.Grup;
+    var sub = subBloc(b, sel);
     // Inici a dalt i final a baix (com a la vista Horari)
     var alt = (fi - ini) * PX;
     if (alt < 34) d.classList.add('compacte');
@@ -558,7 +639,7 @@
     var aules = espaisDe(b).join(' · ');
     d.appendChild(el('div', { class: 'ed-bloc-cos' }, [
       el('strong', { class: 'ed-bloc-codi', text: b['Mòdul'] + (b.Modalitat === 'Desdoblament' && b['Mòdul 2'] && b['Mòdul 2'] !== b['Mòdul'] ? ' / ' + b['Mòdul 2'] : '') }),
-      el('span', { class: 'ed-bloc-sub', text: sub + (sel.tipus === 'edita-grup' && b.Grup !== sel.grup ? ' · ' + b.Grup : '') }),
+      el('span', { class: 'ed-bloc-sub', text: sub }),
       aules ? el('span', { class: 'ed-bloc-aula', text: '🚪 ' + aules }) : null]));
     if (niv !== 'ok' && !nTros) d.appendChild(el('span', { class: 'ed-bloc-avis', text: GRAVETAT[niv].icona }));
     d.title = [b.ID + ' · ' + b.Grup + ' · ' + b['Mòdul'] + ' · ' + fmt(num(b.Durada)) + ' h · ' + (b.Modalitat || 'Sol'),
@@ -682,7 +763,7 @@
         el('span', { class: 'ed-bloc-durada', text: fmt(durS) + ' h' }),
         el('div', { class: 'ed-bloc-cos' }, [
           el('strong', { class: 'ed-bloc-codi', text: sb['Mòdul'] + (sb.Modalitat === 'Desdoblament' && sb['Mòdul 2'] && sb['Mòdul 2'] !== sb['Mòdul'] ? ' / ' + sb['Mòdul 2'] : '') }),
-          el('span', { class: 'ed-bloc-sub', text: sel.tipus === 'edita-grup' ? docents(sb).join(' / ') + (sb.Grup !== sel.grup ? ' · ' + sb.Grup : '') : sb.Grup }),
+          el('span', { class: 'ed-bloc-sub', text: subBloc(sb, sel) }),
           aulesS ? el('span', { class: 'ed-bloc-aula', text: '🚪 ' + aulesS }) : null])]);
       it.style.background = c.fons; it.style.borderColor = c.vora; it.style.color = c.text;
       it.style.height = Math.max(58, Math.min(160, durS * 55 * PX)) + 'px';
@@ -769,16 +850,17 @@
     p.appendChild(el('div', { class: 'ed-botons' }, [t]));
     if (!E.modeDis) {
       var meves = desiderates().filter(function (d) {
-        return sel.tipus === 'edita-grup' ? d.Tipus === 'Grup' && d.Element === sel.grup : d.Tipus === 'Docent' && d.Element === sel.acr;
+        var q = quiDe(sel); return d.Tipus === q.tipus && d.Element === q.element;
       });
       p.appendChild(el('p', { class: 'ajuda', text: meves.length ? meves.length + ' franges marcades. Clica «Marca franges» per canviar-les.' : 'No hi ha cap franja marcada. Les franges «No disponible» compten com a conflicte i les «Preferible no», com a recomanació.' }));
       return p;
     }
     // Per a qui: el docent o grup de la vista, o una de les aules dels seus blocs
-    var opcions = [sel.tipus === 'edita-grup' ? { tipus: 'Grup', element: sel.grup, text: 'Grup ' + sel.grup } : { tipus: 'Docent', element: sel.acr, text: 'Docent ' + sel.acr }];
+    var q0 = quiDe(sel), opcions = [{ tipus: q0.tipus, element: q0.element, text: q0.tipus + ' ' + q0.element }];
     var aules = {};
-    meus.forEach(function (b) { espaisDe(b).forEach(function (a) { aules[a] = true; }); });
-    Object.keys(aules).sort().forEach(function (a) { opcions.push({ tipus: 'Aula', element: a, text: 'Aula ' + a }); });
+    if (q0.tipus === 'Aula') aules = null;
+    if (aules) meus.forEach(function (b) { espaisDe(b).forEach(function (a) { aules[a] = true; }); });
+    Object.keys(aules || {}).sort().forEach(function (a) { opcions.push({ tipus: 'Aula', element: a, text: 'Aula ' + a }); });
     var s = el('select', {}, opcions.map(function (o, i) {
       var op = el('option', { value: String(i), text: o.text });
       if (o.tipus === E.disQui.tipus && o.element === E.disQui.element) op.selected = true;

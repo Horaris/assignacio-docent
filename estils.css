@@ -798,3 +798,14 @@ body.imprimint-quadres #impr-quadres .quadre-full:last-child { break-after: auto
 .ed-dispo-llista li { display: flex; justify-content: space-between; align-items: center; padding: 2px 6px; border-radius: 4px; margin: 2px 0; }
 .ed-dispo-llista li.no { background: #fdecea; } .ed-dispo-llista li.pref { background: #fff4e0; }
 .ed-dispo-x { border: 0; background: none; cursor: pointer; color: var(--suau); }
+
+/* Fase 5: vista doble */
+.ed-doble { margin-top: 14px; border-top: 2px dashed var(--vora); padding-top: 10px; }
+.ed-doble-barra { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.ed-doble-barra .ajuda { margin: 0; }
+.ed-doble-tria { display: flex; gap: 6px; }
+.ed-doble-tria select { font: inherit; font-size: 13px; padding: 3px 6px; border: 1px solid var(--vora); border-radius: 6px; }
+.ed-doble-segueix { font-size: 12.5px; display: flex; gap: 4px; align-items: center; }
+.ed-doble-titol { margin: 10px 0 6px; font-size: 17px; color: var(--primari, #1f3a5f); }
+.ed-doble-pend { font-size: 12.5px; font-weight: 400; color: var(--suau); }
+.ed-doble.oberta { background: #f7f9fc; border-radius: 8px; padding: 10px; }
