@@ -729,8 +729,14 @@
     });
     return window.Assignacio.tipusCarrec(codi, noms.join(' | '), acr, ctx.cfg);
   }
+  /** Hores puntuals al centre (de 25 a 30 h): no formen part de l'horari fix (p. ex. D-GI-Reptes, "entre les 24h i 30h al centre"). */
+  function esHoresCentre(s) {
+    return /24\s*h\s*i\s*(les\s*)?30\s*h|25\s*h\s*(i|a)\s*(les\s*)?30\s*h|^D-GI-Reptes$/i.test(String(s.nom || '') + '|' + String(s.codi || '')) ||
+      /^D-GI-Reptes$/i.test(String(s.codi || ''));
+  }
   function filaQuadre(s, ctx, acr) {
     var c = String(s.codi || ''), n = String(s.nom || ''), t = s.tipus, ens = ensenyamentDe(s.grup, ctx);
+    if (esHoresCentre(s)) return { f: 'CENTRE', col: 'C' };
     var perEns = { ESO: 'ESO', BAT: 'BAT', CFGB: 'CFGB', CFGM: 'CFGM', CFGS: 'CFGS', CE: 'CEFP', PFI: 'PFI', IFE: 'IFE' };
     if (t === 'Classe' || t === 'Pla lector' || (t === 'Altres' && s.grup)) return { f: perEns[ens] || 'ALT', col: 'L' };
     if (/^(TUT-)?AA$/i.test(c)) return { f: 'ESO', col: 'L' };                              // Aula d'acollida: lectiva com una matèria
@@ -751,10 +757,11 @@
     return { f: 'ALT', col: 'A' };
   }
   function quadreResum(caixes, ctx, acr) {
-    var q = { files: {}, totL: 0, totA: 0, altres: {}, reunionsSolapades: [], perTipus: { classe: 0, tutoria: 0, plaLector: 0, dedLect: 0, guardia: 0, reunio: 0, carrec: 0, altres: 0 } };
+    var q = { files: {}, totL: 0, totA: 0, altres: {}, reunionsSolapades: [], centre: [], horesCentre: 0, perTipus: { classe: 0, tutoria: 0, plaLector: 0, dedLect: 0, guardia: 0, reunio: 0, carrec: 0, altres: 0 } };
     // Prioritat quan dues sessions del docent coincideixen: lectiva > reunió > dedicació no lectiva.
     // La de menys prioritat no es compta (o només la part que no coincideix).
     function rang(s, r) {
+      if (r.f === 'CENTRE') return 0;
       if (r.col === 'L') return 3;
       if (r.f === 'RD') return 2;
       if (s.tipus === 'Càrrec o dedicació') return 1;
@@ -779,6 +786,7 @@
       var h = s.durada || 0;
       if (!h) return;
       var r = info[i], k = rang(s, r);
+      if (r.f === 'CENTRE') { q.centre.push((s.codi || '') + ' ' + ({ Dilluns: 'Dl', Dimarts: 'Dt', Dimecres: 'Dc', Dijous: 'Dj', Divendres: 'Dv' }[s.dia] || s.dia) + ' ' + hora(s.ini) + '–' + hora(s.fi)); q.horesCentre += h; return; }
       if ((k === 1 || k === 2) && s.fi > s.ini) {
         var sol = solapament(s, k);
         if (sol > 0) {
@@ -874,6 +882,7 @@
         el('div', { class: 'suau', text: [d.dep, curs, d.jornada ? 'jornada ' + fmt(d.jornada) : ''].filter(Boolean).join(' · ') })
       ]),
       el('table', { class: 'quadre-resum' }, [cap, cos]),
+      q.centre.length ? el('p', { class: 'qr-nota', text: 'Hores puntuals al centre (de 25 a 30 h), no compten a l\'horari fix: ' + hm(q.horesCentre) + ' (' + q.centre.join(', ') + ').' }) : null,
       q.reunionsSolapades.length ? el('p', { class: 'qr-nota', text: 'No es compten perquè coincideixen amb una hora lectiva o amb una reunió: ' + q.reunionsSolapades.join(', ') + '.' }) : null,
       el('div', { class: 'qr-comprova ' + estat }, [
         el('strong', { text: 'Total horari fix: ' + hm(q.totL) + ' + ' + hm(q.totA) + ' = ' + hm(q.totL + q.totA) }),
