@@ -223,7 +223,8 @@
         el('div', { class: 'horari-dep', text: 'Arrossega els blocs per canviar-los d\'hora, o deixa\'ls a la safata. També pots clicar un bloc i després la franja on el vols. Les caselles es pinten segons els conflictes. Clica una guàrdia, dedicació o reunió (ratllades en gris) per esborrar-la o canviar-la de dia o d\'hora.' })]),
       el('div', { class: 'ed-llegenda' }, [
         el('span', { class: 'ed-ll ok', text: 'Lliure' }), el('span', { class: 'ed-ll baixa', text: 'Recomanació' }),
-        el('span', { class: 'ed-ll mitjana', text: 'Avís' }), el('span', { class: 'ed-ll alta', text: 'Conflicte' })])
+        el('span', { class: 'ed-ll mitjana', text: 'Avís' }), el('span', { class: 'ed-ll alta', text: 'Conflicte' }),
+        el('span', { class: 'ed-ll-sep', text: 'D G A = docent, grup i aula' }), el('span', { class: 'ed-ll top', text: '★ Recomanada' })])
     ]));
 
     esquerra.appendChild(graella(sel, ambHora, M));
@@ -306,19 +307,99 @@
     return el('div', { class: 'horari-marc' }, [g]);
   }
 
+  /* ================= Disponibilitat i franges recomanades (fase 2) ================= */
+  var ORDRE_G = { ok: 0, baixa: 1, mitjana: 2, alta: 3 };
+  /** Pitjor gravetat per dimensió: D = docent(s), G = grup (alumnat), A = aula. */
+  function perDimensio(cf) {
+    var r = { D: 'ok', G: 'ok', A: 'ok' };
+    var dim = { docent: 'D', sessio: 'D', carrega: 'D', grup: 'G', torn: 'G', pedagogia: 'G', aula: 'A' };
+    cf.forEach(function (z) { var d = dim[z.tipus]; if (d && ORDRE_G[z.gravetat] > ORDRE_G[r[d]]) r[d] = z.gravetat; });
+    return r;
+  }
+  /** Minuts de forat entre activitats d'un mateix torn (sense comptar els patis, de 30 min o menys). */
+  function forats(intervals) {
+    var v = intervals.slice().sort(function (a, b) { return a[0] - b[0]; }), tot = 0, fi = null;
+    v.forEach(function (x) {
+      if (fi !== null && x[0] > fi && (x[0] < 15 * 60) === (fi <= 15 * 60)) { var g = x[0] - fi; if (g > 30) tot += g; }
+      fi = fi === null ? x[1] : Math.max(fi, x[1]);
+    });
+    return tot;
+  }
+  /** Activitat d'un dia per a un docent o un grup (sense comptar el bloc b). */
+  function activitatDia(b, dia, qui, esGrup) {
+    var out = [];
+    blocs().forEach(function (o) {
+      if (String(o.ID) === String(b.ID) || !teHora(o) || o.Dia !== dia) return;
+      if (esGrup ? String(o.Grup) === qui : docents(o).indexOf(qui) >= 0) out.push([minuts(o.Inici), minuts(o.Final)]);
+    });
+    files('Altres sessions').map(efS).forEach(function (s) {
+      if (s.Dia !== dia || minuts(s.Inici) == null || (E.ses[s.ID] || {}).esborra) return;
+      if (esGrup ? String(s.Grup) === qui : String(s.Docent) === qui) out.push([minuts(s.Inici), minuts(s.Final)]);
+    });
+    return out;
+  }
+  /**
+   * Puntuació d'una posició sense conflictes greus (més alta = millor): es penalitzen els avisos lleus,
+   * els forats que es creen al docent i al grup, i venir un dia que no tenia res; es premia omplir forats.
+   */
+  function puntuacio(b, pos, cf) {
+    var p = 100 - 30 * cf.length;
+    var quins = docents(b).map(function (a) { return [a, false]; }).concat([[String(b.Grup), true]]);
+    quins.forEach(function (q) {
+      var act = activitatDia(b, pos.Dia, q[0], q[1]);
+      var abans = forats(act), despres = forats(act.concat([[pos.ini, pos.fi]]));
+      p -= (despres - abans) * 0.25;                       // forat nou: resta; forat omplert: suma
+      if (!act.length && !q[1]) p -= 8;                     // el docent hauria de venir un dia que no tenia res
+      if (act.some(function (x) { return x[1] === pos.ini || x[0] === pos.fi; })) p += 4;   // enganxat a una altra activitat
+    });
+    return Math.round(p * 10) / 10;
+  }
+  var CACHE_REC = null;
+  /** Totes les posicions possibles d'un bloc, amb conflictes i puntuació; les millors primer. */
+  function recomanacions(b) {
+    var clau = b.ID + '|' + JSON.stringify(E.esborrany) + '|' + JSON.stringify(E.ses);
+    if (CACHE_REC && CACHE_REC.clau === clau) return CACHE_REC;
+    var G = graelles(), llista = [], mapa = {}, actual = posActual(b);
+    [xarxaMati(b), 'tarda'].forEach(function (x) {
+      DIES.forEach(function (dia) {
+        (G[x] || []).forEach(function (f, k) {
+          var pos = posicio(b, dia, x, k);
+          if (!pos) return;
+          var cf = conflictes(b, pos), niv = pitjor(cf);
+          var r = { dia: dia, x: x, k: k, pos: pos, cf: cf, niv: niv, dims: perDimensio(cf),
+            actual: !!(actual && actual.Dia === dia && actual.ini === pos.ini) };
+          if (niv === 'ok' || niv === 'baixa') { r.punts = puntuacio(b, pos, cf); llista.push(r); }
+          mapa[dia + '|' + x + '|' + k] = r;
+        });
+      });
+    });
+    llista.sort(function (a, c) { return c.punts - a.punts; });
+    llista.filter(function (r) { return !r.actual; }).slice(0, 3).forEach(function (r, i) { r.rang = i + 1; });
+    CACHE_REC = { clau: clau, llista: llista, mapa: mapa };
+    return CACHE_REC;
+  }
+
   /** Pinta una casella segons el que passaria si s'hi deixés el bloc obj. */
   function marcaCela(c, obj) {
     var dia = c.getAttribute('data-dia'), x = c.getAttribute('data-xarxa'), k = Number(c.getAttribute('data-k'));
-    c.classList.remove('ed-no', 'ed-ok', 'ed-baixa', 'ed-mitjana', 'ed-alta', 'ed-actual', 'ed-sobre');
+    c.classList.remove('ed-no', 'ed-ok', 'ed-baixa', 'ed-mitjana', 'ed-alta', 'ed-actual', 'ed-sobre', 'ed-top');
     c.title = c._base || c.title;
+    Array.prototype.forEach.call(c.querySelectorAll('.ed-disp, .ed-rang'), function (n) { n.remove(); });
     if (!obj) return;
     var pos = posicio(obj, dia, x, k);
     if ((x !== 'tarda' && x !== xarxaMati(obj)) || !pos) { c.classList.add('ed-no'); return; }
-    var cf = conflictes(obj, pos);
+    var r = recomanacions(obj).mapa[dia + '|' + x + '|' + k];
+    var cf = r ? r.cf : conflictes(obj, pos), dims = r ? r.dims : perDimensio(cf);
     c.classList.add('ed-' + pitjor(cf));
+    // Disponibilitat per separat: docent, grup i aula
+    var noms = { D: 'Docent', G: 'Grup', A: 'Aula' };
+    c.appendChild(el('span', { class: 'ed-disp' }, ['D', 'G', 'A'].map(function (d) {
+      return el('span', { class: 'ed-dot ' + dims[d], text: d, title: noms[d] + ': ' + (dims[d] === 'ok' ? 'lliure' : GRAVETAT[dims[d]].text.toLowerCase()) });
+    })));
+    if (r && r.rang) { c.classList.add('ed-top'); c.appendChild(el('span', { class: 'ed-rang', text: '★' + r.rang, title: 'Franja recomanada núm. ' + r.rang })); }
     if (cf.length) c.title += '\n' + cf.map(function (z) { return GRAVETAT[z.gravetat].icona + ' ' + z.text; }).join('\n');
-    var a = posActual(obj);
-    if (a && a.Dia === dia && a.ini === pos.ini) c.classList.add('ed-actual');
+    if (r && r.punts != null) c.title += '\nPuntuació: ' + r.punts;
+    if (r && r.actual) c.classList.add('ed-actual');
   }
   function iniciaArrossegament(id, ev) {
     E.drag = id;
@@ -416,6 +497,16 @@
       var p = el('div', { class: 'ed-seleccio' }, [el('h3', { text: '🎯 ' + b['Mòdul'] + ' · ' + b.Grup }),
         el('p', { class: 'suau', text: (teHora(b) ? b.Dia + ' ' + b.Inici + '–' + b.Final : 'A la safata (sense hora)') + ' · ' + fmt(num(b.Durada)) + ' h · ' + docents(b).join(', ') }),
         el('p', { class: 'ajuda', text: 'Clica una franja de l\'horari per moure-hi el bloc.' })]);
+      var rec = recomanacions(b).llista.filter(function (r) { return !r.actual; }).slice(0, 5);
+      var nomsD = { Dilluns: 'Dl', Dimarts: 'Dt', Dimecres: 'Dc', Dijous: 'Dj', Divendres: 'Dv' };
+      p.appendChild(el('h4', { class: 'ed-rec-titol', text: rec.length ? '⭐ Millors franges' : '⭐ No hi ha cap franja lliure de conflictes' }));
+      if (rec.length) p.appendChild(el('div', { class: 'ed-rec' }, rec.map(function (r, i) {
+        var bt = el('button', { type: 'button', class: 'ed-rec-boto ' + r.niv, title: r.cf.length ? r.cf.map(function (z) { return z.text; }).join('\n') : 'Sense conflictes' }, [
+          el('strong', { text: (i < 3 ? '★' + (i + 1) + ' ' : '') + nomsD[r.dia] + ' ' + r.pos.Inici + '–' + r.pos.Final }),
+          el('span', { text: r.cf.length ? ' · ' + r.cf.length + ' recomanació' + (r.cf.length > 1 ? 'ns' : '') : ' · lliure' })]);
+        bt.addEventListener('click', function () { deixa(b.ID, r.dia, r.x, r.k); });
+        return bt;
+      })));
       if (teHora(b)) {
         var cf = conflictes(b, posActual(b));
         if (cf.length) p.appendChild(llistaConflictes(cf));
