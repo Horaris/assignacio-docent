@@ -853,3 +853,7 @@ nav.deps { display: flex; flex-wrap: wrap; align-items: center; }
 .ajuda-icona { font-size: 1.05em; }
 .subtitol .farmaciola { width: 16px; height: 16px; }
 @media (max-width: 800px) { .ajuda-disposicio { grid-template-columns: 1fr; } .ajuda-index { position: static; flex-direction: row; flex-wrap: wrap; } }
+
+/* En imprimir l'horari d'un docent, només l'horari (el quadre resum té el seu botó) */
+body.imprimint-horari #vista-horari .quadre-full { display: none !important; }
+@media print { #vista-horari > .quadre-full { display: none !important; } body.imprimint-quadres #impr-quadres .quadre-full { display: block !important; } }
