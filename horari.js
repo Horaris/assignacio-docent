@@ -1103,6 +1103,13 @@
       if (!window.Assignacio || !A.estat.pestanyes.Blocs) return false;
       return !nomesProfessorat() || ((A.estat.perfil && A.estat.perfil.acronims) || []).length > 0;
     },
-    pinta: pinta
+    pinta: pinta,
+    /** Obre l'editor d'un docent, grup o aula (navegació des de l'editor). */
+    obreEdicio: function (tipus, element) {
+      if (tipus === 'Grup') { vista.tipus = 'edita-grup'; vista.grup = element; }
+      else if (tipus === 'Aula') { vista.tipus = 'edita-aula'; vista.aula = element; }
+      else { vista.tipus = 'edita-docent'; vista.acr = element; }
+      pinta();
+    }
   };
 })();
