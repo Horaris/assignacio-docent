@@ -635,7 +635,7 @@
 
     // Títol (també surt a la impressió)
     // Hores lectives i de dedicació, tal com surten al quadre resum (a partir de l'horari)
-    var q = quadreResum(caixes, ctx);
+    var q = quadreResum(caixes, ctx, d.acr);
     var lectives = q.totL, dedicacio = q.totA;
     var estatLect = lectives > d.lect + 0.01 ? 'passa' : lectives < d.lect - 0.01 ? 'falta' : 'ok';
     var total = lectives + dedicacio;
@@ -713,7 +713,27 @@
   }
   function esNoLectiu(nom) { return /no\s+lectiv|\+\s*18\s*h/i.test(nom); }
   /** Fila del quadre i columna (L = lectiva, A = altres hores d'horari fix) d'una sessió de l'horari. */
-  function filaQuadre(s, ctx) {
+  /**
+   * Fila del quadre per a una dedicació: Càrrec directiu (CD), Càrrec coordinació (CC) o Altres (ALT).
+   * CC només per a: caps de departament i de seminari, coordinació de mobilitat, PRL, cicles mitjans, cicles superiors,
+   * batxillerat, DUAL i la coordinació digital de la persona indicada a Configuració (coordinacio_digital_carrec).
+   * El nom es pren de la plaça de Càrrecs del docent amb aquest acrònim d'horari (un mateix codi pot ser de càrrecs diferents).
+   */
+  function filaCarrec(codi, nom, acr, ctx) {
+    var d = acr && ctx.docents[acr], noms = [nom];
+    if (d && d.carrecs) d.carrecs.forEach(function (c) {
+      if (String(c['Acrònim horari'] || '') === codi) noms.push(String(c['Nom a la llegenda'] || ''), String(c['Càrrec'] || ''));
+    });
+    var t = noms.join(' | ');
+    if (/^D-DIREC/i.test(codi) || /equip directiu|c[àa]rrec directiu/i.test(t)) return 'CD';
+    if (/cap de (departament|seminari)|mobilitat|\bPRL\b|prevenci[óo] de riscos|cicles mitjans|cicles superiors|coordinaci[óo] de batxillerat|coordinaci[óo] dual/i.test(t)) return 'CC';
+    if (/digital/i.test(t)) {
+      var llista = String((ctx.cfg || {}).coordinacio_digital_carrec || '').split(/[;,\s]+/).filter(Boolean);
+      if (llista.indexOf(acr) >= 0) return 'CC';
+    }
+    return 'ALT';
+  }
+  function filaQuadre(s, ctx, acr) {
     var c = String(s.codi || ''), n = String(s.nom || ''), t = s.tipus, ens = ensenyamentDe(s.grup, ctx);
     var perEns = { ESO: 'ESO', BAT: 'BAT', CFGB: 'CFGB', CFGM: 'CFGM', CFGS: 'CFGS', CE: 'CEFP', PFI: 'PFI', IFE: 'IFE' };
     if (t === 'Classe' || t === 'Pla lector' || (t === 'Altres' && s.grup)) return { f: perEns[ens] || 'ALT', col: 'L' };
@@ -729,18 +749,18 @@
       var col = t === 'Dedicació lectiva' ? 'L' : 'A';
       var fd = /^D-TUTESO/i.test(c) ? 'T-ESO' : /^D-TUTBAT/i.test(c) ? 'T-BAT' : /^D-TUTFP/i.test(c) ? 'T-FP'
         : /^D-TUT-?PFI/i.test(c) ? 'PFI' : /^D-TUT-?IFE/i.test(c) ? 'IFE' : /^D-(DUAL|FCT)/i.test(c) ? 'FCT'
-        : /^D-DIREC/i.test(c) ? 'CD' : 'CC';
+        : filaCarrec(c, n, acr, ctx);
       return { f: fd, col: col };
     }
     return { f: 'ALT', col: 'A' };
   }
-  function quadreResum(caixes, ctx) {
+  function quadreResum(caixes, ctx, acr) {
     var q = { files: {}, totL: 0, totA: 0, altres: {}, reunionsSolapades: [], perTipus: { classe: 0, tutoria: 0, plaLector: 0, dedLect: 0, guardia: 0, reunio: 0, carrec: 0, altres: 0 } };
     // Franges lectives de cada dia: una reunió que hi coincideix no es compta (compta la lectiva)
     var lectives = {};
     caixes.forEach(function (s) {
       if (s.ini == null || s.fi == null) return;
-      if (filaQuadre(s, ctx).col === 'L') (lectives[s.dia] = lectives[s.dia] || []).push([s.ini, s.fi]);
+      if (filaQuadre(s, ctx, acr).col === 'L') (lectives[s.dia] = lectives[s.dia] || []).push([s.ini, s.fi]);
     });
     function solapament(s) {
       var v = (lectives[s.dia] || []).map(function (x) { return [Math.max(x[0], s.ini), Math.min(x[1], s.fi)]; })
@@ -752,7 +772,7 @@
     caixes.forEach(function (s) {
       var h = s.durada || 0;
       if (!h) return;
-      var r = filaQuadre(s, ctx);
+      var r = filaQuadre(s, ctx, acr);
       if (r.f === 'RD' && s.fi > s.ini) {
         var sol = solapament(s);
         if (sol > 0) {
@@ -781,7 +801,7 @@
   /** Quadre resum d'un docent a partir del seu horari. */
   function quadreDe(acr, ctx) {
     var amb = sessions(ctx, acr).filter(function (s) { return DIES.indexOf(s.dia) >= 0 && s.ini != null && s.fi != null && s.fi > s.ini; });
-    return quadreResum(parteixPerPatis(fusiona(amb)), ctx);
+    return quadreResum(parteixPerPatis(fusiona(amb)), ctx, acr);
   }
   /** Imprimeix (o desa en PDF) els quadres resum dels docents indicats, un per pàgina. */
   function imprimeixQuadres(acrs, ctx) {
