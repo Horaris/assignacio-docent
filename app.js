@@ -271,17 +271,20 @@
     (p.avisos || []).forEach(function (a) { avis('alerta', a); });
 
     var noms = Object.keys(d.pestanyes);
+    estat.aDemanda = d.pestanyesADemanda || [];
     var hora = new Date(d.llegitA).toLocaleTimeString('ca-ES', { hour: '2-digit', minute: '2-digit' });
     $('estat-lectura').textContent = noms.length + ' pestanyes llegides a les ' + hora
       + (estat.potEditar ? ' · Com a administrador/a, pots modificar les dades.' : '');
 
     var nav = $('pestanyes'); nav.innerHTML = '';
-    noms.forEach(function (nom) {
+    // Les pestanyes "a demanda" (RAs) surten a la llista però no es carreguen fins que s'obren
+    var ordre = noms.concat(estat.aDemanda.filter(function (x) { return noms.indexOf(x) < 0; }));
+    ordre.forEach(function (nom) {
       var t = d.pestanyes[nom];
-      var actius = t.files.filter(function (f) { return f.Actiu !== false; }).length;
-      var b = el('button', { class: 'pestanya', type: 'button', 'data-pestanya': nom, title: t.files.length + ' files' }, [
+      var actius = t ? t.files.filter(function (f) { return f.Actiu !== false; }).length : null;
+      var b = el('button', { class: 'pestanya', type: 'button', 'data-pestanya': nom, title: t ? t.files.length + ' files' : 'Es carrega en obrir-la' }, [
         el('span', { class: 'pestanya-nom', text: nom }),
-        el('span', { class: 'pestanya-num', text: String(actius) })
+        el('span', { class: 'pestanya-num', text: t ? String(actius) : '…' })
       ]);
       b.addEventListener('click', function () { obreVisor(nom); });
       nav.appendChild(b);
@@ -502,6 +505,17 @@
 
   function obreVisor(nom) {
     if (!nom) return;
+    if (!estat.pestanyes[nom] && (estat.aDemanda || []).indexOf(nom) >= 0) {
+      carregant(true, 'Carregant ' + nom + '…');
+      api('pestanya', { nom: nom }).then(function (r) {
+        carregant(false);
+        estat.pestanyes[nom] = r.pestanya;
+        var b = document.querySelector('.pestanya[data-pestanya="' + nom + '"] .pestanya-num');
+        if (b) b.textContent = String(r.pestanya.files.filter(function (f) { return f.Actiu !== false; }).length);
+        obreVisor(nom);
+      }).catch(function (e) { carregant(false); toast(e.message || String(e), 'error'); });
+      return;
+    }
     var canvi = estat.actual !== nom;
     estat.actual = nom;
     Array.prototype.forEach.call(document.querySelectorAll('.pestanya'), function (t) {

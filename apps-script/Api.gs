@@ -42,27 +42,33 @@ var ACCIONS = {
   },
   /** Totes les dades que l'usuari pot veure, segons el seu rol. */
   dades: function (u) {
-    var out = {};
+    var out = {}, aDemanda = [];
     pestanyesVisibles_(u).forEach(function (nom) {
       if (nom === 'Registre') return;                       // es consulta amb l'acció "registre"
       if (!SpreadsheetApp.getActiveSpreadsheet().getSheetByName(nom)) return;   // pestanya encara no creada
-      var t = llegirPestanya_(nom);
-      var cols = t.columnes.filter(function (c) { return potVeureColumna_(u, nom, c); });
-      var files = filtraPerProfessorat_(u, nom, t.files);
-      out[nom] = {
-        columnes: cols,
-        files: files.map(function (f) { var o = {}; cols.forEach(function (c) { o[c] = f[c]; }); return o; })
-      };
+      if (PESTANYES_A_DEMANDA.indexOf(nom) >= 0) { aDemanda.push(nom); return; }   // es carrega en obrir-la (acció "pestanya")
+      out[nom] = dadesPestanya_(u, nom);
     });
     return {
-      perfil: perfilPublic_(u), pestanyes: out, llegitA: new Date().toISOString(),
-      esquema: esquemaPublic_(Object.keys(out)), llistes: LLISTES, potEditar: te_(u, 'Administrador'),
+      perfil: perfilPublic_(u), pestanyes: out, llegitA: new Date().toISOString(), pestanyesADemanda: aDemanda,
+      esquema: esquemaPublic_(Object.keys(out).concat(aDemanda)), llistes: LLISTES, potEditar: te_(u, 'Administrador'),
       rolsProtegits: ROLS_GESTIONATS_AL_FULL,
       departamentsEditables: departamentsEditables_(u),
       potGestionar: potGestionar_(u),
       directori: nomesProfessorat_(u) ? directori_() : null,
       permisos: permisos_(u)
     };
+  },
+
+  /**
+   * Una pestanya que no es carrega en obrir l'app (p. ex. RAs): es demana quan s'obre a "Dades del full".
+   * params: { nom }
+   */
+  pestanya: function (u, p) {
+    var nom = String(p.nom || '');
+    if (pestanyesVisibles_(u).indexOf(nom) < 0 || nom === 'Registre') throw errorPublic_('No pots veure la pestanya ' + nom + '.', 'permis');
+    if (!SpreadsheetApp.getActiveSpreadsheet().getSheetByName(nom)) throw errorPublic_('La pestanya ' + nom + ' no existeix.', 'no_trobat');
+    return { nom: nom, pestanya: dadesPestanya_(u, nom), llegitA: new Date().toISOString() };
   },
 
   /**
@@ -1193,4 +1199,19 @@ function autoritzaExportacio() {
   ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
   autoritzar();
   Logger.log('Tots els permisos concedits (inici de sessió, lectura i escriptura del full i exportacions).');
+}
+
+
+/** Pestanyes que no es carreguen en obrir l'app: no les fa servir cap càlcul i només es consulten a "Dades del full". */
+var PESTANYES_A_DEMANDA = ['RAs'];
+
+/** Dades d'una pestanya tal com les veu l'usuari (columnes visibles i files filtrades). */
+function dadesPestanya_(u, nom) {
+  var t = llegirPestanya_(nom);
+  var cols = t.columnes.filter(function (c) { return potVeureColumna_(u, nom, c); });
+  var files = filtraPerProfessorat_(u, nom, t.files);
+  return {
+    columnes: cols,
+    files: files.map(function (f) { var o = {}; cols.forEach(function (c) { o[c] = f[c]; }); return o; })
+  };
 }
