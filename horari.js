@@ -723,7 +723,9 @@
   function filaCarrec(codi, nom, acr, ctx) {
     var d = acr && ctx.docents[acr], noms = [nom];
     if (d && d.carrecs) d.carrecs.forEach(function (c) {
-      if (String(c['Acrònim horari'] || '') === codi) noms.push(String(c['Nom a la llegenda'] || ''), String(c['Càrrec'] || ''));
+      // el mateix càrrec pot tenir el codi lectiu (D-…L) i el no lectiu (D-…, +18h): es consideren el mateix
+      var base = function (x) { return String(x || '').replace(/L$/, ''); };
+      if (base(c['Acrònim horari']) === base(codi)) noms.push(String(c['Nom a la llegenda'] || ''), String(c['Càrrec'] || ''));
     });
     return window.Assignacio.tipusCarrec(codi, noms.join(' | '), acr, ctx.cfg);
   }
