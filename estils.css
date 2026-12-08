@@ -906,3 +906,14 @@ body.imprimint-horari #vista-horari .quadre-full { display: none !important; }
 
 /* Etiquetes de resum (guàrdia, reunions, dedicacions…) totes en una fila sota de les caixes */
 .horari-titol > .horari-resum { flex: 1 1 100%; max-width: none; justify-content: flex-start; flex-wrap: wrap; }
+
+/* Permisos: horari visible per al professorat */
+.vis-compte { font-weight: 600; margin-right: 6px; }
+.vis-deps { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px; margin-top: 8px; align-items: start; }
+.vis-dep { border: 1px solid var(--vora); border-radius: 8px; background: #fff; padding: 6px 10px; }
+.vis-dep.obert { grid-column: 1 / -1; }
+.vis-dep-cap { display: flex; align-items: center; gap: 8px; }
+.vis-dep-cap label { display: flex; align-items: center; gap: 6px; flex: 1; cursor: pointer; font-size: 13.5px; }
+.vis-fletxa { border: 0; background: none; cursor: pointer; color: var(--suau); font-size: 13px; padding: 0 2px; }
+.vis-docents { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px 12px; padding: 8px 0 4px 26px; }
+.vis-docent { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }

@@ -116,8 +116,13 @@
         { titol: 'Equip directiu i caps', text: [
           'L\'interruptor bloqueja tota l\'edició de la persona. Les caselles diuen què pot modificar.',
           'Als caps de departament es pot bloquejar la persona o el departament sencer.',
-          'Els rols (equip directiu, administrador…) no es canvien aquí: només directament al full, a la pestanya Correus.'],
-          imatges: [img('permisos')] }
+          'Els rols (equip directiu, administrador…) no es canvien aquí: només directament al full mestre, a la pestanya Correus.'],
+          imatges: [img('permisos')] },
+        { titol: 'Horari visible per al professorat', text: [
+          'A sota de tot, tries qui del professorat pot veure el seu horari (a Horari i a Les meves hores).',
+          '<b>✓ Tots</b> i <b>✕ Ningú</b> ho canvien per a tothom. La casella de cada departament el canvia sencer, i amb la fletxa ▸ es desplega per triar docent per docent.',
+          'Qui no el pot veure no rep cap dada de l\'horari. L\'equip directiu, els caps i la coordinació el veuen sempre.'],
+          imatges: [img('permisos-horari')] }
       ] },
     { mode: 'dades', titol: 'Dades del full', icona: '📋',
       intro: 'Només l\'administrador: totes les pestanyes del full de càlcul.',

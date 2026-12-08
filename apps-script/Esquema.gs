@@ -128,7 +128,9 @@ var ESQUEMA = {
     { nom: 'Mòbil', tipus: 'text', sensible: true },
     { nom: 'Incorporació a la docència', tipus: 'data' },
     // Curs nou: el cap de departament confirma qui continua (els definitius continuen per defecte)
-    { nom: 'Continuïtat', tipus: 'text', llista: 'Continuïtat' }
+    { nom: 'Continuïtat', tipus: 'text', llista: 'Continuïtat' },
+    // L'administrador decideix (a Permisos) qui del professorat pot veure el seu horari. Buit = el pot veure.
+    { nom: 'Horari visible', tipus: 'bool' }
   ]},
   'Professorat no actiu': { comunes: true, colsDe: 'Professorat', colsExtra: [
     { nom: 'Data de baixa', tipus: 'data' },

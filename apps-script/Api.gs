@@ -600,6 +600,42 @@ var ACCIONS = {
    * "Permisos d'edició" d'una fila de Correus d'Equip directiu o de Cap de departament (el rol i el correu no es poden canviar).
    * params: { id, versio, bloquejat (bool), arees (llista d'AREES_EDICIO; buida o absent = totes) }
    */
+  /**
+   * Qui del professorat pot veure el seu horari (Permisos). params: { acronims: [...], visible: true|false }
+   * Si la columna "Horari visible" no existeix al Professorat, es crea.
+   */
+  desaHorariVisible: function (u, p) {
+    if (!te_(u, 'Administrador')) throw errorPublic_('Només l\'administrador pot canviar qui veu el seu horari.', 'permis');
+    var acr = {}, n = 0;
+    (p.acronims || []).forEach(function (a) { acr[String(a)] = true; });
+    var visible = p.visible === true;
+    var lock = LockService.getDocumentLock();
+    lock.waitLock(20000);
+    try {
+      var sh = full_('Professorat'), cap = capcalera_(sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()), j = cap.indexOf('Horari visible');
+      if (j < 0) {
+        var abans = cap.indexOf('Darrera modificació');
+        if (abans >= 0) { sh.insertColumnBefore(abans + 1); j = abans; } else j = cap.length;
+        sh.getRange(1, j + 1).setValue('Horari visible').setFontWeight('bold');
+        if (sh.getLastRow() > 1) sh.getRange(2, j + 1, sh.getLastRow() - 1, 1).insertCheckboxes().setValue(true);
+        cap = capcalera_(sh.getRange(1, 1, 1, sh.getLastColumn()).getValues());
+      }
+      var files = sh.getLastRow() - 1;
+      if (files > 0) {
+        var iA = cap.indexOf('Acrònim');
+        var acrs = sh.getRange(2, iA + 1, files, 1).getValues(), col = sh.getRange(2, j + 1, files, 1), v = col.getValues();
+        for (var i = 0; i < files; i++) {
+          if (!acr[String(acrs[i][0])]) { if (v[i][0] === '' || v[i][0] === null) v[i][0] = true; continue; }
+          if (v[i][0] !== visible) { v[i][0] = visible; n++; }
+        }
+        col.setValues(v);
+      }
+      SpreadsheetApp.flush();
+    } finally { lock.releaseLock(); }
+    registrar_(u, 'Horari ' + (visible ? 'visible' : 'ocult') + ' per al professorat', 'Professorat', '', '', n + ' docents: ' + Object.keys(acr).join(', ').slice(0, 400));
+    return { acronims: Object.keys(acr), visible: visible, canviats: n };
+  },
+
   desaPermis: function (u, p) {
     if (!te_(u, 'Administrador')) throw errorPublic_('Només l\'administrador pot canviar els permisos d\'edició.', 'permis');
     var registres = [], resultat;
@@ -914,6 +950,8 @@ function directori_() {
 
 function filtraPerProfessorat_(u, nom, files) {
   if (!nomesProfessorat_(u)) return files;
+  // Horari no visible per a aquest docent (Permisos): no se li envia cap bloc ni sessió
+  if (u.horariOcult && (nom === 'Blocs' || nom === 'Altres sessions' || nom === 'Disponibilitat' || nom === 'Substitucions')) return [];
   if (nom === 'Professorat') return files.filter(function (f) { return String(f['Correu biada']).toLowerCase() === u.email; });
   if (nom === 'Càrrecs') return files.filter(function (f) { return u.acronims.indexOf(String(f.Docent)) >= 0; });
   // Altres sessions: les pròpies i les que són d'un grup (tutoria, pla lector…), per poder veure els horaris dels grups
@@ -1296,11 +1334,14 @@ function rolsDe_(email) {
   var altres = u.rols.filter(function (r) { return ['Administrador', 'Equip directiu'].indexOf(r) < 0; });
   if (u.rols.length > 1 && !(u.rols.length === 2 && altres.length === 0))
     u.avisos.push('Aquest correu té més d\'un rol a Correus (' + u.rols.join(', ') + '): només es permet Administrador + Equip directiu.');
+  var visible = null;
   llegirPestanya_('Professorat').files.forEach(function (f) {
     if (f.Actiu === false || String(f['Correu biada']).toLowerCase() !== email) return;
     if (u.rols.indexOf('Professorat') < 0) u.rols.push('Professorat');
     if (u.acronims.indexOf(f['Acrònim']) < 0) u.acronims.push(f['Acrònim']);
+    if (f['Horari visible'] !== false) visible = true; else if (visible === null) visible = false;
   });
+  u.horariOcult = visible === false;
   return u;
 }
 
@@ -1309,7 +1350,7 @@ function nomesProfessorat_(u) { return u.rols.length === 1 && u.rols[0] === 'Pro
 
 function perfilPublic_(u) {
   return { email: u.email, nom: u.nom, rols: u.rols, departaments: u.departaments, acronims: u.acronims, avisos: u.avisos,
-    real: u.real || null };
+    real: u.real || null, horariOcult: nomesProfessorat_(u) && u.horariOcult === true };
 }
 
 /* ---------------- Permisos de lectura ---------------- */

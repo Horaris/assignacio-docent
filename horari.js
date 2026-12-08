@@ -1104,6 +1104,7 @@
     disponible: function () {
       A = window.App;
       if (!window.Assignacio || !A.estat.pestanyes.Blocs) return false;
+      if (A.estat.perfil && A.estat.perfil.horariOcult) return false;
       return !nomesProfessorat() || ((A.estat.perfil && A.estat.perfil.acronims) || []).length > 0;
     },
     pinta: pinta,

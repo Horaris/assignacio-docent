@@ -151,6 +151,7 @@
       el('div', { class: 'gestio-taula' }, [t2])
     ]));
     seccioCoordinacio(arrel, correus);
+    seccioHorariVisible(arrel);
   }
 
   function teHoraris(f) { return String(f[COL_AREES] || '').split(/[;,]/).map(function (x) { return x.trim(); }).indexOf('Horaris') >= 0; }
@@ -180,6 +181,76 @@
       el('h2', { text: 'Coordinació' }),
       el('p', { class: 'ajuda', text: 'La coordinació només consulta. Si vols, li pots deixar editar els horaris.' }),
       el('div', { class: 'gestio-taula' }, [t])
+    ]));
+  }
+
+  /* ----- Qui del professorat pot veure el seu horari ----- */
+  var obertsDep = {};
+  function horariVisible(f) { return f['Horari visible'] !== false; }
+  function desaVisible(acrs, visible, text) {
+    if (!acrs.length) return;
+    A.carregant(true, 'Desant…');
+    A.api('desaHorariVisible', { acronims: acrs, visible: visible }).then(function () {
+      A.carregant(false);
+      var t = A.estat.pestanyes.Professorat, set = {};
+      acrs.forEach(function (a) { set[a] = true; });
+      if (t.columnes.indexOf('Horari visible') < 0) t.columnes.push('Horari visible');
+      t.files.forEach(function (f) {
+        if (set[String(f['Acrònim'])]) f['Horari visible'] = visible;
+        else if (f['Horari visible'] === undefined || f['Horari visible'] === '') f['Horari visible'] = true;
+      });
+      A.toast(text, 'ok');
+      pinta();
+    }).catch(function (e) { A.carregant(false); if (!A.errorSessio(e)) A.toast(e.message, 'error'); pinta(); });
+  }
+  function seccioHorariVisible(arrel) {
+    var prof = files('Professorat').filter(function (f) { return f['Acrònim']; });
+    var deps = {}, nomsDep = {};
+    files('Departaments').forEach(function (d) { nomsDep[d.ID] = d.Nom || ''; });
+    prof.forEach(function (f) { var d = String(f.Departament || '(sense departament)'); (deps[d] = deps[d] || []).push(f); });
+    var totsAcr = prof.map(function (f) { return String(f['Acrònim']); });
+    var nVis = prof.filter(horariVisible).length;
+    var cap = el('div', { class: 'eines-gestio' }, [
+      el('span', { class: 'vis-compte', text: nVis + ' de ' + prof.length + ' docents poden veure el seu horari' }),
+      el('button', { type: 'button', class: 'boto boto-petit', text: '✓ Tots', title: 'Tot el professorat pot veure el seu horari' }),
+      el('button', { type: 'button', class: 'boto boto-secundari boto-petit', text: '✕ Ningú', title: 'Ningú del professorat pot veure el seu horari' }),
+      el('button', { type: 'button', class: 'boto boto-secundari boto-petit', text: obertsAlgun() ? '▸ Plega els departaments' : '▾ Desplega els departaments' })
+    ]);
+    function obertsAlgun() { return Object.keys(obertsDep).some(function (k) { return obertsDep[k]; }); }
+    cap.children[1].addEventListener('click', function () { desaVisible(totsAcr, true, 'Tot el professorat pot veure el seu horari'); });
+    cap.children[2].addEventListener('click', function () { desaVisible(totsAcr, false, 'Ningú del professorat pot veure el seu horari'); });
+    cap.children[3].addEventListener('click', function () {
+      var obrir = !obertsAlgun();
+      Object.keys(deps).forEach(function (d) { obertsDep[d] = obrir; });
+      pinta();
+    });
+    var llista = el('div', { class: 'vis-deps' });
+    Object.keys(deps).sort(function (a, b) { return a.localeCompare(b, 'ca'); }).forEach(function (d) {
+      var fs = deps[d].sort(function (a, b) { return String(a['Acrònim']).localeCompare(String(b['Acrònim']), 'ca'); });
+      var nv = fs.filter(horariVisible).length;
+      var chk = el('input', { type: 'checkbox', title: 'Tot el departament' });
+      chk.checked = nv === fs.length; chk.indeterminate = nv > 0 && nv < fs.length;
+      chk.addEventListener('change', function () {
+        desaVisible(fs.map(function (f) { return String(f['Acrònim']); }), chk.checked, d + ': ' + (chk.checked ? 'tothom pot veure el seu horari' : 'ningú pot veure el seu horari'));
+      });
+      var obert = !!obertsDep[d];
+      var fletxa = el('button', { type: 'button', class: 'vis-fletxa', text: obert ? '▾' : '▸', title: obert ? 'Plega' : 'Mostra el professorat' });
+      fletxa.addEventListener('click', function () { obertsDep[d] = !obert; pinta(); });
+      var capDep = el('div', { class: 'vis-dep-cap' }, [fletxa, el('label', {}, [chk, el('span', { class: 'xip', text: d }), ' ', el('span', { text: nomsDep[d] || '' })]),
+        el('span', { class: 'suau', text: nv + '/' + fs.length })]);
+      var bloc = el('div', { class: 'vis-dep' + (obert ? ' obert' : '') }, [capDep]);
+      if (obert) bloc.appendChild(el('div', { class: 'vis-docents' }, fs.map(function (f) {
+        var c = el('input', { type: 'checkbox' });
+        c.checked = horariVisible(f);
+        c.addEventListener('change', function () { desaVisible([String(f['Acrònim'])], c.checked, f['Acrònim'] + (c.checked ? ' pot veure el seu horari' : ' ja no pot veure el seu horari')); });
+        return el('label', { class: 'vis-docent' }, [c, el('strong', { text: f['Acrònim'] }), ' ' + [f.Nom, f['Cognom 1']].filter(Boolean).join(' ')]);
+      })));
+      llista.appendChild(bloc);
+    });
+    arrel.appendChild(el('section', { class: 'seccio-meva' }, [
+      el('h2', { text: 'Horari visible per al professorat' }),
+      el('p', { class: 'ajuda', text: 'Tria qui del professorat pot veure el seu horari (a Horari i a Les meves hores): tothom, ningú, per departament o un a un. No afecta l\'equip directiu, els caps de departament ni la coordinació, que sempre el veuen.' }),
+      cap, llista
     ]));
   }
 

@@ -15,6 +15,11 @@
     A = window.App;
     var arrel = $('vista-meva');
     arrel.innerHTML = '';
+    if (A.estat.perfil.horariOcult) {
+      arrel.appendChild(el('div', { class: 'cap-dep' }, [el('div', { class: 'cap-dep-titol' }, [el('h1', { text: 'Les meves hores' })])]));
+      arrel.appendChild(el('p', { class: 'avis avis-info', text: 'El teu horari encara no es pot consultar. Quan estigui a punt, el podràs veure aquí i a la pestanya Horari.' }));
+      return;
+    }
     var ctx = window.Assignacio.context(), acrs = A.estat.perfil.acronims || [];
     var moduls = {}, grups = {};
     ['Mòduls', 'Matèries ESO', 'Matèries Batxillerat'].forEach(function (n) { files(n).forEach(function (m) { moduls[m.ID] = m; }); });
