@@ -903,3 +903,6 @@ body.imprimint-horari #vista-horari .quadre-full { display: none !important; }
 .cursos-llegenda p { margin: 2px 0; }
 .cursos-que { font-size: 13px; background: #f7f9fc; border: 1px solid var(--vora); border-radius: 8px; padding: 8px 12px; }
 .cursos-que p { margin: 4px 0; }
+
+/* Etiquetes de resum (guàrdia, reunions, dedicacions…) totes en una fila sota de les caixes */
+.horari-titol > .horari-resum { flex: 1 1 100%; max-width: none; justify-content: flex-start; flex-wrap: wrap; }
