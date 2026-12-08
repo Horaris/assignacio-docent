@@ -884,3 +884,22 @@ body.imprimint-horari #vista-horari .quadre-full { display: none !important; }
 .subs-xecs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; }
 .subs-xecs .subs-tot { grid-column: 1 / -1; }
 .subs-dates input[type=date] { font: inherit; font-size: 13px; padding: 4px 7px; border: 1px solid var(--vora); border-radius: 6px; }
+
+/* ================= Cursos ================= */
+.marca { display: flex; align-items: center; gap: 12px; }
+.curs-capcalera { margin-left: 6px; }
+.curs-select { max-width: 200px; font: inherit; font-size: 13px; font-weight: 600; color: #fff; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.45); border-radius: 8px; padding: 5px 8px; cursor: pointer; }
+.curs-select option { color: #1d2b3a; background: #fff; }
+.curs-etiqueta { font-size: 13px; font-weight: 600; color: #fff; border: 1px solid rgba(255,255,255,.4); border-radius: 8px; padding: 4px 9px; }
+.banda-curs { text-align: center; font-size: 13.5px; font-weight: 600; padding: 6px 10px; }
+.banda-curs.preparacio { background: #fff4d6; color: #7a5300; border-bottom: 1px solid #f0d48a; }
+.banda-curs.tancat { background: #eceff3; color: #3b4652; border-bottom: 1px solid #cfd6de; }
+.taula-cursos td, .taula-cursos th { vertical-align: middle; }
+.taula-cursos td.centre { text-align: center; }
+.taula-cursos tr.curs-actual td { background: #f1f6ff; }
+.taula-cursos select { font: inherit; font-size: 13px; padding: 3px 6px; border: 1px solid var(--vora); border-radius: 6px; }
+.taula-cursos .accions-cel { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.cursos-llegenda { font-size: 12.5px; color: var(--suau); margin-top: 10px; }
+.cursos-llegenda p { margin: 2px 0; }
+.cursos-que { font-size: 13px; background: #f7f9fc; border: 1px solid var(--vora); border-radius: 8px; padding: 8px 12px; }
+.cursos-que p { margin: 4px 0; }

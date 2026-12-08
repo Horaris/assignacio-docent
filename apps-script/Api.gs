@@ -23,8 +23,10 @@ function doPost(e) {
   var req = {};
   try {
     req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    preparaCurs_(req.curs);                                  // curs demanat (o el per defecte), abans de llegir rols
     var usuari = autenticar_(req.token);
     if (req.suplanta) usuari = suplanta_(usuari, req.suplanta);
+    usuari = comprovaCurs_(usuari, req.accio);
     var accio = ACCIONS[req.accio];
     if (!accio) throw errorPublic_('Acció desconeguda: ' + req.accio, 'accio');
     return json_({ ok: true, dades: accio(usuari, req.params || {}) });
@@ -38,8 +40,13 @@ var ACCIONS = {
   /** Inici de sessió: queda al registre i retorna el perfil. */
   sessio: function (u) {
     registrar_(u, u.real ? 'Inici de suplantació' : 'Inici de sessió', '', '', '', u.rols.join(', '));
-    return perfilPublic_(u);
+    return Object.assign(perfilPublic_(u), infoCursos_(u));
   },
+  /** Cursos: llista, curs nou, esborrar un curs en preparació i canviar-ne l'estat (administrador). */
+  cursos: function (u) { return infoCursos_(u); },
+  nouCurs: function (u, p) { return nouCurs_(u, p); },
+  esborraCurs: function (u, p) { return esborraCurs_(u, p); },
+  desaCurs: function (u, p) { return desaCurs_(u, p); },
   /** Totes les dades que l'usuari pot veure, segons el seu rol. */
   /**
    * params (opcionals, per carregar en paral·lel): { nomes: [pestanyes], excepte: [pestanyes], meta: true|false }
@@ -47,10 +54,10 @@ var ACCIONS = {
    */
   dades: function (u, p) {
     p = p || {};
-    var out = {}, aDemanda = [], ordre = [], ss = SpreadsheetApp.getActiveSpreadsheet();
+    var out = {}, aDemanda = [], ordre = [];
     pestanyesVisibles_(u).forEach(function (nom) {
       if (nom === 'Registre') return;                       // es consulta amb l'acció "registre"
-      if (!ss.getSheetByName(nom)) return;                  // pestanya encara no creada
+      if (!llibrePer_(nom).getSheetByName(nom)) return;     // pestanya encara no creada
       if (PESTANYES_A_DEMANDA.indexOf(nom) >= 0) { aDemanda.push(nom); return; }   // es carrega en obrir-la (acció "pestanya")
       ordre.push(nom);
       if (p.nomes && p.nomes.indexOf(nom) < 0) return;
@@ -65,7 +72,8 @@ var ACCIONS = {
       departamentsEditables: departamentsEditables_(u),
       potGestionar: potGestionar_(u),
       directori: nomesProfessorat_(u) ? directori_() : null,
-      permisos: permisos_(u)
+      permisos: permisos_(u),
+      cursos: infoCursos_(u)
     };
   },
 
@@ -76,7 +84,7 @@ var ACCIONS = {
   pestanya: function (u, p) {
     var nom = String(p.nom || '');
     if (pestanyesVisibles_(u).indexOf(nom) < 0 || nom === 'Registre') throw errorPublic_('No pots veure la pestanya ' + nom + '.', 'permis');
-    if (!SpreadsheetApp.getActiveSpreadsheet().getSheetByName(nom)) throw errorPublic_('La pestanya ' + nom + ' no existeix.', 'no_trobat');
+    if (!llibrePer_(nom).getSheetByName(nom)) throw errorPublic_('La pestanya ' + nom + ' no existeix.', 'no_trobat');
     return { nom: nom, pestanya: dadesPestanya_(u, nom, false), llegitA: new Date().toISOString() };
   },
 
@@ -861,7 +869,7 @@ function comprovaEscriptura_(u, nom) {
 
 /** Una matèria (mòdul d'FP o matèria d'ESO / Batxillerat) pel cicle i el codi. */
 function materiaDe_(cicle, codi) {
-  var id = cicle + '-' + codi, ss = SpreadsheetApp.getActiveSpreadsheet();
+  var id = cicle + '-' + codi, ss = llibre_();
   for (var i = 0; i < PESTANYES_MATERIES.length; i++) {
     if (!ss.getSheetByName(PESTANYES_MATERIES[i])) continue;
     var f = llegirPestanya_(PESTANYES_MATERIES[i]).files.filter(function (x) { return String(x.ID) === id; })[0];
@@ -961,7 +969,7 @@ function filaProtegida_(nom, f) { return nom === 'Correus' && ROLS_GESTIONATS_AL
 function rolProtegit_(nom, valors) { return nom === 'Correus' && ROLS_GESTIONATS_AL_FULL.indexOf(net(valors.Rol)) >= 0; }
 
 function full_(nom) {
-  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(nom);
+  var sh = llibrePer_(nom).getSheetByName(nom);
   if (!sh) throw errorPublic_('Al full no hi ha la pestanya "' + nom + '".', 'estructura');
   return sh;
 }
@@ -997,7 +1005,7 @@ function valida_(nom, col, valor, refs) {
     if (!refs[clau]) {
       refs[clau] = {};
       [def.ref].concat(def.refAlt || []).forEach(function (nomRef) {
-        var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(nomRef);
+        var sh = llibrePer_(nomRef).getSheetByName(nomRef);
         if (!sh) return;
         llegirPestanya_(nomRef).files.forEach(function (f) { refs[clau][String(f[def.refCol || 'ID'])] = true; });
       });
@@ -1328,7 +1336,7 @@ function potVeureColumna_(u, nomPestanya, col) {
 
 /** Llegeix una pestanya pel nom de les capçaleres. Retorna { columnes, files:[{capçalera: valor}] }. */
 function llegirPestanya_(nom) {
-  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(nom);
+  var sh = llibrePer_(nom).getSheetByName(nom);
   if (!sh) throw errorPublic_('Al full no hi ha la pestanya "' + nom + '".', 'estructura');
   var valors = sh.getDataRange().getValues();
   if (!valors.length) return { columnes: [], files: [] };
@@ -1365,7 +1373,9 @@ function registrar_(u, accio, pestanya, idFila, abans, despres) {
     var lock = LockService.getDocumentLock();
     lock.waitLock(10000);
     try {
-      var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Registre');
+      var sh = null;
+      try { sh = llibre_().getSheetByName('Registre'); } catch (e) { sh = null; }
+      if (!sh) sh = mestre_().getSheetByName('Registre');
       if (!sh) return;
       sh.appendRow([new Date(), u.real || u.email || '', u.real ? (u.suplantat || u.email) : '', (u.rols || []).join(', '), accio, pestanya || '', idFila || '',
         abans == null ? '' : String(abans), despres == null ? '' : String(despres)]);

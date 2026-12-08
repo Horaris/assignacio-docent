@@ -39,7 +39,8 @@ var LLISTES = {
   'Dia': ['Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres'],
   'Tipus de disponibilitat': ['Docent', 'Grup', 'Aula'],
   'Nivell de disponibilitat': ['No disponible', 'Preferible no'],
-  'Estat de substitució': ['Activa', 'Tancada']
+  'Estat de substitució': ['Activa', 'Tancada'],
+  'Continuïtat': ['Continua', 'Pendent de confirmar', 'No continua']
 };
 
 /** Pestanyes on es busquen les matèries d'un grup: FP (Mòduls) i ESO / Batxillerat. */
@@ -125,7 +126,9 @@ var ESQUEMA = {
     { nom: 'Aplica reducció 55+', tipus: 'bool' },
     { nom: 'DNI', tipus: 'text', sensible: true },
     { nom: 'Mòbil', tipus: 'text', sensible: true },
-    { nom: 'Incorporació a la docència', tipus: 'data' }
+    { nom: 'Incorporació a la docència', tipus: 'data' },
+    // Curs nou: el cap de departament confirma qui continua (els definitius continuen per defecte)
+    { nom: 'Continuïtat', tipus: 'text', llista: 'Continuïtat' }
   ]},
   'Professorat no actiu': { comunes: true, colsDe: 'Professorat', colsExtra: [
     { nom: 'Data de baixa', tipus: 'data' },

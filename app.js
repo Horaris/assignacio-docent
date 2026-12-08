@@ -29,6 +29,7 @@
   var estat = {
     token: null, perfil: null, pestanyes: {}, esquema: {}, llistes: {}, potEditar: false, rolsProtegits: [],
     actual: null, plegats: {}, inactius: false, editant: null, opcions: {},
+    curs: (function () { try { return localStorage.getItem('gho_curs') || null; } catch (e) { return null; } })(), cursos: null,
     suplanta: sessionStorage.getItem('assignacio_suplanta') || null, presencia: []
   };
 
@@ -137,7 +138,7 @@
     return fetch(CFG.API_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ accio: accio, token: estat.token, suplanta: estat.suplanta || undefined, params: params || {} })
+      body: JSON.stringify({ accio: accio, token: estat.token, suplanta: estat.suplanta || undefined, curs: estat.curs || undefined, params: params || {} })
     }).then(function (r) {
       if (!r.ok) throw new Error('El servidor ha respost amb un error (' + r.status + ').');
       var part = typeof ambProgres === 'number' ? ambProgres : (ambProgres ? 0 : -1);
@@ -264,8 +265,11 @@
       estat.rolsProtegits = d.rolsProtegits || [];
       estat.departamentsEditables = d.departamentsEditables || [];
       estat.opcions = {};
+      estat.cursos = d.cursos || null;
+      if (estat.cursos && estat.cursos.mestre && estat.cursos.curs) estat.curs = estat.cursos.curs.ID;
       carregant(false);
       pintaApp(d);
+      pintaCurs();
     }).catch(function (err) {
       carregant(false);
       if (!errorSessio(err)) avis('error', err.message);
@@ -393,7 +397,8 @@
     var rolsU = (estat.perfil && estat.perfil.rols) || [];
     var potDades = rolsU.indexOf('Administrador') >= 0;   // "Dades del full" només per a l'administrador
     var disponibles = { tauler: potTauler, dades: potDades, assignacio: potAssignar, professorat: potGestionar, carrecs: potGestionar,
-      meva: potMeva, registre: potRegistre, horari: potHorari, permisos: potPermisos, ajuda: true };
+      meva: potMeva, registre: potRegistre, horari: potHorari, permisos: potPermisos, ajuda: true,
+      cursos: rolsU.indexOf('Administrador') >= 0 && !(estat.perfil && estat.perfil.real) };
     Array.prototype.forEach.call(document.querySelectorAll('.mode'), function (b) {
       b.hidden = !disponibles[b.getAttribute('data-mode')];
     });
@@ -401,6 +406,41 @@
     if (!estat.mode || !disponibles[estat.mode]) estat.mode = potAssignar ? 'assignacio' : potMeva ? 'meva' : potHorari ? 'horari' : potDades ? 'dades' : 'buit';
     canviaMode(estat.mode);
     iniciaPresencia();
+  }
+
+  /* ================= Cursos ================= */
+  var ESTAT_ICONA = { 'En preparació': '🛠', 'Actiu': '●', 'Tancat': '🔒' };
+  /** Selector de curs a la capçalera i avís si el curs no és l'actiu. */
+  function pintaCurs() {
+    var c = estat.cursos, lloc = $('curs-capcalera'), banda = $('banda-curs');
+    lloc.innerHTML = ''; banda.hidden = true; banda.innerHTML = '';
+    if (!c || !c.curs || !c.curs.Curs) { lloc.hidden = true; return; }
+    lloc.hidden = false;
+    var llista = (c.cursos || []);
+    if (llista.length > 1) {
+      var s = el('select', { class: 'curs-select', 'aria-label': 'Curs', title: 'Canvia de curs' }, llista.map(function (x) {
+        var o = el('option', { value: x.ID, text: 'Curs ' + x.Curs + (x.Estat !== 'Actiu' ? ' · ' + x.Estat.toLowerCase() : '') });
+        if (x.ID === c.curs.ID) o.selected = true;
+        return o;
+      }));
+      s.addEventListener('change', function () { canviaCurs(s.value); });
+      lloc.appendChild(s);
+    } else lloc.appendChild(el('span', { class: 'curs-etiqueta', text: 'Curs ' + c.curs.Curs }));
+    if (c.curs.Estat !== 'Actiu') {
+      banda.hidden = false;
+      banda.className = 'banda-curs ' + (c.curs.Estat === 'Tancat' ? 'tancat' : 'preparacio');
+      banda.appendChild(el('span', { text: ESTAT_ICONA[c.curs.Estat] + ' ' + (c.curs.Estat === 'Tancat'
+        ? 'Curs ' + c.curs.Curs + ' tancat: només es pot consultar.'
+        : 'Estàs treballant al curs ' + c.curs.Curs + ', en preparació.') }));
+    }
+  }
+  function canviaCurs(id) {
+    if (!id || (estat.cursos && estat.cursos.curs && estat.cursos.curs.ID === id)) return;
+    estat.curs = id;
+    try { localStorage.setItem('gho_curs', id); } catch (e) { /* res */ }
+    estat.pestanyes = {}; estat.actual = null; estat.plegats = {};
+    $('avisos').innerHTML = '';
+    carregaDades().then(function () { if (estat.cursos && estat.cursos.curs) toast('Ara estàs al curs ' + estat.cursos.curs.Curs, 'ok'); });
   }
 
   /* ================= Suplantació (Fase 5) ================= */
@@ -594,6 +634,7 @@
     if (mode === 'horari' && window.Horari) window.Horari.pinta();
     if (mode === 'permisos' && window.Permisos) window.Permisos.pinta();
     if (mode === 'ajuda' && window.Ajuda) window.Ajuda.pinta();
+    if (mode === 'cursos' && window.Cursos) window.Cursos.pinta();
     if (mode === 'dades' && estat.actual) obreVisor(estat.actual);
     if (estat.token && temporitzadorPresencia) enviaPresencia();
   }
@@ -976,7 +1017,8 @@
   window.App = {
     estat: estat, api: api, el: el, toast: toast, normalitza: normalitza, color: color,
     carregant: carregant, errorSessio: errorSessio, opcionsDe: opcionsDe, etiquetaRef: etiquetaRef,
-    substitueixFila: substitueixFila, canviaMode: canviaMode, presencia: function () { if (temporitzadorPresencia) enviaPresencia(); }, refrescaDades: function () { if (estat.actual) pintaTaula(); }
+    substitueixFila: substitueixFila, canviaMode: canviaMode, presencia: function () { if (temporitzadorPresencia) enviaPresencia(); }, refrescaDades: function () { if (estat.actual) pintaTaula(); },
+    canviaCurs: canviaCurs, pintaCurs: pintaCurs
   };
 
   /* ================= Esdeveniments ================= */

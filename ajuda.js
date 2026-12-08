@@ -138,6 +138,22 @@
           'A sota, les <b>incoherències de dades</b> del full, amb la pestanya i la fila on corregir-les.'],
           imatges: [img('tauler')] }
       ] },
+    { mode: 'cursos', titol: 'Cursos', icona: '📅',
+      intro: 'Només l\'administrador: cada curs té el seu full de Google, i tots es gestionen des del full mestre.',
+      seccions: [
+        { titol: 'Canviar de curs', text: [
+          'A dalt a l\'esquerra, al costat del títol, hi ha el <b>selector de curs</b>. Tria el curs i l\'app el carrega.',
+          'Si el curs no és l\'actiu, surt una franja a sota de la capçalera: groga si està <b>en preparació</b> i grisa si està <b>tancat</b> (només consulta).'] },
+        { titol: 'Llista de cursos', text: [
+          '<b>Estat</b>: En preparació (el professorat no el veu), Actiu o Tancat (només consulta).',
+          '<b>Per defecte</b>: el curs que s\'obre en entrar. <b>Visible al professorat</b>: el professorat el pot veure.',
+          '<b>Obre a l\'app</b> hi va directament i <b>Obre ↗</b> obre el full de Google del curs.'] },
+        { titol: 'Curs nou', text: [
+          '<b>+ Nou curs</b> copia un curs: es copien les dades de referència, el professorat i les places de càrrec. Els blocs, les guàrdies, reunions i dedicacions, les substitucions i les desiderates comencen buits.',
+          'Al professorat, els definitius surten com a «Continua» i la resta, «Pendent de confirmar».'] },
+        { titol: 'Fer proves', text: [
+          'Un curs <b>en preparació</b> es pot <b>esborrar</b> (el full va a la paperera) o <b>tornar a crear</b>: s\'esborra i es torna a copiar del curs d\'origen, com el primer dia.'] }
+      ] },
     { mode: 'registre', titol: 'Registre', icona: '🧾',
       intro: 'Qui ha canviat què i quan.',
       seccions: [
