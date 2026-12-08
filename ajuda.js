@@ -17,8 +17,7 @@
           imatges: [img('horari-menu', 'Pestanyes, docent i impressió'), img('horari-capsa', 'Recompte d\'hores'), img('horari-docent', 'L\'horari setmanal'), img('horari-quadre', 'Quadre resum d\'hores')] },
         { sub: ['Professorat'], titol: 'Professorat i coordinació', text: [
           'En entrar, surt directament el teu horari, amb el recompte de les teves hores.',
-          'Al desplegable pots triar qualsevol company: en veus l\'horari, sense el recompte d\'hores. També pots consultar els <b>Grups</b> i les <b>Aules</b>.',
-          'Només hi surten les matèries dels departaments que ja han publicat l\'assignació.'] },
+          'Al desplegable pots triar qualsevol company: en veus l\'horari, sense el recompte d\'hores. També pots consultar els <b>Grups</b> i les <b>Aules</b>.'] },
         { sub: ['Aules'], titol: 'Horari de l\'aula', text: [
           'Tria una aula: veus quins grups i docents hi fan classe cada hora, i també les guàrdies o reunions que s\'hi fan.'] },
         { sub: ['Grups'], titol: 'Horari del grup', text: [
@@ -66,7 +65,7 @@
       seccions: [
         { titol: 'Triar el departament', text: [
           'Clica el departament a la fila de dalt. Les caixes mostren les hores assignades, els mòduls per completar i les assignacions no idònies.',
-          '<b>Publicat al professorat</b>: el professorat ja ho pot veure. <b>Edició bloquejada</b>: ningú més ho pot canviar (només l\'administrador ho activa).'],
+          '<b>Publicat al professorat</b>: indica que el departament ha acabat l\'assignació (qui veu els horaris es tria a Permisos). <b>Edició bloquejada</b>: ningú més ho pot canviar (només l\'administrador ho activa).'],
           imatges: [img('assig-cap')] },
         { sub: ['Assignació de blocs'], titol: 'Assignació de blocs', text: [
           'Cada grup (es pot plegar) mostra els seus mòduls i blocs: hores, horari, docents i aules. <b>DESD.</b> = desdoblament.',

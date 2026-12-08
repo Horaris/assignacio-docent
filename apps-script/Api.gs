@@ -960,12 +960,7 @@ function filtraPerProfessorat_(u, nom, files) {
   if (nom === 'Càrrecs') return files.filter(function (f) { return u.acronims.indexOf(String(f.Docent)) >= 0; });
   // Altres sessions: totes (per veure l'horari dels companys i de les aules)
   if (nom === 'Altres sessions') return files;
-  if (nom === 'Blocs') {
-    var publicats = {}, depDe = {};
-    llegirPestanya_('Departaments').files.forEach(function (d) { if (d['Publicat al professorat'] === true) publicats[d.ID] = true; });
-    llegirPestanya_('Mòduls per grup').files.forEach(function (f) { depDe[f.Grup + '|' + f['Mòdul']] = f.Departament; });
-    return files.filter(function (b) { return publicats[depDe[b.Grup + '|' + b['Mòdul']]]; });
-  }
+  // Blocs: tots. Qui pot veure els horaris es decideix a Permisos (Horari visible), docent per docent.
   return files;
 }
 

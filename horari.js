@@ -389,7 +389,6 @@
       ])
     ]));
 
-    if (modeProfessor()) full.appendChild(el('p', { class: 'avis avis-info horari-avis no-imprimir', text: 'Només hi surten les matèries dels departaments que ja han publicat l\'assignació.' }));
     if (!amb.length) full.appendChild(el('p', { class: 'avis avis-info', text: 'Aquest grup encara no té cap sessió amb dia i hora.' }));
     else full.appendChild(graella(caixes));
     if (senseHora.length) {
@@ -456,7 +455,6 @@
         el('div', { class: 'hl-detall', text: grups.length + (grups.length === 1 ? ' grup' : ' grups') + (grups.length ? ': ' + grups.slice(0, 8).join(', ') + (grups.length > 8 ? '…' : '') : '') })
       ])
     ]));
-    if (modeProfessor()) full.appendChild(el('p', { class: 'avis avis-info horari-avis no-imprimir', text: 'Només hi surten les matèries dels departaments que ja han publicat l\'assignació.' }));
     if (!amb.length) full.appendChild(el('p', { class: 'avis avis-info', text: 'Aquesta aula encara no té cap sessió amb dia i hora.' }));
     else full.appendChild(graella(caixes));
     full.appendChild(llegenda(amb));

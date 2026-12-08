@@ -25,7 +25,6 @@
     ['Mòduls', 'Matèries ESO', 'Matèries Batxillerat'].forEach(function (n) { files(n).forEach(function (m) { moduls[m.ID] = m; }); });
     files('Grups').forEach(function (g) { grups[g.ID] = g; });
 
-    if (nomesProfessorat()) arrel.appendChild(avisPublicats(ctx));
 
     acrs.forEach(function (acr) {
       var d = ctx.docents[acr];
