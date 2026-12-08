@@ -71,7 +71,7 @@ var ACCIONS = {
       rolsProtegits: ROLS_GESTIONATS_AL_FULL,
       departamentsEditables: departamentsEditables_(u),
       potGestionar: potGestionar_(u),
-      directori: nomesProfessorat_(u) ? directori_() : null,
+      directori: null,                                      // el professorat ja rep el nom dels companys a Professorat
       permisos: permisos_(u),
       cursos: infoCursos_(u)
     };
@@ -952,10 +952,14 @@ function filtraPerProfessorat_(u, nom, files) {
   if (!nomesProfessorat_(u)) return files;
   // Horari no visible per a aquest docent (Permisos): no se li envia cap bloc ni sessió
   if (u.horariOcult && (nom === 'Blocs' || nom === 'Altres sessions' || nom === 'Disponibilitat' || nom === 'Substitucions')) return [];
-  if (nom === 'Professorat') return files.filter(function (f) { return String(f['Correu biada']).toLowerCase() === u.email; });
+  // Professorat: la seva fitxa sencera; dels companys, només l'acrònim, el nom i el departament (per als horaris)
+  if (nom === 'Professorat') return files.map(function (f) {
+    if (String(f['Correu biada']).toLowerCase() === u.email) return f;
+    return { ID: f.ID, Actiu: f.Actiu, 'Acrònim': f['Acrònim'], Nom: f.Nom, 'Cognom 1': f['Cognom 1'], 'Cognom 2': f['Cognom 2'], Departament: f.Departament };
+  });
   if (nom === 'Càrrecs') return files.filter(function (f) { return u.acronims.indexOf(String(f.Docent)) >= 0; });
-  // Altres sessions: les pròpies i les que són d'un grup (tutoria, pla lector…), per poder veure els horaris dels grups
-  if (nom === 'Altres sessions') return files.filter(function (f) { return u.acronims.indexOf(String(f.Docent)) >= 0 || String(f.Grup || '') !== ''; });
+  // Altres sessions: totes (per veure l'horari dels companys i de les aules)
+  if (nom === 'Altres sessions') return files;
   if (nom === 'Blocs') {
     var publicats = {}, depDe = {};
     llegirPestanya_('Departaments').files.forEach(function (d) { if (d['Publicat al professorat'] === true) publicats[d.ID] = true; });
@@ -1346,11 +1350,13 @@ function rolsDe_(email) {
 }
 
 function te_(u, rol) { return u.rols.indexOf(rol) >= 0; }
+/** L'administrador, l'equip directiu i els caps de departament veuen sempre els horaris; la resta, segons Permisos. */
+function veuTotsHoraris_(u) { return te_(u, 'Administrador') || te_(u, 'Equip directiu') || te_(u, 'Cap de departament'); }
 function nomesProfessorat_(u) { return u.rols.length === 1 && u.rols[0] === 'Professorat'; }
 
 function perfilPublic_(u) {
   return { email: u.email, nom: u.nom, rols: u.rols, departaments: u.departaments, acronims: u.acronims, avisos: u.avisos,
-    real: u.real || null, horariOcult: nomesProfessorat_(u) && u.horariOcult === true };
+    real: u.real || null, horariOcult: !veuTotsHoraris_(u) && u.horariOcult === true };
 }
 
 /* ---------------- Permisos de lectura ---------------- */
@@ -1361,10 +1367,9 @@ function pestanyesVisibles_(u) {
   if (te_(u, 'Equip directiu')) return totes.filter(function (n) { return n !== 'Registre'; });
   if (te_(u, 'Coordinació') || te_(u, 'Cap de departament'))
     return totes.filter(function (n) { return ['Registre', 'Correus'].indexOf(n) < 0; });
-  // Professorat: de moment, només les dades de referència i la seva fitxa
-  return ['Configuració', 'Departaments', 'Especialitats', 'Ensenyaments', 'Cicles', 'Grups', 'Mòduls', 'Matèries ESO', 'Matèries Batxillerat',
-    'Franges horàries', 'Mòduls per grup', 'Espais', 'Professorat',
-    'Blocs', 'Càrrecs', 'Reunions', 'Altres sessions', 'Disponibilitat'];
+  // Professorat: només el que cal per als horaris (el seu, el dels companys, grups i aules) i les seves hores
+  return ['Configuració', 'Departaments', 'Cicles', 'Grups', 'Mòduls', 'Matèries ESO', 'Matèries Batxillerat',
+    'Franges horàries', 'Mòduls per grup', 'Espais', 'Professorat', 'Blocs', 'Càrrecs', 'Reunions', 'Altres sessions'];
 }
 
 function potVeureColumna_(u, nomPestanya, col) {

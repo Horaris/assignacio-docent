@@ -15,6 +15,12 @@
           'Les caixes de dalt sumen <b>hores lectives + hores de dedicació = total</b> (24 h a jornada completa).',
           '<b>🖨 Imprimeix / PDF</b> treu l\'horari en una plana, en paper o PDF.', 'Només l\'administrador i l\'equip directiu: <b>📄 Quadre resum</b> fa el quadre oficial d\'hores del docent i <b>📚 Quadres de tot el professorat</b>, un PDF amb tots.'],
           imatges: [img('horari-menu', 'Pestanyes, docent i impressió'), img('horari-capsa', 'Recompte d\'hores'), img('horari-docent', 'L\'horari setmanal'), img('horari-quadre', 'Quadre resum d\'hores')] },
+        { sub: ['Professorat'], titol: 'Professorat i coordinació', text: [
+          'En entrar, surt directament el teu horari, amb el recompte de les teves hores.',
+          'Al desplegable pots triar qualsevol company: en veus l\'horari, sense el recompte d\'hores. També pots consultar els <b>Grups</b> i les <b>Aules</b>.',
+          'Només hi surten les matèries dels departaments que ja han publicat l\'assignació.'] },
+        { sub: ['Aules'], titol: 'Horari de l\'aula', text: [
+          'Tria una aula: veus quins grups i docents hi fan classe cada hora, i també les guàrdies o reunions que s\'hi fan.'] },
         { sub: ['Grups'], titol: 'Horari del grup', text: [
           'Tria un grup: veus les matèries o mòduls, els docents, les aules, la tutoria i el pla lector.',
           'Passa el ratolí per sobre d\'un bloc per veure\'n tots els detalls.'],
@@ -121,7 +127,7 @@
         { titol: 'Horari visible per al professorat', text: [
           'A sota de tot, tries qui del professorat pot veure el seu horari (a Horari i a Les meves hores).',
           '<b>✓ Tots</b> i <b>✕ Ningú</b> ho canvien per a tothom. La casella de cada departament el canvia sencer, i amb la fletxa ▸ es desplega per triar docent per docent.',
-          'Qui no el pot veure no rep cap dada de l\'horari. L\'equip directiu, els caps i la coordinació el veuen sempre.'],
+          'Qui no el pot veure no rep cap dada de l\'horari. La coordinació també segueix aquesta tria; l\'administrador, l\'equip directiu i els caps de departament els veuen sempre.'],
           imatges: [img('permisos-horari')] }
       ] },
     { mode: 'dades', titol: 'Dades del full', icona: '📋',

@@ -249,7 +249,7 @@
     });
     arrel.appendChild(el('section', { class: 'seccio-meva' }, [
       el('h2', { text: 'Horari visible per al professorat' }),
-      el('p', { class: 'ajuda', text: 'Tria qui del professorat pot veure el seu horari (a Horari i a Les meves hores): tothom, ningú, per departament o un a un. No afecta l\'equip directiu, els caps de departament ni la coordinació, que sempre el veuen.' }),
+      el('p', { class: 'ajuda', text: 'Tria qui del professorat pot veure els horaris (el seu, el dels companys, els grups i les aules): tothom, ningú, per departament o un a un. La coordinació també segueix aquesta tria. L\'administrador, l\'equip directiu i els caps de departament els veuen sempre.' }),
       cap, llista
     ]));
   }

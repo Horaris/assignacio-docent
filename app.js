@@ -403,7 +403,8 @@
       b.hidden = !disponibles[b.getAttribute('data-mode')];
     });
     $('modes').hidden = !(potAssignar || potGestionar || potTauler || potMeva || potRegistre || potHorari);
-    if (!estat.mode || !disponibles[estat.mode]) estat.mode = potAssignar ? 'assignacio' : potMeva ? 'meva' : potHorari ? 'horari' : potDades ? 'dades' : 'buit';
+    // El professorat entra directament al seu horari
+    if (!estat.mode || !disponibles[estat.mode]) estat.mode = potAssignar ? 'assignacio' : potHorari ? 'horari' : potMeva ? 'meva' : potDades ? 'dades' : 'buit';
     canviaMode(estat.mode);
     iniciaPresencia();
   }
