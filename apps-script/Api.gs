@@ -314,13 +314,14 @@ var ACCIONS = {
       var sh = full_('Blocs'), valors = sh.getDataRange().getValues(), cap = capcalera_(valors), iId = cap.indexOf('ID');
       var fila = {};
       for (var i = 1; i < valors.length; i++) fila[String(valors[i][iId])] = i;
-      var espais = {};
+      var espais = {}, limit = limitHoraris_(u);
       llegirPestanya_('Espais').files.forEach(function (f) { if (f.Actiu !== false) espais[String(f.ID)] = true; });
       // 1. Validar-ho tot abans d'escriure
       canvis.forEach(function (c) {
         var r = fila[String(c.id)];
         if (r === undefined) throw errorPublic_('El bloc ' + c.id + ' ja no existeix. Torna a carregar les dades.', 'no_trobat');
         var actual = filaObjecte_(cap, valors[r]);
+        if (limit) limit.bloc(actual);
         if (c.versio !== undefined && c.versio !== null && c.versio !== '' && Number(c.versio) !== (Number(actual['Versió']) || 0))
           throw conflicte_(actual, 'el bloc ' + c.id);
         if (c.Dia && LLISTES['Dia'].indexOf(c.Dia) < 0) throw errorPublic_('Dia no vàlid: ' + c.Dia, 'valor');
@@ -489,7 +490,15 @@ var ACCIONS = {
       var sh = full_('Disponibilitat'), valors = sh.getDataRange().getValues(), cap = capcalera_(valors), iId = cap.indexOf('ID');
       var fila = {}, existents = {};
       for (var i = 1; i < valors.length; i++) { fila[String(valors[i][iId])] = i; existents[String(valors[i][iId])] = true; }
+      var limitD = limitHoraris_(u), perId = {};
+      if (limitD) llegirPestanya_('Disponibilitat').files.forEach(function (d) { perId[String(d.ID)] = d; });
       canvis.forEach(function (c) {
+        if (limitD) {
+          var dd = c.esborra ? perId[String(c.id)] : c;
+          if (dd && dd.Tipus === 'Aula') throw errorPublic_('Les desiderates de les aules les marca l\'equip directiu.', 'permis');
+          if (dd && dd.Tipus === 'Docent') limitD.docent(dd.Element);
+          if (dd && dd.Tipus === 'Grup') limitD.grup(dd.Element);
+        }
         if (c.esborra) return;
         if (LLISTES['Tipus de disponibilitat'].indexOf(c.Tipus) < 0) throw errorPublic_('Tipus no vàlid: ' + c.Tipus, 'valor');
         if (LLISTES['Nivell de disponibilitat'].indexOf(c.Nivell) < 0) throw errorPublic_('Nivell no vàlid: ' + c.Nivell, 'valor');
@@ -552,10 +561,12 @@ var ACCIONS = {
       var sh = full_('Altres sessions'), valors = sh.getDataRange().getValues(), cap = capcalera_(valors), iId = cap.indexOf('ID');
       var fila = {};
       for (var i = 1; i < valors.length; i++) fila[String(valors[i][iId])] = i;
+      var limitS = limitHoraris_(u);
       canvis.forEach(function (c) {
         var r = fila[String(c.id)];
         if (r === undefined) throw errorPublic_('La sessió ' + c.id + ' ja no existeix. Torna a carregar les dades.', 'no_trobat');
         var actual = filaObjecte_(cap, valors[r]);
+        if (limitS) { if (actual.Docent) limitS.docent(actual.Docent); else limitS.grup(actual.Grup); }
         if (c.versio !== undefined && c.versio !== null && c.versio !== '' && Number(c.versio) !== (Number(actual['Versió']) || 0))
           throw conflicte_(actual, 'la sessió ' + c.id);
         if (c.Dia && LLISTES['Dia'].indexOf(c.Dia) < 0) throw errorPublic_('Dia no vàlid: ' + c.Dia, 'valor');
@@ -879,11 +890,34 @@ function potArea_(u, area) {
 }
 /** Edició d'horaris (moure blocs de dia i hora): equip directiu amb el permís marcat, o qui l'administrador hagi marcat. */
 function potHoraris_(u) { return potArea_(u, 'Horaris') || u.horarisExtra === true; }
+/** Departaments on pot moure horaris: null = tots. Un cap de departament amb «Edició d'horaris» només els seus (no bloquejats). */
+function horarisDeps_(u) {
+  if (potArea_(u, 'Horaris') || !te_(u, 'Cap de departament')) return null;
+  return u.departaments.filter(function (d) { return !depBloquejatPerPersona_(u, d); });
+}
+/** Comprovador per a un cap: és del seu departament el bloc / el docent / el grup? (null si no cal comprovar) */
+function limitHoraris_(u) {
+  var deps = horarisDeps_(u);
+  if (!deps) return null;
+  var depDe = {}, depDocent = {}, grupsDep = {};
+  llegirPestanya_('Mòduls per grup').files.forEach(function (f) {
+    depDe[f.Grup + '|' + f['Mòdul']] = f.Departament;
+    if (deps.indexOf(f.Departament) >= 0) grupsDep[String(f.Grup)] = true;
+  });
+  llegirPestanya_('Professorat').files.forEach(function (f) { if (f['Acrònim']) depDocent[String(f['Acrònim'])] = String(f.Departament || ''); });
+  var nomDeps = deps.join(', ') || 'cap';
+  return {
+    bloc: function (b) { if (deps.indexOf(depDe[b.Grup + '|' + b['Mòdul']]) < 0) throw errorPublic_('El bloc ' + b.ID + ' (' + b.Grup + ' · ' + b['Mòdul'] + ') no és del teu departament (' + nomDeps + ').', 'permis'); },
+    docent: function (a) { if (deps.indexOf(depDocent[String(a)]) < 0) throw errorPublic_(a + ' no és del teu departament (' + nomDeps + ').', 'permis'); },
+    grup: function (g) { if (!grupsDep[String(g)]) throw errorPublic_('El grup ' + g + ' no té mòduls del teu departament (' + nomDeps + ').', 'permis'); }
+  };
+}
 function depBloquejatPerPersona_(u, dep) { return (u.depsBloquejats || []).indexOf(dep) >= 0; }
 /** Resum de permisos per a la interfície. */
 function permisos_(u) {
   return {
     professorat: potArea_(u, 'Professorat'), carrecs: potArea_(u, 'Càrrecs'), blocs: potArea_(u, 'Blocs'), horaris: potHoraris_(u),
+    horarisDeps: potHoraris_(u) ? horarisDeps_(u) : null,
     pestanyes: te_(u, 'Administrador') ? ['*'] : areesPermeses_().filter(function (a) { return a !== 'Blocs' && potArea_(u, a); })
       .filter(function (a) { return a !== 'Horaris'; })
       .concat(potArea_(u, 'Professorat') ? ['Professorat no actiu'] : []),

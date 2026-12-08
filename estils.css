@@ -917,3 +917,4 @@ body.imprimint-horari #vista-horari .quadre-full { display: none !important; }
 .vis-fletxa { border: 0; background: none; cursor: pointer; color: var(--suau); font-size: 13px; padding: 0 2px; }
 .vis-docents { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px 12px; padding: 8px 0 4px 26px; }
 .vis-docent { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+.ed-bloc.alie { opacity: .55; filter: saturate(.5); }

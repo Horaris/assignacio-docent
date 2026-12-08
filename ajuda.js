@@ -120,7 +120,7 @@
       seccions: [
         { titol: 'Equip directiu i caps', text: [
           'L\'interruptor bloqueja tota l\'edició de la persona. Les caselles diuen què pot modificar.',
-          'Als caps de departament es pot bloquejar la persona o el departament sencer.',
+          'Als caps de departament: <b>Edició de la persona</b> bloqueja només aquell cap; <b>Departament sencer</b> bloqueja l\'assignació del departament per a tothom (menys l\'administrador); <b>Edició d\'horaris</b> li deixa moure blocs a l\'editor d\'horaris, només els del seu departament.',
           'Els rols (equip directiu, administrador…) no es canvien aquí: només directament al full mestre, a la pestanya Correus.'],
           imatges: [img('permisos')] },
         { titol: 'Horari visible per al professorat', text: [

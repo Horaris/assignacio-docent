@@ -156,7 +156,7 @@
 
   function teHoraris(f) { return String(f[COL_AREES] || '').split(/[;,]/).map(function (x) { return x.trim(); }).indexOf('Horaris') >= 0; }
   function casellaHoraris(f, bloq) {
-    var c = el('input', { type: 'checkbox', title: 'Pot moure blocs de dia i hora a l\'editor d\'horaris' });
+    var c = el('input', { type: 'checkbox', title: 'Pot moure blocs de dia i hora a l\'editor d\'horaris (un cap de departament, només els del seu departament)' });
     c.checked = teHoraris(f); c.disabled = bloq;
     c.addEventListener('change', function () { desa(f, { arees: c.checked ? ['Horaris'] : [] }, c.checked ? 'Pot editar horaris' : 'Ja no pot editar horaris'); });
     return c;

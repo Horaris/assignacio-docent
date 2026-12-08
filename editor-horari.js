@@ -36,6 +36,24 @@
   function espaisDe(b) { return llista(b['Espais 1']).concat(b.Modalitat === 'Desdoblament' ? llista(b['Espais 2']) : []); }
   function nCanvis() { return Object.keys(E.esborrany).length + Object.keys(E.ses).length + Object.keys(E.dis).length; }
   function esFix(b) { return b && b.Fix === true; }
+  /* Caps de departament amb «Edició d'horaris»: només poden tocar el que és del seu departament */
+  function depsPermesos() { var p = A.estat.permisos || {}; return p.horarisDeps || null; }
+  var LIM = null;
+  function limits() {
+    var deps = depsPermesos();
+    if (!deps) return null;
+    if (LIM && LIM.clau === deps.join('|') && LIM.mpg === A.estat.pestanyes['Mòduls per grup']) return LIM;
+    var depDe = {}, grups = {}, docs = {};
+    files('Mòduls per grup').forEach(function (f) { depDe[f.Grup + '|' + f['Mòdul']] = f.Departament; if (deps.indexOf(f.Departament) >= 0) grups[String(f.Grup)] = true; });
+    files('Professorat').forEach(function (f) { if (f['Acrònim'] && deps.indexOf(f.Departament) >= 0) docs[String(f['Acrònim'])] = true; });
+    LIM = { clau: deps.join('|'), mpg: A.estat.pestanyes['Mòduls per grup'], deps: deps, depDe: depDe, grups: grups, docs: docs };
+    return LIM;
+  }
+  function delMeu(b) { var l = limits(); return !l || l.deps.indexOf(l.depDe[b.Grup + '|' + b['Mòdul']]) >= 0; }
+  function sessioMeva(s) { var l = limits(); return !l || (s.Docent ? !!l.docs[String(s.Docent)] : !!l.grups[String(s.Grup)]); }
+  function disMeva(tipus, element) { var l = limits(); return !l || (tipus === 'Docent' ? !!l.docs[String(element)] : tipus === 'Grup' ? !!l.grups[String(element)] : false); }
+  /** No es pot moure: fixat, o d'un altre departament (per a un cap). */
+  function noMovible(b) { return esFix(b) || !delMeu(b); }
 
   /* ================= Desiderates (pestanya Disponibilitat), amb l'esborrany aplicat ================= */
   function clauDis(d) { return [d.Tipus, d.Element, d.Dia, d.Inici, d.Final].join('|'); }
@@ -54,6 +72,7 @@
   }
   /** Canvia (a l'esborrany) el nivell d'una franja: null = treure-la. */
   function posaDis(tipus, element, dia, ini, fi, nivell) {
+    if (!disMeva(tipus, element)) { A.toast('Només pots marcar la disponibilitat del teu departament.', 'error'); return; }
     var nova = { Tipus: tipus, Element: element, Dia: dia, Inici: hora(ini), Final: hora(fi), Nivell: nivell };
     var k = clauDis(nova), orig = files('Disponibilitat').filter(function (d) { return clauDis(d) === k; })[0];
     var d0 = instantania(); d0.desc = 'Disponibilitat ' + element + ' ' + dia + ' ' + nova.Inici; E.desfer.push(d0);
@@ -67,6 +86,8 @@
   function sessio(id) { var o = sessioOriginal(id); return o ? efS(o) : null; }
   function instantania() { return { esborrany: JSON.parse(JSON.stringify(E.esborrany)), ses: JSON.parse(JSON.stringify(E.ses)), dis: JSON.parse(JSON.stringify(E.dis)) }; }
   function aplicaSessio(id, canvi, desc) {
+    var so = sessioOriginal(id);
+    if (so && !sessioMeva(so)) { A.toast('Aquesta sessió no és del teu departament: només la pots consultar.', 'error'); return; }
     var d = instantania(); d.desc = desc || ''; E.desfer.push(d);
     var o = sessioOriginal(id), nou = Object.assign({}, E.ses[id] || {}, canvi);
     if (nou.esborra === false) delete nou.esborra;
@@ -75,6 +96,8 @@
   }
 
   function aplica(id, canvi, desc) {
+    var bo = original(id);
+    if (bo && !delMeu(bo)) { A.toast('El bloc ' + bo['Mòdul'] + ' de ' + bo.Grup + ' no és del teu departament: només el pots consultar.', 'error'); return; }
     var d0 = instantania(); d0.desc = desc || ''; E.desfer.push(d0);
     if (E.desfer.length > 100) E.desfer.shift();
     var o = original(id), nou = Object.assign({}, E.esborrany[id] || {}, canvi);
@@ -371,7 +394,8 @@
     function horitzontal(x) { return x === 'tarda' || !partit ? [0, 100] : x === 'fp' ? [0, 50] : [50, 50]; }
 
     var dis = E.modeDis;
-    var g = el('div', { class: 'horari-graella ed-graella' + (E.sel && !E.modeDis ? ' triant' : '') + (dis ? ' mode-dis' : '') });
+    var potMoureSel = E.sel && bloc(E.sel) && delMeu(bloc(E.sel));
+    var g = el('div', { class: 'horari-graella ed-graella' + (potMoureSel && !E.modeDis ? ' triant' : '') + (dis ? ' mode-dis' : '') });
     // Desiderates que es mostren: les de l'element que s'està marcant, o les del docent / grup de la vista
     var quiDis = dis ? E.disQui : quiDe(sel);
     var eix = el('div', { class: 'horari-eix' }, [el('div', { class: 'horari-cap' })]);
@@ -379,7 +403,7 @@
     for (var t = min; t <= max; t += 60) { var e = el('span', { class: 'horari-hora', text: hora(t) }); e.style.top = (t - min) * PX + 'px'; cosEix.appendChild(e); }
     eix.appendChild(cosEix); g.appendChild(eix);
 
-    var seleccionat = E.sel ? bloc(E.sel) : null;
+    var seleccionat = potMoureSel ? bloc(E.sel) : null;
     DIES.forEach(function (dia) {
       var cap = el('div', { class: 'horari-cap' }, [dia]);
       if (partit) cap.appendChild(el('div', { class: 'ed-subcap' }, [el('span', { text: 'FP' }), el('span', { text: 'ESO/BAT' })]));
@@ -538,10 +562,10 @@
   }
   /** Intercanvis directes possibles per al bloc b amb altres blocs del mateix docent o grup (tots dos queden bé). */
   function intercanvisPossibles(b, candidats) {
-    var pb = posActual(b); if (!pb || esFix(b)) return [];
+    var pb = posActual(b); if (!pb || noMovible(b)) return [];
     var out = [];
     candidats.forEach(function (o) {
-      if (String(o.ID) === String(b.ID) || !teHora(o) || esFix(o)) return;
+      if (String(o.ID) === String(b.ID) || !teHora(o) || noMovible(o)) return;
       var po = posActual(o);
       if (po.Dia === pb.Dia && po.ini === pb.ini) return;
       var nb = posA(b, po.Dia, po.ini), no = posA(o, pb.Dia, pb.ini);
@@ -557,7 +581,7 @@
   }
   /** Intercanvi en cadena: col·loca b a pos i busca la millor franja lliure per a cada bloc que hi molesta. */
   function cadena(b, pos, molesten) {
-    if (!molesten.length || molesten.length > 3 || molesten.some(esFix)) return null;
+    if (!molesten.length || molesten.length > 3 || molesten.some(noMovible)) return null;
     var canvis = [{ id: b.ID, canvi: canviPos(pos) }], passos = [];
     for (var i = 0; i < molesten.length; i++) {
       var o = molesten[i];
@@ -633,9 +657,10 @@
   function caixaBloc(b, sel, min, left, w, tros, nTros) {
     var ini = tros ? tros.ini : minuts(b.Inici), fi = tros ? tros.fi : minuts(b.Final), c = colorBloc(b);
     var cf = conflictes(b, posActual(b)), niv = pitjor(cf);
-    var fix = esFix(b);
-    var d = el('div', { class: 'ed-bloc nivell-' + niv + (E.esborrany[b.ID] ? ' modificat' : '') + (E.sel === b.ID ? ' seleccionat' : '') + (fix ? ' fix' : ''), draggable: fix ? 'false' : 'true', tabindex: '0' });
+    var fix = esFix(b), aliè = !delMeu(b);
+    var d = el('div', { class: 'ed-bloc nivell-' + niv + (E.esborrany[b.ID] ? ' modificat' : '') + (E.sel === b.ID ? ' seleccionat' : '') + (fix || aliè ? ' fix' : '') + (aliè ? ' alie' : ''), draggable: fix || aliè ? 'false' : 'true', tabindex: '0' });
     if (fix) d.appendChild(el('span', { class: 'ed-cadenat', text: '🔒', title: 'Bloc fixat' }));
+    else if (aliè) d.appendChild(el('span', { class: 'ed-cadenat', text: '👁', title: 'D\'un altre departament: només consulta' }));
     d.style.top = (ini - min) * PX + 1 + 'px'; d.style.height = Math.max((fi - ini) * PX - 3, 16) + 'px';
     d.style.left = 'calc(' + left + '% + 2px)'; d.style.width = 'calc(' + w + '% - 4px)';
     d.style.background = c.fons; d.style.borderColor = c.vora; d.style.color = c.text;
@@ -728,7 +753,8 @@
         var cf = conflictes(b, posActual(b));
         if (cf.length) p.appendChild(llistaConflictes(cf));
         else p.appendChild(el('p', { class: 'ed-ok', text: '✓ Sense conflictes a la posició actual' }));
-        p.appendChild(el('div', { class: 'ed-botons' }, [
+        if (!delMeu(b)) p.appendChild(el('p', { class: 'avis avis-info', text: '👁 Aquest bloc és d\'un altre departament: el pots consultar, però no moure\'l.' }));
+        else p.appendChild(el('div', { class: 'ed-botons' }, [
           boto(esFix(b) ? '🔓 Desfixa' : '🔒 Fixa', 'boto-secundari boto-petit', function () { aplica(b.ID, { Fix: !esFix(b) }, (esFix(b) ? 'Desfixar ' : 'Fixar ') + b['Mòdul']); repinta(); },
             esFix(b) ? 'El bloc es podrà tornar a moure' : 'El bloc no es podrà moure ni intercanviar fins que el desfixis'),
           esFix(b) ? null : boto('Treu a la safata', 'boto-secundari boto-petit', function () { aplica(b.ID, { Dia: '', Inici: '', Final: '' }, 'Treure ' + b['Mòdul'] + ' a la safata'); E.sel = null; repinta(); }),
@@ -870,6 +896,9 @@
     if (q0.tipus === 'Aula') aules = null;
     if (aules) meus.forEach(function (b) { espaisDe(b).forEach(function (a) { aules[a] = true; }); });
     Object.keys(aules || {}).sort().forEach(function (a) { opcions.push({ tipus: 'Aula', element: a, text: 'Aula ' + a }); });
+    opcions = opcions.filter(function (o) { return disMeva(o.tipus, o.element); });
+    if (!opcions.length) { p.appendChild(el('p', { class: 'ajuda', text: 'Només pots marcar la disponibilitat del professorat i dels grups del teu departament.' })); return p; }
+    if (!opcions.some(function (o) { return o.tipus === E.disQui.tipus && o.element === E.disQui.element; })) E.disQui = { tipus: opcions[0].tipus, element: opcions[0].element };
     var s = el('select', {}, opcions.map(function (o, i) {
       var op = el('option', { value: String(i), text: o.text });
       if (o.tipus === E.disQui.tipus && o.element === E.disQui.element) op.selected = true;
@@ -964,6 +993,7 @@
     var b = bloc(id);
     if (!b) return;
     if (esFix(b)) { A.toast('🔒 Aquest bloc està fixat: desfixa\'l per moure\'l.', 'error'); E.sel = null; repinta(); return; }
+    if (!delMeu(b)) { A.toast('👁 Aquest bloc és d\'un altre departament: només el pots consultar.', 'error'); E.sel = null; repinta(); return; }
     var pos = posicio(b, dia, xarxa, k);
     if (!pos) { A.toast('El bloc de ' + fmt(num(b.Durada)) + ' h no hi cap: passaria de l\'última franja.', 'error'); repinta(); return; }
     if (xarxa !== 'tarda' && xarxa !== xarxaMati(b)) { A.toast('Aquest grup fa servir les franges ' + (xarxaMati(b) === 'eso' ? 'd\'ESO i Batxillerat' : 'd\'FP') + '.', 'error'); repinta(); return; }
@@ -1067,7 +1097,7 @@
       }));
     }
     // 4. Enviar els blocs en conflicte a la safata (els fixats no es mouen)
-    if (blocsConf.length && !blocsConf.some(esFix)) {
+    if (blocsConf.length && !blocsConf.some(noMovible)) {
       accions.push(opcio('📥 Col·loca-ho i envia a la safata els blocs en conflicte (' + blocsConf.length + ')',
         blocsConf.map(function (o) { return o['Mòdul'] + ' ' + o.Grup; }).join(', '), '', function () {
           var l = [{ id: b.ID, canvi: canvi }];
