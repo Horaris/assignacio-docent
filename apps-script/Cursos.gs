@@ -279,17 +279,20 @@ function desaCurs_(u, p) {
 function creaFullMestre() {
   var actual = SpreadsheetApp.getActiveSpreadsheet();
   if (actual.getSheetByName('Cursos')) throw new Error('Aquest full ja és un full mestre.');
+  var CAP = ['ID', 'Curs', 'Full', 'Estat', 'Per defecte', 'Visible al professorat', 'Curs d\'origen', 'Creat', 'Darrera modificació', 'Modificat per', 'Versió'];
+  var ESTATS = ['En preparació', 'Actiu', 'Tancat'];
   var fitxer = DriveApp.getFileById(actual.getId()), pares = fitxer.getParents();
   var carpeta = pares.hasNext() ? pares.next() : DriveApp.getRootFolder();
   var m = SpreadsheetApp.create('Gestió d\'Horaris · Mestre');
   DriveApp.getFileById(m.getId()).moveTo(carpeta);
   // Cursos
   var sc = m.getSheets()[0].setName('Cursos');
-  var curs = String(configuracio_('curs_actiu', '2026-2027') || '2026-2027');
-  sc.getRange(1, 1, 1, CAP_CURSOS.length).setValues([CAP_CURSOS]).setFontWeight('bold');
-  sc.getRange(2, 1, 1, CAP_CURSOS.length).setValues([['CUR-001', curs, actual.getId(), 'Actiu', true, true, '', new Date(), new Date(), Session.getActiveUser().getEmail(), 1]]);
+  var curs = '2026-2027', cfg = actual.getSheetByName('Configuració');      // llegit directament (no depèn d'Api.gs)
+  if (cfg) cfg.getDataRange().getValues().forEach(function (r) { if (r[0] === 'curs_actiu' && r[2]) curs = String(r[2]); });
+  sc.getRange(1, 1, 1, CAP.length).setValues([CAP]).setFontWeight('bold');
+  sc.getRange(2, 1, 1, CAP.length).setValues([['CUR-001', curs, actual.getId(), 'Actiu', true, true, '', new Date(), new Date(), Session.getActiveUser().getEmail(), 1]]);
   sc.getRange(2, 2).setNumberFormat('@').setValue(curs);
-  sc.getRange(2, 4, 200, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(ESTATS_CURS, true).build());
+  sc.getRange(2, 4, 200, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(ESTATS, true).build());
   sc.getRange(2, 5, 200, 2).insertCheckboxes();
   sc.getRange(2, 5, 1, 2).setValues([[true, true]]);
   sc.setFrozenRows(1);
