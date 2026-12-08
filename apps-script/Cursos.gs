@@ -273,37 +273,85 @@ function desaCurs_(u, p) {
 /* ---------------- Creació del full mestre (s'executa UNA vegada) ---------------- */
 
 /**
- * Executa-la des de l'Apps Script del full actual ("Gestio horaris"): crea el full mestre a la mateixa carpeta,
- * amb el curs actual a la pestanya Cursos i una còpia de Correus. Al registre d'execució surt l'enllaç.
+ * Executa-la des de l'Apps Script del full actual ("Gestio horaris"). Crea (o completa, si ja n'hi ha) el full
+ * "Gestió d'Horaris · Mestre" a la mateixa carpeta, amb les pestanyes Cursos, Correus i Registre.
+ * Si n'hi ha més d'un amb aquest nom (d'execucions anteriors que van fallar), en deixa un i la resta van a la paperera.
+ * Es pot executar tantes vegades com calgui: no duplica res.
  */
 function creaFullMestre() {
-  var actual = SpreadsheetApp.getActiveSpreadsheet();
-  if (actual.getSheetByName('Cursos')) throw new Error('Aquest full ja és un full mestre.');
+  var NOM = 'Gestió d\'Horaris · Mestre';
   var CAP = ['ID', 'Curs', 'Full', 'Estat', 'Per defecte', 'Visible al professorat', 'Curs d\'origen', 'Creat', 'Darrera modificació', 'Modificat per', 'Versió'];
   var ESTATS = ['En preparació', 'Actiu', 'Tancat'];
-  var fitxer = DriveApp.getFileById(actual.getId()), pares = fitxer.getParents();
+  var actual = SpreadsheetApp.getActiveSpreadsheet();
+  if (actual.getSheetByName('Cursos')) throw new Error('Aquest full ja és un full mestre: executa-la des del full del curs (Gestio horaris).');
+  var pares = DriveApp.getFileById(actual.getId()).getParents();
   var carpeta = pares.hasNext() ? pares.next() : DriveApp.getRootFolder();
-  var m = SpreadsheetApp.create('Gestió d\'Horaris · Mestre');
-  DriveApp.getFileById(m.getId()).moveTo(carpeta);
-  // Cursos
-  var sc = m.getSheets()[0].setName('Cursos');
-  var curs = '2026-2027', cfg = actual.getSheetByName('Configuració');      // llegit directament (no depèn d'Api.gs)
+
+  // 1. Un sol full mestre: reaprofita el que hi hagi i llença els repetits
+  var trobats = [], it = carpeta.getFilesByName(NOM);
+  while (it.hasNext()) { var f = it.next(); if (!f.isTrashed()) trobats.push(f); }
+  trobats.sort(function (a, b) { return a.getDateCreated() - b.getDateCreated(); });
+  var m;
+  if (trobats.length) {
+    m = SpreadsheetApp.openById(trobats[0].getId());
+    trobats.slice(1).forEach(function (f) { f.setTrashed(true); Logger.log('Repetit a la paperera: ' + f.getUrl()); });
+    Logger.log('Reaprofito el full mestre que ja hi havia.');
+  } else {
+    m = SpreadsheetApp.create(NOM);
+    DriveApp.getFileById(m.getId()).moveTo(carpeta);
+    Logger.log('Full mestre nou creat.');
+  }
+
+  // 2. Cursos
+  var curs = '2026-2027', cfg = actual.getSheetByName('Configuració');
   if (cfg) cfg.getDataRange().getValues().forEach(function (r) { if (r[0] === 'curs_actiu' && r[2]) curs = String(r[2]); });
-  sc.getRange(1, 1, 1, CAP.length).setValues([CAP]).setFontWeight('bold');
-  sc.getRange(2, 1, 1, CAP.length).setValues([['CUR-001', curs, actual.getId(), 'Actiu', true, true, '', new Date(), new Date(), Session.getActiveUser().getEmail(), 1]]);
-  sc.getRange(2, 2).setNumberFormat('@').setValue(curs);
-  sc.getRange(2, 4, 200, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(ESTATS, true).build());
-  sc.getRange(2, 5, 200, 2).insertCheckboxes();
-  sc.getRange(2, 5, 1, 2).setValues([[true, true]]);
-  sc.setFrozenRows(1);
-  // Correus (amb format i validacions)
+  var sc = m.getSheetByName('Cursos');
+  if (!sc) sc = m.insertSheet('Cursos', 0);
+  if (sc.getLastRow() < 2) {
+    sc.getRange(1, 1, 1, CAP.length).setValues([CAP]).setFontWeight('bold');
+    sc.getRange(2, 1, 1, CAP.length).setValues([['CUR-001', '', actual.getId(), 'Actiu', true, true, '', new Date(), new Date(), Session.getActiveUser().getEmail(), 1]]);
+    sc.getRange(2, 2).setNumberFormat('@').setValue(curs);
+    try {
+      sc.getRange(2, 4, 100, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(ESTATS, true).build());
+      sc.getRange(2, 5, 100, 2).insertCheckboxes();
+      sc.getRange(2, 5, 1, 2).setValues([[true, true]]);
+    } catch (e) { Logger.log('Avís (format de Cursos): ' + e.message); }
+    sc.setFrozenRows(1);
+  }
+  Logger.log('Pestanya Cursos a punt (curs ' + curs + ').');
+
+  // 3. Correus (rols i permisos)
   var co = actual.getSheetByName('Correus');
-  if (co) co.copyTo(m).setName('Correus');
-  // Registre
-  var reg = actual.getSheetByName('Registre'), sr = m.insertSheet('Registre');
-  if (reg) sr.getRange(1, 1, 1, reg.getLastColumn()).setValues(reg.getRange(1, 1, 1, reg.getLastColumn()).getValues()).setFontWeight('bold');
-  sr.setFrozenRows(1);
-  // Còpia de les propietats (CLIENT_ID) per apuntar-la
-  Logger.log('Full mestre creat: ' + m.getUrl());
+  if (!co) Logger.log('ATENCIÓ: el full actual no té cap pestanya "Correus".');
+  else if (!m.getSheetByName('Correus')) {
+    var nova;
+    try { nova = co.copyTo(m); nova.setName('Correus'); }
+    catch (e) {
+      Logger.log('No s\'ha pogut copiar amb format (' + e.message + '): copio només els valors.');
+      if (nova) { try { m.deleteSheet(nova); } catch (e2) { /* res */ } }
+      nova = m.insertSheet('Correus');
+      var v = co.getDataRange().getValues();
+      if (v.length) nova.getRange(1, 1, v.length, v[0].length).setValues(v);
+      nova.getRange(1, 1, 1, v[0].length).setFontWeight('bold');
+      nova.setFrozenRows(1);
+    }
+  }
+  Logger.log('Pestanya Correus a punt.');
+
+  // 4. Registre
+  if (!m.getSheetByName('Registre')) {
+    var reg = actual.getSheetByName('Registre'), sr = m.insertSheet('Registre');
+    if (reg && reg.getLastColumn()) sr.getRange(1, 1, 1, reg.getLastColumn()).setValues(reg.getRange(1, 1, 1, reg.getLastColumn()).getValues()).setFontWeight('bold');
+    else sr.getRange(1, 1, 1, 9).setValues([['Data', 'Usuari', 'Suplantat', 'Rols', 'Acció', 'Pestanya', 'ID', 'Abans', 'Després']]).setFontWeight('bold');
+    sr.setFrozenRows(1);
+  }
+  Logger.log('Pestanya Registre a punt.');
+
+  // 5. Treu les pestanyes buides que no calen ("Full 1"…)
+  m.getSheets().forEach(function (sh) {
+    if (['Cursos', 'Correus', 'Registre'].indexOf(sh.getName()) < 0 && sh.getLastRow() === 0 && m.getSheets().length > 1) m.deleteSheet(sh);
+  });
+
+  Logger.log('FET. Full mestre: ' + m.getUrl());
   Logger.log('CLIENT_ID (copia\'l a les propietats de l\'script del full mestre): ' + PropertiesService.getScriptProperties().getProperty('CLIENT_ID'));
 }
