@@ -842,6 +842,9 @@
         : ens === 'ESO' || /^TUT(-AA)?$/i.test(c) ? 'T-ESO' : ens === 'BAT' || /^TUTB/i.test(c) ? 'T-BAT' : 'T-FP';
       return { f: f, col: 'L' };
     }
+    // Escola-Empresa i caps de taller → Càrrec de coordinació. Lectives: D-ESCEMPL i D-CAPTL; no lectives (+18h): D-CESCEMP i D-ESCEMP
+    if (/^D-(ESCEMPL|CAPTL)$/i.test(c)) return { f: 'CC', col: 'L' };
+    if (/^D-(CESCEMP|ESCEMP)$/i.test(c)) return { f: 'CC', col: 'A' };
     if (t === 'Dedicació lectiva' || t === 'Càrrec o dedicació') {
       var col = t === 'Dedicació lectiva' ? 'L' : 'A';
       var fd = /^D-TUTESO/i.test(c) ? 'T-ESO' : /^D-TUTBAT/i.test(c) ? 'T-BAT' : /^D-TUTFP/i.test(c) ? 'T-FP'
