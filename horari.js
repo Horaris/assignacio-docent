@@ -846,6 +846,8 @@
       var col = t === 'Dedicació lectiva' ? 'L' : 'A';
       var fd = /^D-TUTESO/i.test(c) ? 'T-ESO' : /^D-TUTBAT/i.test(c) ? 'T-BAT' : /^D-TUTFP/i.test(c) ? 'T-FP'
         : /^D-TUT-?PFI/i.test(c) ? 'PFI' : /^D-TUT-?IFE/i.test(c) ? 'IFE' : /^D-(DUAL|FCT)/i.test(c) ? 'FCT'
+        // Escola-Empresa i caps de taller: fila «Càrrec de coordinació» (la lectiva a hores lectives, la +18h a altres hores fixes)
+        : /^D-(ESCEMPL?|CESCEMPL?|CAPTL?)$/i.test(c) || /escola\s*(i\s*)?empresa|caps? de taller/i.test(n) ? 'CC'
         : filaCarrec(c, n, acr, ctx);
       return { f: fd, col: col };
     }
