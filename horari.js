@@ -863,7 +863,9 @@
     if (esHoresCentre(s)) return { f: 'CENTRE', col: 'C' };
     var perEns = { ESO: 'ESO', BAT: 'BAT', CFGB: 'CFGB', CFGM: 'CFGM', CFGS: 'CFGS', CE: 'CEFP', PFI: 'PFI', IFE: 'IFE' };
     if (t === 'Classe' || t === 'Pla lector' || (t === 'Altres' && s.grup)) return { f: perEns[ens] || 'ALT', col: 'L' };
-    if (/^(TUT-)?AA$/i.test(c)) return { f: 'ESO', col: 'L' };                              // Aula d'acollida: lectiva com una matèria
+    if (/^(TUT-)?AA$/i.test(c)) return { f: 'ESO', col: 'L' };
+    // Tutories individuals (TUTI-…) i tutories de PFI amb -TUT-PFI- al codi: tutoria FP, lectiva
+    if (/^TUTI-/i.test(c) || /-TUT-PFI/i.test(c)) return { f: 'T-FP', col: 'L' };                              // Aula d'acollida: lectiva com una matèria
     if (t === 'Reunió' || /^X-|^FEM-?BIA$/i.test(c) || /^Reuni/i.test(n)) return { f: 'RD', col: 'A' };
     if (t === 'Guàrdia') return /lectiv/i.test(n) && !esNoLectiu(n) ? { f: 'CD', col: 'L' } : { f: 'G', col: 'A' };
     if (t === 'Tutoria') {
