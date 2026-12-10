@@ -355,3 +355,141 @@ function creaFullMestre() {
   Logger.log('FET. Full mestre: ' + m.getUrl());
   Logger.log('CLIENT_ID (copia\'l a les propietats de l\'script del full mestre): ' + PropertiesService.getScriptProperties().getProperty('CLIENT_ID'));
 }
+
+/* ---------------- Fase 3: heretar del curs anterior ---------------- */
+
+/** Pot editar l'assignació d'aquest departament? (mateixes regles que els blocs) */
+function comprovaEdicioDep_(u, dep) {
+  if (potArea_(u, 'Blocs')) return;
+  if (!te_(u, 'Cap de departament') || u.departaments.indexOf(dep) < 0)
+    throw errorPublic_('Només pots copiar l\'assignació del teu departament.', 'permis');
+  if (depBloquejatPerPersona_(u, dep)) throw errorPublic_('L\'administrador t\'ha bloquejat l\'edició del departament ' + dep + '.', 'bloquejat');
+  var d = llegirPestanya_('Departaments').files.filter(function (f) { return f.ID === dep; })[0];
+  if (d && d['Edició bloquejada'] === true) throw errorPublic_('L\'administrador ha bloquejat l\'edició del departament ' + dep + '.', 'bloquejat');
+}
+function cursOrigen_() {
+  calMestre_();
+  var id = CURS_ && CURS_["Curs d'origen"];
+  var o = id ? llegirCursos_().filter(function (c) { return c.ID === id; })[0] : null;
+  if (!o) throw errorPublic_('Aquest curs no té cap curs anterior d\'on copiar.', 'curs');
+  return o;
+}
+/** Llegeix una pestanya d'un altre full de curs (sense canviar el curs de la petició). */
+function llegirDeCurs_(c, nom) {
+  var desat = CURS_;
+  CURS_ = c; c.ss = c.ss || SpreadsheetApp.openById(c.Full);
+  try { return llegirPestanya_(nom).files; } finally { CURS_ = desat; }
+}
+
+/**
+ * Copia els blocs d'un departament del curs anterior al curs actual, com a punt de partida.
+ * Només si el departament encara no té cap bloc. Sense dia ni hora. Els docents que no continuen queden sense docent.
+ * params: { departament }
+ */
+function copiaAssignacio_(u, p) {
+  var dep = String(p.departament || '');
+  if (!dep) throw errorPublic_('Tria el departament.', 'valor');
+  comprovaEdicioDep_(u, dep);
+  var origen = cursOrigen_();
+  var mpg = {}, sh, valors, cap;
+  llegirPestanya_('Mòduls per grup').files.forEach(function (f) { if (f.Actiu !== false) mpg[f.Grup + '|' + f['Mòdul']] = f.Departament; });
+  var docents = {}, espais = {};
+  llegirPestanya_('Professorat').files.forEach(function (f) { if (f.Actiu !== false && f['Acrònim'] && f['Continuïtat'] !== 'No continua') docents[String(f['Acrònim'])] = true; });
+  llegirPestanya_('Espais').files.forEach(function (f) { if (f.Actiu !== false) espais[String(f.ID)] = true; });
+  var vells = llegirDeCurs_(origen, 'Blocs').filter(function (b) { return b.Actiu !== false && mpg[b.Grup + '|' + b['Mòdul']] === dep; });
+  if (!vells.length) throw errorPublic_('Al curs ' + origen.Curs + ' no hi ha cap bloc del departament ' + dep + ' que encaixi amb els grups i mòduls d\'aquest curs.', 'valor');
+  var n = 0, sense = 0, aulesFora = 0, id0;
+  var lock = LockService.getDocumentLock();
+  lock.waitLock(30000);
+  try {
+    sh = full_('Blocs'); valors = sh.getDataRange().getValues(); cap = capcalera_(valors);
+    var iId = cap.indexOf('ID'), existents = {}, jaHiHa = false;
+    for (var i = 1; i < valors.length; i++) {
+      existents[String(valors[i][iId])] = true;
+      var o = filaObjecte_(cap, valors[i]);
+      if (o.ID && o.Actiu !== false && mpg[o.Grup + '|' + o['Mòdul']] === dep) jaHiHa = true;
+    }
+    if (jaHiHa) throw errorPublic_('El departament ' + dep + ' ja té blocs en aquest curs. Només es pot copiar quan està buit.', 'valor');
+    var ara = new Date(), files = [];
+    vells.forEach(function (b) {
+      var nou = {};
+      cap.forEach(function (c) { nou[c] = b[c] === undefined ? '' : b[c]; });
+      var id = idAutomatic_('Blocs', {}, existents); existents[id] = true; if (!id0) id0 = id;
+      nou.ID = id; nou.Actiu = true;
+      ['Dia', 'Inici', 'Final', 'Fix'].forEach(function (k) { if (k in nou) nou[k] = k === 'Fix' ? false : ''; });
+      ['Docent 1', 'Docent 2'].forEach(function (k) { if (nou[k] && !docents[String(nou[k])]) { nou[k] = ''; sense++; } });
+      ['Espais 1', 'Espais 2'].forEach(function (k) {
+        if (!nou[k]) return;
+        var ok = String(nou[k]).split(/[;,]/).map(function (x) { return x.trim(); }).filter(function (x) { return x && espais[x]; });
+        if (ok.length !== String(nou[k]).split(/[;,]/).filter(function (x) { return x.trim(); }).length) aulesFora++;
+        nou[k] = ok.join('; ');
+      });
+      nou['Darrera modificació'] = ara; nou['Modificat per'] = u.real || u.email; nou['Versió'] = 1;
+      files.push(cap.map(function (c) { return c in nou ? nou[c] : ''; }));
+      n++;
+    });
+    var primera = sh.getLastRow() + 1;
+    ['Dia', 'Inici', 'Final', 'Espais 1', 'Espais 2'].forEach(function (k) { var j = cap.indexOf(k); if (j >= 0) sh.getRange(primera, j + 1, files.length, 1).setNumberFormat('@'); });
+    sh.getRange(primera, 1, files.length, cap.length).setValues(files);
+    SpreadsheetApp.flush();
+  } finally { lock.releaseLock(); }
+  registrar_(u, 'Assignació copiada del curs ' + origen.Curs, 'Blocs', dep, '', n + ' blocs (des de ' + id0 + ')' + (sense ? ' · ' + sense + ' docents que no continuen, sense docent' : ''));
+  return { copiats: n, senseDocent: sense, aulesTretes: aulesFora, origen: origen.Curs, pestanya: dadesPestanya_(u, 'Blocs', false) };
+}
+
+/** Proves: esborra tots els blocs d'un departament del curs actual (només administrador, curs en preparació). params: { departament } */
+function buidaDepartament_(u, p) {
+  nomesAdmin_(u); calMestre_();
+  if (CURS_.Estat !== 'En preparació') throw errorPublic_('Només es pot buidar un departament en un curs en preparació.', 'valor');
+  var dep = String(p.departament || ''), mpg = {}, n = 0;
+  llegirPestanya_('Mòduls per grup').files.forEach(function (f) { mpg[f.Grup + '|' + f['Mòdul']] = f.Departament; });
+  var lock = LockService.getDocumentLock();
+  lock.waitLock(30000);
+  try {
+    var sh = full_('Blocs'), valors = sh.getDataRange().getValues(), cap = capcalera_(valors);
+    for (var i = valors.length - 1; i >= 1; i--) {
+      var o = filaObjecte_(cap, valors[i]);
+      if (o.ID && mpg[o.Grup + '|' + o['Mòdul']] === dep) { sh.deleteRow(i + 1); n++; }
+    }
+    SpreadsheetApp.flush();
+  } finally { lock.releaseLock(); }
+  registrar_(u, 'Departament buidat (proves)', 'Blocs', dep, n + ' blocs', '');
+  return { esborrats: n, pestanya: dadesPestanya_(u, 'Blocs', false) };
+}
+
+/** Continuïtat del professorat al curs nou. params: { acronims: [...], valor: 'Continua' | 'Pendent de confirmar' | 'No continua' } */
+function desaContinuitat_(u, p) {
+  var valor = String(p.valor || '');
+  if (LLISTES['Continuïtat'].indexOf(valor) < 0) throw errorPublic_('Valor no vàlid.', 'valor');
+  var acr = {}; (p.acronims || []).forEach(function (a) { acr[String(a)] = true; });
+  var lock = LockService.getDocumentLock();
+  lock.waitLock(20000);
+  var n = 0;
+  try {
+    posaContinuitat_(llibre_(), false);
+    var sh = full_('Professorat'), valors = sh.getDataRange().getValues(), cap = capcalera_(valors);
+    var jC = cap.indexOf('Continuïtat'), jA = cap.indexOf('Acrònim'), jD = cap.indexOf('Departament');
+    for (var i = 1; i < valors.length; i++) {
+      var a = String(valors[i][jA]);
+      if (!acr[a]) continue;
+      if (!potArea_(u, 'Professorat')) comprovaEdicioDep_(u, String(valors[i][jD]));
+      if (valors[i][jC] === valor) continue;
+      sh.getRange(i + 1, jC + 1).setValue(valor);
+      marcaControl_(sh, cap, i + 1, u, (Number(filaObjecte_(cap, valors[i])['Versió']) || 0) + 1);
+      n++;
+    }
+    SpreadsheetApp.flush();
+  } finally { lock.releaseLock(); }
+  registrar_(u, 'Continuïtat: ' + valor, 'Professorat', '', '', n + ' docents: ' + Object.keys(acr).join(', ').slice(0, 300));
+  return { canviats: n, pestanya: dadesPestanya_(u, 'Professorat', false) };
+}
+
+/** Proves: torna la continuïtat a l'estat inicial (definitius «Continua», la resta «Pendent»). Només administrador. */
+function reiniciaContinuitat_(u) {
+  nomesAdmin_(u); calMestre_();
+  if (CURS_.Estat !== 'En preparació') throw errorPublic_('Només es pot reiniciar en un curs en preparació.', 'valor');
+  posaContinuitat_(llibre_(), true);
+  SpreadsheetApp.flush();
+  registrar_(u, 'Continuïtat reiniciada (proves)', 'Professorat', '', '', '');
+  return { pestanya: dadesPestanya_(u, 'Professorat', false) };
+}

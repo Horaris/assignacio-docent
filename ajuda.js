@@ -161,8 +161,12 @@
         { titol: 'Curs nou', text: [
           '<b>+ Nou curs</b> copia un curs: es copien les dades de referència, el professorat i les places de càrrec. Els blocs, les guàrdies, reunions i dedicacions, les substitucions i les desiderates comencen buits.',
           'Al professorat, els definitius surten com a «Continua» i la resta, «Pendent de confirmar».'] },
+        { titol: 'Heretar del curs anterior', text: [
+          'Al <b>Professorat</b> del curs nou, cada docent té un selector: <b>✓ Continua</b>, <b>? Pendent</b> o <b>✕ No continua</b>. El cap de departament el marca per als seus docents; amb «Només pendents de confirmar» veu qui falta.',
+          'A l\'<b>Assignació de mòduls</b>, si el departament encara no té blocs, surt el botó <b>📋 Copia l\'assignació del curs anterior</b>: copia els blocs dels mòduls que encara existeixen, amb els docents i les aules, però sense dia ni hora. Els docents que no continuen queden sense docent.'] },
         { titol: 'Fer proves', text: [
-          'Un curs <b>en preparació</b> es pot <b>esborrar</b> (el full va a la paperera) o <b>tornar a crear</b>: s\'esborra i es torna a copiar del curs d\'origen, com el primer dia.'] }
+          'Un curs <b>en preparació</b> es pot <b>esborrar</b> (el full va a la paperera) o <b>tornar a crear</b>: s\'esborra i es torna a copiar del curs d\'origen, com el primer dia.',
+          'Dins d\'un curs en preparació, l\'administrador també pot <b>↺ Buidar un departament</b> (a l\'Assignació, per tornar a copiar) i <b>↺ Reiniciar la continuïtat</b> (al Professorat).'] }
       ] },
     { mode: 'registre', titol: 'Registre', icona: '🧾',
       intro: 'Qui ha canviat què i quan.',

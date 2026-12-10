@@ -47,6 +47,11 @@ var ACCIONS = {
   nouCurs: function (u, p) { return nouCurs_(u, p); },
   esborraCurs: function (u, p) { return esborraCurs_(u, p); },
   desaCurs: function (u, p) { return desaCurs_(u, p); },
+  /** Curs nou: copiar l'assignació del curs anterior, continuïtat del professorat i desfer per proves. */
+  copiaAssignacio: function (u, p) { return copiaAssignacio_(u, p); },
+  buidaDepartament: function (u, p) { return buidaDepartament_(u, p); },
+  desaContinuitat: function (u, p) { return desaContinuitat_(u, p); },
+  reiniciaContinuitat: function (u) { return reiniciaContinuitat_(u); },
   /** Totes les dades que l'usuari pot veure, segons el seu rol. */
   /**
    * params (opcionals, per carregar en paral·lel): { nomes: [pestanyes], excepte: [pestanyes], meta: true|false }

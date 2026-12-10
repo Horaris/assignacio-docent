@@ -4,7 +4,7 @@
 
   var A = null;
   var vista = {
-    prof: { cerca: '', dep: '', nomesAvisos: false, inactiusOberts: false, plegats: {}, sub: 'llista', tancadesObertes: false },
+    prof: { cerca: '', dep: '', nomesAvisos: false, nomesPendents: false, inactiusOberts: false, plegats: {}, sub: 'llista', tancadesObertes: false },
     carr: { cerca: '', nomesIncidencies: false, nomesSenseDocent: false, plegats: {} },
     modal: null
   };
@@ -212,7 +212,21 @@
     avisos.firstChild.checked = st.nomesAvisos;
     avisos.firstChild.addEventListener('change', function () { st.nomesAvisos = this.checked; pintaTaulaProf(); });
     var plega = el('button', { type: 'button', class: 'boto-plega' });
-    arrel.appendChild(el('div', { class: 'eines-gestio' }, [plega, cerca, selDep, avisos]));
+    var einesProf = [plega, cerca, selDep, avisos];
+    if (cursNou()) {
+      var pend = el('label', { class: 'interruptor' }, [el('input', { type: 'checkbox' }), ' Només pendents de confirmar']);
+      pend.firstChild.checked = st.nomesPendents;
+      pend.firstChild.addEventListener('change', function () { st.nomesPendents = this.checked; pintaTaulaProf(); });
+      einesProf.push(pend);
+      var cur = A.estat.cursos.curs;
+      if (A.estat.perfil.rols.indexOf('Administrador') >= 0 && cur.Estat === 'En preparació') {
+        einesProf.push(boto('↺ Reinicia la continuïtat (proves)', 'boto-secundari boto-petit', function () {
+          if (!window.confirm('Tots els docents tornaran a l\'estat inicial: els definitius «Continua» i la resta «Pendent de confirmar». Segur?')) return;
+          crida('reiniciaContinuitat', {}, 'Reiniciant…').then(function (r) { posaPestanyes({ Professorat: r.pestanya }); A.toast('Continuïtat reiniciada', 'ok'); pintaProfessorat(); });
+        }));
+      }
+    }
+    arrel.appendChild(el('div', { class: 'eines-gestio' }, einesProf));
 
     var cont = el('div', { class: 'gestio-taula' });
     arrel.appendChild(cont);
@@ -225,6 +239,7 @@
         if (st.dep && (f.Departament || '—') !== st.dep) return false;
         if (n && A.normalitza([f['Acrònim'], nomComplet(f), f['Correu biada'], f['Especialitat 1'], f['Especialitat 2'], f['Especialitat 3'], f.Departament].join(' ')).indexOf(n) < 0) return false;
         if (st.nomesAvisos && !avisosDocent(f, ctx, perCorreu).length) return false;
+        if (st.nomesPendents && cursNou() && continuitat(f) !== 'Pendent de confirmar') return false;
         return true;
       });
       var grups = {}, ordre = [];
@@ -234,7 +249,7 @@
       var algunObert = ordre.some(function (d) { return !st.plegats[d]; });
       plega.textContent = algunObert ? '▸ Plega tots els departaments' : '▾ Desplega tots els departaments';
       plega.onclick = function () { ordre.forEach(function (d) { st.plegats[d] = algunObert; }); pintaTaulaProf(); };
-      var filtrat = !!(n || st.nomesAvisos);
+      var filtrat = !!(n || st.nomesAvisos || st.nomesPendents);
       if (!ordre.length) { cont.appendChild(el('p', { class: 'buit', text: 'Cap docent coincideix amb el filtre.' })); return; }
       var t = el('table', { class: 'taula-gestio' }, [el('thead', {}, [el('tr', {}, [
         th('Docent'), th('Especialitats'), th('Jornada'), th('Sit.', 'Situació administrativa'), th('Correu'),
@@ -257,6 +272,30 @@
       cont.appendChild(t);
     }
     pintaTaulaProf();
+  }
+
+  /* ================= Curs nou: continuïtat del professorat ================= */
+  var CONT = ['Continua', 'Pendent de confirmar', 'No continua'];
+  function cursNou() { var c = A.estat.cursos && A.estat.cursos.curs; return !!(c && c["Curs d'origen"]); }
+  function continuitat(f) { return CONT.indexOf(f['Continuïtat']) >= 0 ? f['Continuïtat'] : 'Pendent de confirmar'; }
+  function potContinuitat(f) {
+    var p = A.estat.perfil;
+    if ((A.estat.permisos || {}).professorat) return true;
+    return p.rols.indexOf('Cap de departament') >= 0 && (p.departaments || []).indexOf(String(f.Departament)) >= 0;
+  }
+  function selectorContinuitat(f) {
+    var v = continuitat(f), classe = 'cont cont-' + (v === 'Continua' ? 'si' : v === 'No continua' ? 'no' : 'pend');
+    if (!potContinuitat(f)) return el('span', { class: 'etiqueta-petita ' + classe, text: v });
+    var s = el('select', { class: 'cont-sel ' + classe, title: 'Continuïtat al curs ' + A.estat.cursos.curs.Curs }, CONT.map(function (x) {
+      var o = el('option', { value: x, text: x === 'Continua' ? '✓ Continua' : x === 'No continua' ? '✕ No continua' : '? Pendent' }); if (x === v) o.selected = true; return o;
+    }));
+    s.addEventListener('click', function (ev) { ev.stopPropagation(); });
+    s.addEventListener('change', function () {
+      crida('desaContinuitat', { acronims: [String(f['Acrònim'])], valor: s.value }, 'Desant…').then(function (r) {
+        posaPestanyes({ Professorat: r.pestanya }); A.toast(f['Acrònim'] + ': ' + s.value, 'ok'); pintaProfessorat();
+      }).catch(function () { pintaProfessorat(); });
+    });
+    return s;
   }
 
   /* ================= Substitucions per baixa ================= */
@@ -449,6 +488,7 @@
       nom.appendChild(el('span', { class: 'etiqueta-petita', title: 'Aquesta persona té ' + dotacions.length + ' dotacions: ' + dotacions.map(function (x) { return x['Acrònim'] + ' (' + x.Departament + ', ' + fmt(num(x.Jornada)) + ')'; }).join(', ') + ' · total ' + fmt(total), text: dotacions.length + ' dotacions' }));
     }
     if (f['Aplica reducció 55+'] === true) nom.appendChild(el('span', { class: 'etiqueta-petita', text: '55+' }));
+    if (cursNou()) nom.appendChild(selectorContinuitat(f));
     substitucions().forEach(function (s) {
       if (s.Estat === 'Tancada') return;
       if (String(s.Titular) === String(f['Acrònim'])) nom.appendChild(el('span', { class: 'etiqueta-petita etiqueta-baixa', text: '🩹 de baixa · ' + s.Substitut, title: 'Substituït per ' + s.Substitut + ' des del ' + data(s.Inici) }));

@@ -101,6 +101,7 @@
     files('Professorat').forEach(function (f) {
       var a = String(f['Acrònim'] || '');
       if (!a) return;
+      if (f['Continuïtat'] === 'No continua') return;          // curs nou: qui no continua ja no compta
       var d = docents[a] || (docents[a] = {
         acr: a, nom: [f.Nom, f['Cognom 1'], f['Cognom 2']].filter(Boolean).join(' '), dep: f.Departament,
         esp: [], vacant: f.Vacant === true, jornada: 0, lect: 0, ded: 0, fix: 0, centre: 0,
@@ -407,6 +408,8 @@
     subs.appendChild(exp);
     arrel.appendChild(subs);
     if (vista.sub === 'resum') { arrel.appendChild(pintaResum(ctx, dep)); return; }
+    var herencia = panellHerencia(ctx, dep, editable, ordre, perGrup);
+    if (herencia) arrel.appendChild(herencia);
     if (!editable) {
       arrel.appendChild(el('p', { class: 'avis avis-alerta', text: depInfo['Edició bloquejada'] === true && editables().indexOf(dep) >= 0
         ? 'L\'administrador ha bloquejat l\'edició d\'aquest departament. Pots consultar-lo però no modificar-lo.'
@@ -429,6 +432,50 @@
     cos.appendChild(esquerra);
     cos.appendChild(resumDocents(ctx, dep));
     arrel.appendChild(cos);
+  }
+
+  /* ----- Curs nou: copiar l'assignació del curs anterior (i, per a proves, buidar el departament) ----- */
+  function blocsDelDep(ctx, dep) { return ctx.blocs.filter(function (b) { return (ctx.depDe[b.Grup + '|' + b['Mòdul']]) === dep; }); }
+  function posaBlocs(t) {
+    var cols = t.columnes;
+    A.estat.pestanyes.Blocs = t.files ? t : { columnes: cols, files: (t.valors || []).map(function (v) { var o = {}; cols.forEach(function (c, i) { o[c] = v[i]; }); return o; }) };
+  }
+  function panellHerencia(ctx, dep, editable, ordre, perGrup) {
+    var c = A.estat.cursos && A.estat.cursos.curs;
+    if (!c || !c["Curs d'origen"]) return null;
+    var origen = ((A.estat.cursos.cursos || []).filter(function (x) { return x.ID === c["Curs d'origen"]; })[0] || {}).Curs || 'anterior';
+    var n = blocsDelDep(ctx, dep).length, admin = A.estat.perfil.rols.indexOf('Administrador') >= 0;
+    if (n && !(admin && c.Estat === 'En preparació')) return null;
+    var p = el('div', { class: 'herencia' });
+    if (!n) {
+      p.appendChild(el('div', {}, [el('strong', { text: '📋 Aquest departament encara no té cap bloc al curs ' + c.Curs + '.' }),
+        el('p', { class: 'ajuda', text: 'Pots començar copiant l\'assignació del curs ' + origen + ': es copien els blocs dels mòduls que encara existeixen, amb els mateixos docents i aules, però sense dia ni hora. Els docents que no continuen queden «sense docent».' })]));
+      if (editable) {
+        var b = el('button', { type: 'button', class: 'boto', text: '📋 Copia l\'assignació del curs ' + origen });
+        b.addEventListener('click', function () {
+          A.carregant(true, 'Copiant l\'assignació del curs ' + origen + '…');
+          A.api('copiaAssignacio', { departament: dep }).then(function (r) {
+            A.carregant(false); posaBlocs(r.pestanya);
+            A.toast(r.copiats + ' blocs copiats del curs ' + r.origen + (r.senseDocent ? ' · ' + r.senseDocent + ' sense docent (no continuen)' : '') + (r.aulesTretes ? ' · ' + r.aulesTretes + ' aules que ja no existeixen' : ''), 'ok');
+            pinta();
+          }).catch(function (e) { A.carregant(false); if (!A.errorSessio(e)) A.toast(e.message, 'error'); });
+        });
+        p.appendChild(b);
+      }
+    } else {
+      p.classList.add('proves');
+      var bb = el('button', { type: 'button', class: 'boto boto-secundari boto-petit', text: '↺ Buida el departament (proves)' });
+      bb.addEventListener('click', function () {
+        if (!window.confirm('S\'esborraran els ' + n + ' blocs de ' + dep + ' d\'aquest curs, i el departament tornarà a quedar buit per poder tornar a copiar. Segur?')) return;
+        A.carregant(true, 'Buidant el departament…');
+        A.api('buidaDepartament', { departament: dep }).then(function (r) {
+          A.carregant(false); posaBlocs(r.pestanya); A.toast(r.esborrats + ' blocs esborrats', 'ok'); pinta();
+        }).catch(function (e) { A.carregant(false); if (!A.errorSessio(e)) A.toast(e.message, 'error'); });
+      });
+      p.appendChild(el('span', { class: 'ajuda', text: 'Administrador · curs en preparació: ' }));
+      p.appendChild(bb);
+    }
+    return p;
   }
 
   function indicador(valor, text, tipus) {
