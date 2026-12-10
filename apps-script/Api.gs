@@ -73,7 +73,8 @@ var ACCIONS = {
       potGestionar: potGestionar_(u),
       directori: null,                                      // el professorat ja rep el nom dels companys a Professorat
       permisos: permisos_(u),
-      cursos: infoCursos_(u)
+      cursos: infoCursos_(u),
+      versioApi: VERSIO_API
     };
   },
 
@@ -867,6 +868,9 @@ var ACCIONS = {
 
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
+/** Versió del codi del servidor: l'app l'ensenya per saber si l'Apps Script publicat és l'últim. */
+var VERSIO_API = '2026-12-10';
+
 var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-' };
 
 /** Pestanyes que l'equip directiu també pot modificar des de l'app (Fase 3). */

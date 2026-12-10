@@ -266,6 +266,7 @@
       estat.departamentsEditables = d.departamentsEditables || [];
       estat.opcions = {};
       estat.cursos = d.cursos || null;
+      if (d.versioApi || !estat.versioApi) estat.versioApi = d.versioApi || null;
       if (estat.cursos && estat.cursos.mestre && estat.cursos.curs) estat.curs = estat.cursos.curs.ID;
       carregant(false);
       pintaApp(d);
