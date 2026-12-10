@@ -829,7 +829,36 @@
     return /24\s*h\s*i\s*(les\s*)?30\s*h|25\s*h\s*(i|a)\s*(les\s*)?30\s*h|^D-GI-Reptes$/i.test(String(s.nom || '') + '|' + String(s.codi || '')) ||
       /^D-GI-Reptes$/i.test(String(s.codi || ''));
   }
+  /**
+   * Fila i columna del quadre. Primer mira la pestanya «Dedicacions» (on es pot dir, codi per codi, on es compta);
+   * si hi posa «Automàtic» o el codi no hi és, ho decideixen les regles (filaQuadreAuto).
+   */
+  var COL_QUADRE = { 'Lectiva': 'L', 'Horari fix': 'A', 'Hores al centre': 'C' };
+  var PER_ENS = { ESO: 'ESO', BAT: 'BAT', CFGB: 'CFGB', CFGM: 'CFGM', CFGS: 'CFGS', CE: 'CEFP', PFI: 'PFI', IFE: 'IFE' };
+  var catDed = null, catFont = null;
+  function cataleg() {
+    var t = A.estat.pestanyes.Dedicacions;
+    if (t !== catFont) {
+      catFont = t; catDed = {};
+      ((t && t.files) || []).forEach(function (d) { if (d.ID && d.Actiu !== false) catDed[String(d.ID).trim().toUpperCase()] = d; });
+    }
+    return catDed;
+  }
   function filaQuadre(s, ctx, acr) {
+    var auto = filaQuadreAuto(s, ctx, acr);
+    if (s.tipus === 'Classe') return auto;
+    var d = cataleg()[String(s.codi || '').trim().toUpperCase()];
+    if (!d) return auto;
+    var fila = String(d['Fila del quadre'] || 'Automàtic'), col = COL_QUADRE[String(d['Columna del quadre'] || '')];
+    var f = auto.f;
+    if (/^Fora del quadre/.test(fila)) return { f: 'CENTRE', col: 'C' };
+    if (fila === 'Segons el grup') f = PER_ENS[ensenyamentDe(s.grup, ctx)] || 'ALT';
+    else if (fila === 'Altres') f = 'ALT';
+    else if (fila !== 'Automàtic') f = fila.split(' · ')[0].replace('RD/RC', 'RD');
+    if (col === 'C') return { f: 'CENTRE', col: 'C' };
+    return { f: f, col: col || (f === 'RD' || f === 'G' ? 'A' : auto.col) };
+  }
+  function filaQuadreAuto(s, ctx, acr) {
     var c = String(s.codi || ''), n = String(s.nom || ''), t = s.tipus, ens = ensenyamentDe(s.grup, ctx);
     if (esHoresCentre(s)) return { f: 'CENTRE', col: 'C' };
     var perEns = { ESO: 'ESO', BAT: 'BAT', CFGB: 'CFGB', CFGM: 'CFGM', CFGS: 'CFGS', CE: 'CEFP', PFI: 'PFI', IFE: 'IFE' };
@@ -1192,6 +1221,7 @@
       return ((A.estat.perfil && A.estat.perfil.acronims) || []).length > 0;
     },
     pinta: pinta,
+    _quadre: { sessions: function (ctx, acr) { return sessions(ctx, acr); }, fila: function (s, ctx, acr) { return filaQuadre(s, ctx, acr); } },
     /** Obre l'editor d'un docent, grup o aula (navegació des de l'editor). */
     obreEdicio: function (tipus, element) {
       if (tipus === 'Grup') { vista.tipus = 'edita-grup'; vista.grup = element; }

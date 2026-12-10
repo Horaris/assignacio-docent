@@ -40,7 +40,9 @@ var LLISTES = {
   'Tipus de disponibilitat': ['Docent', 'Grup', 'Aula'],
   'Nivell de disponibilitat': ['No disponible', 'Preferible no'],
   'Estat de substitució': ['Activa', 'Tancada'],
-  'Continuïtat': ['Continua', 'Pendent de confirmar', 'No continua']
+  'Continuïtat': ['Continua', 'Pendent de confirmar', 'No continua'],
+  'Fila del quadre': ['Automàtic', 'Segons el grup', 'ESO · ESO', 'BAT · Batxillerat', 'CFGB · C. form. g. bàsic', 'CFGM · C. form. g. mitjà', 'CFGS · C. form. g. superior', 'T-ESO · Tutoria ESO', 'T-BAT · Tutoria Batxillerat', 'T-FP · Tutoria FP', 'FCT · FCT - FP', 'PSI · Suport tècnic profes.', 'SIEI · Suport inten. Ed inclusiva', 'IFE · Itin. form. profes. IFE', 'PFI · Prog. de formació i inserció', 'CAM · Curs accés CFGM', 'CPIGS · Curs preparació inc. CFGS', 'PPAS · Preparació proves accés', 'IOC · IOC – suport', 'CEFP · Curs d\'especialització', 'CD · Càrrec directiu', 'CC · Càrrec coordinació', 'RD/RC · Reunions', 'G · Guàrdies', 'Altres', 'Fora del quadre (hores al centre)'],
+  'Columna del quadre': ['Automàtic', 'Lectiva', 'Horari fix', 'Hores al centre']
 };
 
 /** Pestanyes on es busquen les matèries d'un grup: FP (Mòduls) i ESO / Batxillerat. */
@@ -196,6 +198,16 @@ var ESQUEMA = {
     { nom: 'Tutoria', tipus: 'bool' },
     { nom: 'Motiu', tipus: 'text' },
     { nom: 'Traspassos', tipus: 'text' }
+  ]},
+  // On es compta cada codi de guàrdia, reunió o dedicació al quadre resum d'hores (ID = codi de l'horari, p. ex. D-CESCEMP).
+  // «Automàtic» = el programa ho decideix amb les seves regles.
+  'Dedicacions': { comunes: true, cols: [
+    { nom: 'Nom a la llegenda', tipus: 'text' },
+    { nom: 'Tipus', tipus: 'text' },
+    { nom: 'Fila del quadre', tipus: 'text', llista: 'Fila del quadre' },
+    { nom: 'Columna del quadre', tipus: 'text', llista: 'Columna del quadre' },
+    { nom: 'Docents', tipus: 'num' },
+    { nom: 'Observacions', tipus: 'text' }
   ]},
   // Desiderates: franges en què un docent, un grup o una aula no està disponible o és preferible no posar-hi res
   'Disponibilitat': { comunes: true, cols: [
