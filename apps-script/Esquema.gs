@@ -245,7 +245,9 @@ var ESQUEMA = {
     { nom: 'Pestanya', tipus: 'text' },
     { nom: 'ID de fila', tipus: 'text' },
     { nom: 'Valor anterior', tipus: 'text' },
-    { nom: 'Valor nou', tipus: 'text' }
+    { nom: 'Valor nou', tipus: 'text' },
+    { nom: 'Desfer', tipus: 'text' },
+    { nom: 'Desfet', tipus: 'text' }
   ]}
 };
 

@@ -118,7 +118,7 @@ var ACCIONS = {
         if (fills.length) throw errorPublic_('No es pot esborrar: hi ha places que en depenen (' + fills.join(', ') + '). Esborra-les o canvia\'n la plaça mare primer.', 'valor');
       }
       sh.deleteRow(r + 1);
-      registres.push([u, 'Fila esborrada', nom, p.id, JSON.stringify(actual, sensiblesFora_(nom)), '']);
+      registres.push([u, 'Fila esborrada', nom, p.id, JSON.stringify(actual, sensiblesFora_(nom)), '', desferFila_(nom, p.id, actual)]);
       resultat = { esborrat: String(p.id) };
     } finally {
       lock.releaseLock();
@@ -189,13 +189,20 @@ var ACCIONS = {
         }
         var o = {};
         cap.forEach(function (c, j) { o[c] = valors[i][j] instanceof Date ? Utilities.formatDate(valors[i][j], tz, 'yyyy-MM-dd HH:mm:ss') : valors[i][j]; });
+        o._fila = ini + i;
+        o._desfet = String(o['Desfet'] || '');
+        o._desfer = !o._desfet && esDesfeible_(o);
+        delete o['Desfer']; delete o['Desfet'];
         out.push(o);
       }
       if (fila === 0) break;
       fila = ini - 1;
     }
-    return { columnes: cap, files: out, total: n - 1 };
+    return { columnes: cap.filter(function (c) { return c !== 'Desfer' && c !== 'Desfet'; }), files: out, total: n - 1 };
   },
+
+  /** Desfà canvis marcats al registre (només administrador). params: { files: [número de fila del registre] } */
+  desfes: function (u, p) { return desfes_(u, p); },
 
   /**
    * Fase 5 · Presència: cada usuari envia un senyal periòdic amb on és; retorna qui més hi ha connectat.
@@ -262,11 +269,14 @@ var ACCIONS = {
         sh.getRange(n, 1, 1, cap.length).setValues([cap.map(function (c) { return c in fila ? fila[c] : ''; })]);
         var ja = cap.indexOf('Actiu');
         if (ja >= 0) sh.getRange(n, ja + 1).insertCheckboxes().setValue(true);
-        registres.push([u, 'Bloc nou', 'Blocs', fila.ID, '', resumBloc_(fila)]);
+        registres.push([u, 'Bloc nou', 'Blocs', fila.ID, '', resumBloc_(fila), desferNova_('Blocs', fila.ID, 1)]);
       } else {
         fila.ID = actual.ID; fila.Actiu = actual.Actiu; fila['Versió'] = (Number(actual['Versió']) || 0) + 1;
-        sh.getRange(r + 1, 1, 1, cap.length).setValues([cap.map(function (c) { return c in fila ? fila[c] : valors[r][cap.indexOf(c)]; })]);
-        registres.push([u, 'Bloc modificat', 'Blocs', fila.ID, resumBloc_(actual), resumBloc_(fila)]);
+        var nouValors = cap.map(function (c) { return c in fila ? fila[c] : valors[r][cap.indexOf(c)]; });
+        sh.getRange(r + 1, 1, 1, cap.length).setValues([nouValors]);
+        var dif = {};
+        cap.forEach(function (c, j) { if (c && COLUMNES_CONTROL_DESFER.indexOf(c) < 0 && !iguals_(valors[r][j], nouValors[j])) dif[c] = [valors[r][j], nouValors[j]]; });
+        registres.push([u, 'Bloc modificat', 'Blocs', fila.ID, resumBloc_(actual), resumBloc_(fila), desferCel_('Blocs', fila.ID, dif)]);
       }
       SpreadsheetApp.flush();
       resultat = { bloc: llegirFilaPerId_('Blocs', fila.ID) };
@@ -289,7 +299,7 @@ var ACCIONS = {
         var actual = filaObjecte_(cap, valors[i]);
         comprovaEdicioBloc_(u, actual.Grup, actual['Mòdul']);
         sh.deleteRow(i + 1);
-        registres.push([u, 'Bloc esborrat', 'Blocs', p.id, resumBloc_(actual), '']);
+        registres.push([u, 'Bloc esborrat', 'Blocs', p.id, resumBloc_(actual), '', desferFila_('Blocs', p.id, actual)]);
         return { esborrat: p.id };
       }
       throw errorPublic_('Aquest bloc ja no existeix. Torna a carregar les dades.', 'no_trobat');
@@ -343,7 +353,7 @@ var ACCIONS = {
       });
       // 2. Escriure
       canvis.forEach(function (c) {
-        var r = fila[String(c.id)], actual = filaObjecte_(cap, valors[r]), abans = [], despres = [];
+        var r = fila[String(c.id)], actual = filaObjecte_(cap, valors[r]), abans = [], despres = [], dif = {};
         ['Dia', 'Inici', 'Final', 'Espais 1', 'Espais 2', 'Franja compartida', 'Fix'].forEach(function (k) {
           if (!(k in c)) return;
           var j = cap.indexOf(k); if (j < 0) return;
@@ -353,11 +363,11 @@ var ACCIONS = {
           var rg = sh.getRange(r + 1, j + 1);
           if (!esBool) rg.setNumberFormat('@'); else rg.setNumberFormat('General');
           rg.setValue(v);
-          abans.push(k + ': ' + mostra_(valors[r][j])); despres.push(k + ': ' + mostra_(v));
+          abans.push(k + ': ' + mostra_(valors[r][j])); despres.push(k + ': ' + mostra_(v)); dif[k] = [valors[r][j], v];
         });
         if (!abans.length) return;
         marcaControl_(sh, cap, r + 1, u, (Number(actual['Versió']) || 0) + 1);
-        registres.push([u, 'Horari modificat', 'Blocs', c.id, abans.join(' · '), despres.join(' · ')]);
+        registres.push([u, 'Horari modificat', 'Blocs', c.id, abans.join(' · '), despres.join(' · '), desferCel_('Blocs', c.id, dif)]);
       });
       SpreadsheetApp.flush();
       canvis.forEach(function (c) { resultat.push(llegirFilaPerId_('Blocs', c.id)); });
@@ -581,13 +591,13 @@ var ACCIONS = {
         });
       });
       canvis.forEach(function (c) {
-        var r = fila[String(c.id)], actual = filaObjecte_(cap, valors[r]), abans = [], despres = [];
+        var r = fila[String(c.id)], actual = filaObjecte_(cap, valors[r]), abans = [], despres = [], dif = {};
         var ref = (actual.Codi || '') + ' · ' + (actual.Docent || actual.Grup || '') + ' · ' + mostra_(actual.Dia) + ' ' + mostra_(actual.Inici) + '–' + mostra_(actual.Final);
         if (c.esborra === true) {
           var jA = cap.indexOf('Actiu');
           if (jA < 0) throw errorPublic_('A "Altres sessions" hi falta la columna Actiu.', 'estructura');
           sh.getRange(r + 1, jA + 1).setNumberFormat('General').setValue(false);
-          abans.push(ref); despres.push('Esborrada (Actiu = FALSE)');
+          abans.push(ref); despres.push('Esborrada (Actiu = FALSE)'); dif.Actiu = [valors[r][jA], false];
         } else {
           ['Dia', 'Inici', 'Final'].forEach(function (k) {
             if (!(k in c)) return;
@@ -596,12 +606,12 @@ var ACCIONS = {
             if (iguals_(valors[r][j], v)) return;
             var rg = sh.getRange(r + 1, j + 1);
             rg.setNumberFormat('@'); rg.setValue(v);
-            abans.push(k + ': ' + mostra_(valors[r][j])); despres.push(k + ': ' + mostra_(v));
+            abans.push(k + ': ' + mostra_(valors[r][j])); despres.push(k + ': ' + mostra_(v)); dif[k] = [valors[r][j], v];
           });
         }
         if (!abans.length) return;
         marcaControl_(sh, cap, r + 1, u, (Number(actual['Versió']) || 0) + 1);
-        registres.push([u, c.esborra === true ? 'Sessió esborrada' : 'Sessió modificada', 'Altres sessions', c.id, abans.join(' · '), despres.join(' · ')]);
+        registres.push([u, c.esborra === true ? 'Sessió esborrada' : 'Sessió modificada', 'Altres sessions', c.id, abans.join(' · '), despres.join(' · '), desferCel_('Altres sessions', c.id, dif)]);
       });
       SpreadsheetApp.flush();
       canvis.forEach(function (c) { resultat.push(llegirFilaPerId_('Altres sessions', c.id)); });
@@ -784,7 +794,8 @@ var ACCIONS = {
         if (iguals_(abans, nous[col])) return;
         sh.getRange(r + 1, j + 1).setValue(nous[col]);
         fet.push(col);
-        registres.push([u, 'Modificació: ' + col, nom, p.id, mostra_(abans), mostra_(nous[col])]);
+        var dc = {}; dc[col] = [abans, nous[col]];
+        registres.push([u, 'Modificació: ' + col, nom, p.id, mostra_(abans), mostra_(nous[col]), desferCel_(nom, p.id, dc)]);
       });
       if (nom === 'Professorat' && (fet.indexOf('Naixement') >= 0)) {
         var jm = cap.indexOf('Major de 55 a 1/9');
@@ -800,7 +811,7 @@ var ACCIONS = {
         sh.getRange(k + 1, jDoc + 1).setValue(nova['Docent']);
         marcaControl_(sh, cap, k + 1, u, (Number(valors[k][jVer]) || 0) + 1);
         altres.push(String(valors[k][iId]));
-        registres.push([u, 'Modificació en cascada: Docent (de ' + p.id + ')', nom, valors[k][iId], mostra_(abans), mostra_(nova['Docent'])]);
+        registres.push([u, 'Modificació en cascada: Docent (de ' + p.id + ')', nom, valors[k][iId], mostra_(abans), mostra_(nova['Docent']), desferCel_(nom, valors[k][iId], { Docent: [abans, nova['Docent']] })]);
       });
       SpreadsheetApp.flush();
       resultat = {
@@ -859,7 +870,7 @@ var ACCIONS = {
         if (c.tipus === 'bool' && j >= 0) sh.getRange(n, j + 1).insertCheckboxes().setValue(fila[c.nom] === true);
       });
       SpreadsheetApp.flush();
-      registres.push([u, 'Fila nova', nom, id, '', JSON.stringify(fila)]);
+      registres.push([u, 'Fila nova', nom, id, '', JSON.stringify(fila, sensiblesFora_(nom)), desferNova_(nom, id, 1)]);
       resultat = { fila: llegirFilaPerId_(nom, id) };
     } finally {
       lock.releaseLock();
@@ -874,7 +885,7 @@ var ACCIONS = {
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
 /** Versió del codi del servidor: l'app l'ensenya per saber si l'Apps Script publicat és l'últim. */
-var VERSIO_API = '2026-12-10';
+var VERSIO_API = '2026-12-10b';
 
 var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-' };
 
@@ -1452,7 +1463,7 @@ function llegirPestanya_(nom) {
 
 /* ---------------- Registre ---------------- */
 
-function registrar_(u, accio, pestanya, idFila, abans, despres) {
+function registrar_(u, accio, pestanya, idFila, abans, despres, desfer) {
   try {
     var lock = LockService.getDocumentLock();
     lock.waitLock(10000);
@@ -1461,8 +1472,10 @@ function registrar_(u, accio, pestanya, idFila, abans, despres) {
       try { sh = llibre_().getSheetByName('Registre'); } catch (e) { sh = null; }
       if (!sh) sh = mestre_().getSheetByName('Registre');
       if (!sh) return;
-      sh.appendRow([new Date(), u.real || u.email || '', u.real ? (u.suplantat || u.email) : '', (u.rols || []).join(', '), accio, pestanya || '', idFila || '',
-        abans == null ? '' : String(abans), despres == null ? '' : String(despres)]);
+      var fila = [new Date(), u.real || u.email || '', u.real ? (u.suplantat || u.email) : '', (u.rols || []).join(', '), accio, pestanya || '', idFila || '',
+        abans == null ? '' : String(abans), despres == null ? '' : String(despres)];
+      if (desfer) { columnesDesfer_(sh); fila.push(desfer); }
+      sh.appendRow(fila);
     } finally { lock.releaseLock(); }
   } catch (err) { console.error('No s\'ha pogut escriure al registre: ' + err); }
 }
@@ -1512,4 +1525,176 @@ function dadesPestanya_(u, nom, lleuger) {
     valors: files.map(function (f) { return cols.map(function (c) { var v = f[c]; return v === undefined ? '' : v; }); }),
     parcial: !!lleuger && t.columnes.some(function (c) { return COLS_CONTROL_LLEUGER.indexOf(c) >= 0; })
   };
+}
+
+/* ---------------- Desfer des del Registre ---------------- */
+/*
+ * Cada canvi de dades desa a la columna "Desfer" del Registre com es pot tornar enrere (JSON):
+ *   { p: pestanya, id, c: { columna: [abans, després] } }   cel·les modificades
+ *   { p, id, nova: 1, v: versió }                             fila nova (desfer = esborrar-la)
+ *   { p, id, fila: {…} }                                      fila esborrada (desfer = tornar-la a posar)
+ * Les dates es guarden com { $d: mil·lisegons }. Els canvis antics sense aquesta columna es poden desfer
+ * si són modificacions simples de cel·les, files noves o files esborrades.
+ */
+var COLUMNES_CONTROL_DESFER = ['Darrera modificació', 'Modificat per', 'Versió'];
+var PESTANYES_NO_DESFEIBLES = ['Correus', 'Registre', 'Cursos', 'Configuració'];
+
+function codiDesfer_(v) { return v instanceof Date ? { $d: v.getTime() } : v; }
+function decodiDesfer_(v) { return v && typeof v === 'object' && '$d' in v ? new Date(v.$d) : v; }
+function desferCel_(nom, id, dif) {
+  var c = {}, n = 0;
+  Object.keys(dif || {}).forEach(function (k) { c[k] = [codiDesfer_(dif[k][0]), codiDesfer_(dif[k][1])]; n++; });
+  return n ? JSON.stringify({ p: nom, id: String(id), c: c }) : '';
+}
+function desferNova_(nom, id, versio) { return JSON.stringify({ p: nom, id: String(id), nova: 1, v: versio || 1 }); }
+function desferFila_(nom, id, fila) {
+  var f = {};
+  Object.keys(fila).forEach(function (k) { f[k] = codiDesfer_(fila[k]); });
+  return JSON.stringify({ p: nom, id: String(id), fila: f });
+}
+
+function columnesDesfer_(sh) {
+  var cap = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), 11)).getValues()[0].map(function (c) { return String(c).trim(); });
+  if (cap.indexOf('Desfer') >= 0 && cap.indexOf('Desfet') >= 0) return;
+  if (sh.getMaxColumns() < 11) sh.insertColumnsAfter(sh.getMaxColumns(), 11 - sh.getMaxColumns());
+  sh.getRange(1, 10, 1, 2).setValues([['Desfer', 'Desfet']]).setFontWeight('bold');
+}
+
+/** Interpreta una fila del registre (objecte amb les columnes) i en treu l'operació per desfer-la, o null. */
+function operacioDesfer_(o) {
+  var pest = String(o['Pestanya'] || ''), id = String(o['ID de fila'] || ''), accio = String(o['Acció'] || '');
+  if (!pest || PESTANYES_NO_DESFEIBLES.indexOf(pest) >= 0) return null;
+  if (o['Desfer']) {
+    try {
+      var op = JSON.parse(o['Desfer']);
+      if (op.c) Object.keys(op.c).forEach(function (k) { op.c[k] = [decodiDesfer_(op.c[k][0]), decodiDesfer_(op.c[k][1])]; });
+      if (op.fila) Object.keys(op.fila).forEach(function (k) { op.fila[k] = decodiDesfer_(op.fila[k]); });
+      return op;
+    } catch (e) { return null; }
+  }
+  if (!id) return null;
+  var m = accio.match(/^Modificació: (.+)$/), mc = /^Modificació en cascada: Docent/.test(accio);
+  if (m || mc) {
+    var c = {}; c[mc ? 'Docent' : m[1]] = [String(o['Valor anterior'] == null ? '' : o['Valor anterior']), String(o['Valor nou'] == null ? '' : o['Valor nou'])];
+    return { p: pest, id: id, c: c, text: true };
+  }
+  if (accio === 'Fila nova') return { p: pest, id: id, nova: 1, v: 1 };
+  if (accio === 'Fila esborrada') {
+    try { return { p: pest, id: id, fila: JSON.parse(o['Valor anterior']), parcial: true }; } catch (e) { return null; }
+  }
+  return null;
+}
+function esDesfeible_(o) { return !!operacioDesfer_(o); }
+
+/** Converteix un valor tal com es mostrava al registre (text) al tipus de la columna. */
+function deTextDesfer_(nom, col, s) {
+  var def = columnesDe(nom).filter(function (c) { return c.nom === col; })[0], t = def ? def.tipus : 'text';
+  if (t === 'bool') return s === 'true';
+  if (t === 'num' || t === 'pct') { if (s === '') return ''; var n = Number(String(s).replace(',', '.')); return isNaN(n) ? s : n; }
+  if (t === 'data') { var m = String(s).match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1])) : s; }
+  return s;
+}
+
+function escriuCelDesfer_(sh, r, j, v) {
+  var rg = sh.getRange(r, j + 1);
+  if (typeof v === 'string' && /^\d{1,2}:\d{2}$/.test(v)) rg.setNumberFormat('@');
+  rg.setValue(v);
+}
+
+/** Aplica una operació de desfer. Retorna l'entrada de registre del desfer, o llença un error amb el motiu. */
+function aplicaDesfer_(u, op, accio) {
+  var sh = full_(op.p), valors = sh.getDataRange().getValues(), cap = capcalera_(valors), iId = cap.indexOf('ID'), r = -1;
+  if (iId < 0) throw errorPublic_('La pestanya ' + op.p + ' no té columna ID.', 'desfer');
+  for (var i = 1; i < valors.length; i++) if (String(valors[i][iId]) === String(op.id)) { r = i; break; }
+  var sens = sensiblesFora_(op.p);
+
+  if (op.fila) {                                   // tornar a posar una fila esborrada
+    if (r >= 0) throw errorPublic_('Ja hi torna a haver una fila amb el codi ' + op.id + '.', 'desfer');
+    var f = op.fila, n = valors.length + 1;
+    sh.getRange(n, 1, 1, cap.length).setValues([cap.map(function (c) { return c in f && f[c] !== null && f[c] !== undefined ? f[c] : ''; })]);
+    columnesDe(op.p).forEach(function (c) {
+      var j = cap.indexOf(c.nom);
+      if (c.tipus === 'bool' && j >= 0) sh.getRange(n, j + 1).insertCheckboxes().setValue(f[c.nom] === true || f[c.nom] === 'true');
+    });
+    marcaControl_(sh, cap, n, u, (Number(f['Versió']) || 0) + 1);
+    var fn = filaObjecte_(cap, sh.getRange(n, 1, 1, cap.length).getValues()[0]);
+    return [u, 'Desfet: ' + accio, op.p, op.id, '', JSON.stringify(fn, sens), desferNova_(op.p, op.id, (Number(f['Versió']) || 0) + 1)];
+  }
+  if (r < 0) throw errorPublic_('La fila ' + op.id + ' ja no existeix a ' + op.p + '.', 'desfer');
+  var actual = filaObjecte_(cap, valors[r]);
+  if (filaProtegida_(op.p, actual)) throw errorPublic_('Aquesta fila només es pot canviar directament al full.', 'protegida');
+
+  if (op.nova) {                                   // esborrar una fila que s'havia afegit
+    if (op.v && cap.indexOf('Versió') >= 0 && (Number(actual['Versió']) || 0) !== Number(op.v))
+      throw errorPublic_('La fila ' + op.id + ' s\'ha tornat a modificar després; esborrar-la perdria aquells canvis.', 'desfer');
+    if (op.p === 'Càrrecs') {
+      var jMare = cap.indexOf('Plaça mare');
+      for (var k = 1; jMare >= 0 && k < valors.length; k++)
+        if (String(valors[k][jMare]) === String(op.id)) throw errorPublic_('Hi ha places que depenen de ' + op.id + '.', 'desfer');
+    }
+    sh.deleteRow(r + 1);
+    return [u, 'Desfet: ' + accio, op.p, op.id, JSON.stringify(actual, sens), '', desferFila_(op.p, op.id, actual)];
+  }
+
+  // cel·les modificades: només si encara valen el que es va desar
+  var cols = Object.keys(op.c || {}), nous = {}, abansTxt = [], despresTxt = [], invers = {};
+  if (!cols.length) throw errorPublic_('No hi ha res a desfer.', 'desfer');
+  cols.forEach(function (col) {
+    var j = cap.indexOf(col);
+    if (j < 0) throw errorPublic_('A ' + op.p + ' ja no hi ha la columna ' + col + '.', 'desfer');
+    var ara = valors[r][j], esperat = op.c[col][1];
+    var ok = op.text ? mostra_(ara) === String(esperat) : (iguals_(ara, esperat) || mostra_(ara) === mostra_(esperat));
+    if (!ok) throw errorPublic_(col + ': ara val «' + mostra_(ara) + '» i no «' + mostra_(esperat) + '». Algú ho ha tornat a canviar.', 'desfer');
+    nous[col] = op.text ? deTextDesfer_(op.p, col, op.c[col][0]) : op.c[col][0];
+  });
+  if (rolProtegit_(op.p, nous)) throw errorPublic_('Aquest rol només es pot posar directament al full.', 'protegida');
+  cols.forEach(function (col) {
+    var j = cap.indexOf(col);
+    escriuCelDesfer_(sh, r + 1, j, nous[col]);
+    abansTxt.push(cols.length > 1 ? col + ': ' + mostra_(valors[r][j]) : mostra_(valors[r][j]));
+    despresTxt.push(cols.length > 1 ? col + ': ' + mostra_(nous[col]) : mostra_(nous[col]));
+    invers[col] = [valors[r][j], nous[col]];
+  });
+  if (op.p === 'Professorat' && cols.indexOf('Naixement') >= 0) {
+    var jm = cap.indexOf('Major de 55 a 1/9');
+    if (jm >= 0) sh.getRange(r + 1, jm + 1).setValue(majorDe55_(nous['Naixement']));
+  }
+  if (cap.indexOf('Versió') >= 0) marcaControl_(sh, cap, r + 1, u, (Number(actual['Versió']) || 0) + 1);
+  return [u, 'Desfet: ' + accio, op.p, op.id, abansTxt.join(' · '), despresTxt.join(' · '), desferCel_(op.p, op.id, invers)];
+}
+
+function desfes_(u, p) {
+  if (!te_(u, 'Administrador')) throw errorPublic_('Només l\'administrador pot desfer canvis.', 'permis');
+  var nums = (p.files || []).map(Number).filter(function (n) { return n >= 2; });
+  nums = nums.filter(function (n, i) { return nums.indexOf(n) === i; }).sort(function (a, b) { return b - a; });   // del més nou al més antic
+  if (!nums.length) throw errorPublic_('No has marcat cap canvi.', 'valor');
+  var registres = [], resultats = [], marca = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd/MM/yyyy HH:mm') + ' · ' + (u.real || u.email);
+  var lock = LockService.getDocumentLock();
+  lock.waitLock(30000);
+  try {
+    var reg = full_('Registre');
+    columnesDesfer_(reg);
+    var ncol = reg.getLastColumn(), cap = capcalera_(reg.getRange(1, 1, 1, ncol).getValues()), jF = cap.indexOf('Desfet');
+    nums.forEach(function (n) {
+      var o = filaObjecte_(cap, reg.getRange(n, 1, 1, ncol).getValues()[0]);
+      var res = { fila: n, accio: String(o['Acció'] || ''), pestanya: String(o['Pestanya'] || ''), id: String(o['ID de fila'] || '') };
+      try {
+        if (o['Desfet']) throw errorPublic_('Ja s\'havia desfet (' + o['Desfet'] + ').', 'desfer');
+        var op = operacioDesfer_(o);
+        if (!op) throw errorPublic_('Aquesta acció no es pot desfer des de l\'aplicació.', 'desfer');
+        registres.push(aplicaDesfer_(u, op, res.accio));
+        reg.getRange(n, jF + 1).setValue(marca);
+        res.ok = true;
+        if (op.parcial) res.avis = 'Fila restaurada sense les dades personals (no es guardaven al registre).';
+      } catch (e) {
+        res.ok = false; res.motiu = e && e.publica ? e.message : String(e && e.message || e);
+      }
+      resultats.push(res);
+    });
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+    registres.forEach(function (x) { registrar_.apply(null, x); });
+  }
+  return { resultats: resultats, fets: resultats.filter(function (x) { return x.ok; }).length };
 }

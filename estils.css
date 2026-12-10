@@ -928,3 +928,11 @@ body.imprimint-horari #vista-horari .quadre-full { display: none !important; }
 .cont-si { background: #e6f4ea; border-color: #9fd3ae; color: #1e6b35; }
 .cont-no { background: #fdecea; border-color: #f1c3c0; color: #b3261e; }
 .cont-pend { background: #fff4d6; border-color: #f0d48a; color: #7a5300; }
+.taula-registre .col-desfer { width: 26px; text-align: center; }
+.taula-registre tr.fila-desfeta td { color: var(--suau); text-decoration: line-through; text-decoration-color: #c9ccd3; }
+.taula-registre tr.fila-desfeta td.col-desfer { text-decoration: none; }
+.taula-registre .desfet { color: #7a5300; font-weight: 700; cursor: help; }
+.registre-resultat { background: #fff8e6; border: 1px solid #f0d48a; border-radius: 10px; padding: 8px 14px; margin: 0 0 10px; font-size: 13px; }
+.registre-resultat-cap { display: flex; justify-content: space-between; align-items: center; }
+.registre-resultat ul { margin: 6px 0 0; padding-left: 18px; }
+.registre-filtres .boto:disabled { opacity: .45; cursor: default; }

@@ -173,7 +173,12 @@
       seccions: [
         { titol: 'Consultar', text: [
           'Tria les dates i prem <b>Actualitza</b>. Cada fila diu qui ha fet el canvi, a quina pestanya, i el valor d\'abans i el de després.'],
-          imatges: [img('registre')] }
+          imatges: [img('registre')] },
+        { titol: 'Desfer canvis', text: [
+          'Els canvis que es poden desfer tenen una <b>casella</b> a l\'esquerra. Marca\'n un o diversos (la casella de dalt els marca tots els visibles) i prem <b>↶ Desfés els marcats</b>.',
+          'Es desfan del més nou al més antic. Un canvi només es desfà si la dada encara és com la va deixar: si algú l\'ha tornat a canviar, surt un avís i no es toca.',
+          'El desfer també queda al registre (com a «Desfet: …») i es pot tornar a desfer. Les files ja desfetes surten ratllades amb ↶.',
+          'Es poden desfer les modificacions de cel·les, les files noves i esborrades, els blocs i els canvis d\'horari. No es poden desfer els permisos ni els canvis de cursos.'] }
       ] },
     { mode: 'meva', titol: 'Les meves hores', icona: '🙋',
       intro: 'El resum de les teves hores per al curs vinent.',
