@@ -1014,6 +1014,7 @@
         el('div', { class: 'suau', text: [d.dep, curs, d.jornada ? 'jornada ' + fmt(d.jornada) : ''].filter(Boolean).join(' · ') })
       ]),
       el('table', { class: 'quadre-resum' }, [cap, cos]),
+      !A.estat.pestanyes.Dedicacions ? el('p', { class: 'avis avis-error no-imprimir', text: '⚠ No s\'ha carregat la pestanya «Dedicacions» d\'aquest curs: el quadre fa servir les regles automàtiques. O bé l\'Apps Script del full mestre no té l\'Esquema.gs nou, o bé el full d\'aquest curs no té la pestanya.' }) : null,
       q.centre.length ? el('p', { class: 'qr-nota', text: 'Hores puntuals al centre (de 25 a 30 h), no compten a l\'horari fix: ' + hm(q.horesCentre) + ' (' + q.centre.join(', ') + ').' }) : null,
       q.reunionsSolapades.length ? el('p', { class: 'qr-nota', text: 'No es compten perquè coincideixen amb una hora lectiva o amb una reunió: ' + q.reunionsSolapades.join(', ') + '.' }) : null,
       el('div', { class: 'qr-comprova ' + estat }, [
