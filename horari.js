@@ -272,6 +272,12 @@
       imprimeixQuadres(Object.keys(ctx.docents).filter(function (a) { return ctx.docents[a].jornada > 0; })
         .sort(function (x, y) { return ctx.docents[x].nom.localeCompare(ctx.docents[y].nom, 'ca'); }), ctx);
     });
+    var quadresFP = el('button', { class: 'boto boto-secundari boto-petit', type: 'button', text: '📚 Quadres FP (3 per pàgina)', title: 'Un PDF amb el quadre resum d\'hores del professorat d\'FP, tres per pàgina' });
+    quadresFP.addEventListener('click', function () {
+      var ctx = window.Assignacio.context();
+      imprimeixQuadres(Object.keys(ctx.docents).filter(function (a) { return ctx.docents[a].jornada > 0 && esDocentFP(a, ctx); })
+        .sort(function (x, y) { return ctx.docents[x].nom.localeCompare(ctx.docents[y].nom, 'ca'); }), ctx, 3);
+    });
     var eines = [];
     if (potGrups) {
       var seg = el('div', { class: 'segmentat' });
@@ -286,7 +292,7 @@
     if (opcions.length > 1) eines.push(anterior, sel, seguent);
     eines.push(imprimeix);
     if (vista.tipus === 'docent' && vista.acr && veuQuadres()) eines.push(quadre);
-    if (vista.tipus === 'docent' && veuQuadres()) eines.push(quadres);
+    if (vista.tipus === 'docent' && veuQuadres()) { eines.push(quadres); eines.push(quadresFP); }
 
     arrel.appendChild(el('div', { class: 'capcalera-seccio no-imprimir' }, [
       el('div', {}, [el('h1', { text: vista.tipus === 'edita-docent' ? 'Edita l\'horari del professorat' : vista.tipus === 'edita-grup' ? 'Edita l\'horari del grup' : vista.tipus === 'edita-aula' ? 'Edita l\'horari de l\'aula' : vista.tipus === 'grup' ? 'Horari del grup' : vista.tipus === 'aula' ? 'Horari de l\'aula' : vista.tipus === 'guardies' ? 'Guàrdies i dedicacions' : vista.tipus === 'qui' ? 'Qui hi ha de guàrdia o dedicació?' : 'Horari del professorat' }),
@@ -948,17 +954,26 @@
     return quadreResum(parteixPerPatis(fusiona(amb)), ctx, acr);
   }
   /** Imprimeix (o desa en PDF) els quadres resum dels docents indicats, un per pàgina. */
-  function imprimeixQuadres(acrs, ctx) {
+  /** Professorat d'FP: d'un departament d'FP o amb hores a alguna fila d'FP del quadre. */
+  var DEPS_FP = ['ADM', 'E/E', 'AUT', 'NAU', 'MAN', 'FAB', 'QUI', 'EDF', 'FOL', 'PFI', 'IFE', 'EMP'];
+  var FILES_FP = ['CFGB', 'CFGM', 'CFGS', 'CEFP', 'T-FP', 'FCT', 'PFI', 'IFE', 'CAM', 'CPIGS'];
+  function esDocentFP(acr, ctx) {
+    var d = ctx.docents[acr];
+    if (d && DEPS_FP.indexOf(String(d.dep || '').split(/\s*[·,;]\s*/)[0]) >= 0) return true;
+    var q = quadreDe(acr, ctx);
+    return FILES_FP.some(function (f) { var o = q.files[f]; return o && (o.L || o.A); });
+  }
+  function imprimeixQuadres(acrs, ctx, perPagina) {
     if (!veuQuadres()) return;
     ctx = ctx || window.Assignacio.context();
     var cont = document.getElementById('impr-quadres');
     if (cont) cont.remove();
-    cont = el('div', { id: 'impr-quadres' });
+    cont = el('div', { id: 'impr-quadres', class: perPagina === 3 ? 'tres-per-pagina' : '' });
     acrs.forEach(function (a) { var d = ctx.docents[a]; if (d) cont.appendChild(pintaQuadre(quadreDe(a, ctx), d, ctx)); });
     document.body.appendChild(cont);
     document.body.classList.add('imprimint-quadres');
     var titol = document.title;
-    document.title = acrs.length === 1 ? 'Quadre resum d\'hores ' + acrs[0] : 'Quadres resum d\'hores del professorat';
+    document.title = acrs.length === 1 ? 'Quadre resum d\'hores ' + acrs[0] : 'Quadres resum d\'hores del professorat' + (perPagina === 3 ? ' d\'FP' : '');
     function acaba() {
       document.body.classList.remove('imprimint-quadres');
       var c = document.getElementById('impr-quadres'); if (c) c.remove();
