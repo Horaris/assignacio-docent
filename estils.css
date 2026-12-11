@@ -937,21 +937,21 @@ body.imprimint-horari #vista-horari .quadre-full { display: none !important; }
 .registre-resultat ul { margin: 6px 0 0; padding-left: 18px; }
 .registre-filtres .boto:disabled { opacity: .45; cursor: default; }
 
-/* Quadres resum: tres per pàgina (A4 vertical) */
+/* Quadres resum: quatre per pàgina (A4 vertical) */
 @media print {
-  body.imprimint-quadres #impr-quadres.tres-per-pagina .quadre-full { break-after: auto; page-break-after: auto; break-inside: avoid; page-break-inside: avoid; height: 88mm; overflow: hidden; margin: 0 0 4mm; padding: 0 0 2mm; border-bottom: 1px dashed #999; border-radius: 0; }
-  body.imprimint-quadres #impr-quadres.tres-per-pagina .quadre-full:nth-child(3n) { break-after: page; page-break-after: always; border-bottom: 0; margin-bottom: 0; }
+  body.imprimint-quadres #impr-quadres.tres-per-pagina .quadre-full { break-after: auto; page-break-after: auto; break-inside: avoid; page-break-inside: avoid; height: 65mm; overflow: hidden; margin: 0 0 3mm; padding: 0 0 1mm; border-bottom: 1px dashed #999; border-radius: 0; }
+  body.imprimint-quadres #impr-quadres.tres-per-pagina .quadre-full:nth-child(4n) { break-after: page; page-break-after: always; border-bottom: 0; margin-bottom: 0; }
   body.imprimint-quadres #impr-quadres.tres-per-pagina .quadre-full:last-child { break-after: auto; page-break-after: auto; }
-  .tres-per-pagina .qr-capcalera { margin-bottom: 3px; font-size: 11px; }
+  .tres-per-pagina .qr-capcalera { margin-bottom: 2px; font-size: 10px; }
   .tres-per-pagina .qr-capcalera .xip { font-size: 10px; padding: 0 5px; }
-  .tres-per-pagina .quadre-resum { font-size: 8.5px; }
-  .tres-per-pagina .quadre-resum th, .tres-per-pagina .quadre-resum td { padding: 1px 4px; }
-  .tres-per-pagina .quadre-resum thead th { font-size: 8.5px; }
+  .tres-per-pagina .quadre-resum { font-size: 7.8px; line-height: 1.15; }
+  .tres-per-pagina .quadre-resum th, .tres-per-pagina .quadre-resum td { padding: 0.5px 4px; }
+  .tres-per-pagina .quadre-resum thead th { font-size: 7.8px; }
   .tres-per-pagina .quadre-resum .qr-titol { font-size: 10px; }
   .tres-per-pagina .qr-num { font-size: 7.5px; width: 22px; }
   .tres-per-pagina .qr-val { min-width: 34px; }
   .tres-per-pagina .qr-total { font-size: 10px; }
   .tres-per-pagina .qr-altres { font-size: 7.5px; }
-  .tres-per-pagina .qr-nota { font-size: 8px; margin: 2px 0 0; }
-  .tres-per-pagina .qr-comprova { font-size: 9px; padding: 2px 8px; margin-top: 3px; border-width: 1px; }
+  .tres-per-pagina .qr-nota { font-size: 7px; margin: 1px 0 0; line-height: 1.15; }
+  .tres-per-pagina .qr-comprova { font-size: 8px; padding: 1px 8px; margin-top: 2px; border-width: 1px; }
 }

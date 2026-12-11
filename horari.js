@@ -272,11 +272,11 @@
       imprimeixQuadres(Object.keys(ctx.docents).filter(function (a) { return ctx.docents[a].jornada > 0; })
         .sort(function (x, y) { return ctx.docents[x].nom.localeCompare(ctx.docents[y].nom, 'ca'); }), ctx);
     });
-    var quadresFP = el('button', { class: 'boto boto-secundari boto-petit', type: 'button', text: '📚 Quadres FP (3 per pàgina)', title: 'Un PDF amb el quadre resum d\'hores del professorat d\'FP, tres per pàgina' });
+    var quadresFP = el('button', { class: 'boto boto-secundari boto-petit', type: 'button', text: '📚 Quadres FP (4 per pàgina)', title: 'Un PDF amb el quadre resum d\'hores del professorat d\'FP, quatre per pàgina' });
     quadresFP.addEventListener('click', function () {
       var ctx = window.Assignacio.context();
       imprimeixQuadres(Object.keys(ctx.docents).filter(function (a) { return ctx.docents[a].jornada > 0 && esDocentFP(a, ctx); })
-        .sort(function (x, y) { return ctx.docents[x].nom.localeCompare(ctx.docents[y].nom, 'ca'); }), ctx, 3);
+        .sort(function (x, y) { return ctx.docents[x].nom.localeCompare(ctx.docents[y].nom, 'ca'); }), ctx, 4);
     });
     var eines = [];
     if (potGrups) {
@@ -968,12 +968,12 @@
     ctx = ctx || window.Assignacio.context();
     var cont = document.getElementById('impr-quadres');
     if (cont) cont.remove();
-    cont = el('div', { id: 'impr-quadres', class: perPagina === 3 ? 'tres-per-pagina' : '' });
+    cont = el('div', { id: 'impr-quadres', class: perPagina === 4 ? 'tres-per-pagina' : '' });
     acrs.forEach(function (a) { var d = ctx.docents[a]; if (d) cont.appendChild(pintaQuadre(quadreDe(a, ctx), d, ctx)); });
     document.body.appendChild(cont);
     document.body.classList.add('imprimint-quadres');
     var titol = document.title;
-    document.title = acrs.length === 1 ? 'Quadre resum d\'hores ' + acrs[0] : 'Quadres resum d\'hores del professorat' + (perPagina === 3 ? ' d\'FP' : '');
+    document.title = acrs.length === 1 ? 'Quadre resum d\'hores ' + acrs[0] : 'Quadres resum d\'hores del professorat' + (perPagina === 4 ? ' d\'FP' : '');
     function acaba() {
       document.body.classList.remove('imprimint-quadres');
       var c = document.getElementById('impr-quadres'); if (c) c.remove();
