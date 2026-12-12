@@ -955,3 +955,29 @@ body.imprimint-horari #vista-horari .quadre-full { display: none !important; }
   .tres-per-pagina .qr-nota { font-size: 7px; margin: 1px 0 0; line-height: 1.15; }
   .tres-per-pagina .qr-comprova { font-size: 8px; padding: 1px 8px; margin-top: 2px; border-width: 1px; }
 }
+.banda-curs.definitiu { background: #e6f4ea; color: #1e6b35; border-bottom: 1px solid #9fd3ae; }
+
+/* Estats del curs */
+.avis-estat-curs { background: #eef6ff; border: 1px solid #b7d3f2; border-radius: 12px; padding: 14px 18px; margin: 12px 0; color: #1d3b5c; }
+.avis-estat-curs p { margin: 6px 0 0; }
+.avis-estat-curs.petit { padding: 6px 12px; font-size: 13px; background: #fff4d6; border-color: #f0d48a; color: #7a5300; }
+.horari-graella.graella-provisional { position: relative; }
+.marca-provisional { position: absolute; inset: 0; z-index: 5; pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: center; transform: rotate(-24deg); color: rgba(179, 38, 30, .16); text-align: center; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.marca-provisional .mp-gran { font-size: clamp(56px, 11vw, 140px); font-weight: 900; letter-spacing: 4px; line-height: 1; filter: blur(.6px); }
+.marca-provisional .mp-petit { font-size: clamp(18px, 2.6vw, 34px); font-weight: 700; margin-top: 6px; filter: blur(.3px); }
+.xip-estat { display: inline-block; font-size: 12.5px; padding: 3px 10px; border-radius: 12px; }
+.xip-estat.ok { background: #e6f4ea; color: #1e6b35; border: 1px solid #9fd3ae; }
+/* Propostes de canvi (curs productiu) */
+#vista-propostes .proposta { display: flex; gap: 14px; justify-content: space-between; align-items: flex-start; background: var(--fons-targeta, #fff); border: 1px solid var(--vora, #dde3ea); border-left: 5px solid #c9ccd3; border-radius: 10px; padding: 10px 14px; margin: 8px 0; }
+#vista-propostes .proposta.pend { border-left-color: #e0a800; }
+#vista-propostes .proposta.si { border-left-color: #2e8b57; }
+#vista-propostes .proposta.no { border-left-color: #b3261e; }
+#vista-propostes .proposta-cos { flex: 1; min-width: 0; }
+#vista-propostes .proposta-cap { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+#vista-propostes .proposta-resum { white-space: pre-wrap; font-family: inherit; font-size: 13px; margin: 6px 0; background: #f6f8fa; padding: 6px 10px; border-radius: 8px; }
+#vista-propostes .proposta-estat { font-size: 12px; padding: 1px 8px; border-radius: 10px; background: #eceff3; }
+#vista-propostes .proposta-estat.pend { background: #fff4d6; color: #7a5300; }
+#vista-propostes .proposta-estat.si { background: #e6f4ea; color: #1e6b35; }
+#vista-propostes .proposta-estat.no { background: #fdecea; color: #b3261e; }
+#vista-propostes .proposta-accions { display: flex; flex-direction: column; gap: 6px; }
+#vista-propostes .proposta p { margin: 4px 0; font-size: 13px; }

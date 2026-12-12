@@ -151,7 +151,7 @@
       el('div', { class: 'gestio-taula' }, [t2])
     ]));
     seccioCoordinacio(arrel, correus);
-    seccioHorariVisible(arrel);
+    if (!(A.estat.cursos && A.estat.cursos.mestre)) seccioHorariVisible(arrel);   // amb cursos, ho decideix l'estat del curs
   }
 
   function teHoraris(f) { return String(f[COL_AREES] || '').split(/[;,]/).map(function (x) { return x.trim(); }).indexOf('Horaris') >= 0; }

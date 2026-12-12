@@ -53,18 +53,20 @@
       info.urlMestre ? el('a', { class: 'boto boto-secundari', href: info.urlMestre, target: '_blank', rel: 'noopener', text: 'Obre el full mestre ↗' }) : null
     ]);
     arrel.appendChild(eines);
-    var t = el('table', { class: 'taula-gestio taula-cursos' }, [el('thead', {}, [el('tr', {}, ['Curs', 'Estat', 'Per defecte', 'Visible al professorat', 'Copiat de', 'Full', ''].map(function (x) { return el('th', { text: x }); }))])]);
+    var t = el('table', { class: 'taula-gestio taula-cursos' }, [el('thead', {}, [el('tr', {}, ['Curs', 'Estat', 'Per defecte', 'Copiat de', 'Full', ''].map(function (x) { return el('th', { text: x }); }))])]);
     var cos = el('tbody');
     cursos.forEach(function (c) {
       var actual = info.curs && info.curs.ID === c.ID;
-      var est = el('select', {}, ['En preparació', 'Actiu', 'Tancat'].map(function (e) { var o = el('option', { value: e, text: e }); if (e === c.Estat) o.selected = true; return o; }));
-      est.addEventListener('change', function () { crida('desaCurs', { id: c.ID, Estat: est.value }, 'Desant…').catch(function () {}); });
+      var estatC = c.Estat === 'Actiu' ? 'Productiu' : c.Estat;
+      var est = el('select', {}, A.ESTATS_CURS.map(function (e, i) { var o = el('option', { value: e[0], text: (i + 1) + '. ' + e[0] }); if (e[0] === estatC) o.selected = true; return o; }));
+      est.addEventListener('change', function () {
+        var nou = est.value, txt = A.ESTATS_CURS.filter(function (e) { return e[0] === nou; })[0][2];
+        if (!window.confirm('Passar el curs ' + c.Curs + ' a «' + nou + '»?\n\n' + txt)) { est.value = estatC; return; }
+        crida('desaCurs', { id: c.ID, Estat: nou }, 'Desant…').catch(function () { est.value = estatC; });
+      });
       var def = el('input', { type: 'radio', name: 'curs-defecte', title: 'El curs que s\'obre en entrar a l\'app' });
       def.checked = c['Per defecte'];
       def.addEventListener('change', function () { crida('desaCurs', { id: c.ID, 'Per defecte': true }, 'Desant…').catch(function () {}); });
-      var vis = el('input', { type: 'checkbox', title: 'El professorat pot veure aquest curs' });
-      vis.checked = c['Visible al professorat'];
-      vis.addEventListener('change', function () { crida('desaCurs', { id: c.ID, 'Visible al professorat': vis.checked }, 'Desant…').catch(function () {}); });
       var origen = cursos.filter(function (x) { return x.ID === c["Curs d'origen"]; })[0];
       var acc = el('td', { class: 'accions-cel' });
       if (!actual) acc.appendChild(boto('Obre a l\'app', 'boto-petit', function () { A.canviaCurs(c.ID); A.canviaMode('horari'); }));
@@ -74,17 +76,15 @@
         acc.appendChild(boto('Esborra', 'boto-petit boto-perill', function () { esborra(c); }));
       }
       cos.appendChild(el('tr', { class: actual ? 'curs-actual' : '' }, [
-        el('td', {}, [el('strong', { text: c.Curs })]), el('td', {}, [est]), el('td', { class: 'centre' }, [def]), el('td', { class: 'centre' }, [vis]),
+        el('td', {}, [el('strong', { text: c.Curs })]), el('td', {}, [est]), el('td', { class: 'centre' }, [def]),
         el('td', { class: 'suau', text: origen ? origen.Curs : '' }),
         el('td', {}, [c.url ? el('a', { href: c.url, target: '_blank', rel: 'noopener', text: 'Obre ↗' }) : null]), acc]));
     });
     t.appendChild(cos);
     arrel.appendChild(el('div', { class: 'gestio-taula' }, [t]));
-    arrel.appendChild(el('div', { class: 'cursos-llegenda' }, [
-      el('p', {}, [el('strong', { text: 'En preparació: ' }), 'el professorat no el veu; l\'equip directiu i els caps hi poden treballar.']),
-      el('p', {}, [el('strong', { text: 'Actiu: ' }), 'el curs en marxa.']),
-      el('p', {}, [el('strong', { text: 'Tancat: ' }), 'només es pot consultar (l\'administrador encara el pot modificar).']),
-      el('p', {}, [el('strong', { text: 'Per defecte: ' }), 'el curs que s\'obre en entrar. ', el('strong', { text: 'Visible al professorat: ' }), 'el professorat el pot veure.'])]));
+    arrel.appendChild(el('div', { class: 'cursos-llegenda' }, A.ESTATS_CURS.map(function (e, i) {
+      return el('p', {}, [el('strong', { text: e[1] + ' ' + (i + 1) + '. ' + e[0] + ': ' }), e[2]]);
+    }).concat([el('p', {}, [el('strong', { text: 'Per defecte: ' }), 'el curs que s\'obre en entrar. Si qui entra no hi té accés (per exemple, un curs en preparació), se li obre el curs productiu.'])])));
   }
 
   function formulariNou(cursos) {

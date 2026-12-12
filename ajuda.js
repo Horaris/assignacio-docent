@@ -65,7 +65,9 @@
       seccions: [
         { titol: 'Triar el departament', text: [
           'Clica el departament a la fila de dalt. Les caixes mostren les hores assignades, els mòduls per completar i les assignacions no idònies.',
-          '<b>Publicat al professorat</b>: indica que el departament ha acabat l\'assignació (qui veu els horaris es tria a Permisos). <b>Edició bloquejada</b>: ningú més ho pot canviar (només l\'administrador ho activa).'],
+          '<b>Assignació visible al professorat</b>: el professorat ja pot veure l\'assignació del departament (a «Les meves hores»), sense dia ni hora.',
+          '<b>Horari visible al professorat (provisional)</b>: només es pot activar quan el curs és a «Horaris provisionals». Abans de fer-ho, l\'app demana confirmació. El professorat veurà a quin dia i hora té cada mòdul, amb la marca «Provisional!».',
+          'A partir d\'«Horaris definitius», l\'assignació i l\'horari ja són visibles per a tothom. <b>Edició bloquejada</b>: ningú més ho pot canviar (només l\'administrador ho activa).'],
           imatges: [img('assig-cap')] },
         { sub: ['Assignació de blocs'], titol: 'Assignació de blocs', text: [
           'Cada grup (es pot plegar) mostra els seus mòduls i blocs: hores, horari, docents i aules. <b>DESD.</b> = desdoblament.',
@@ -124,6 +126,7 @@
           'Els rols (equip directiu, administrador…) no es canvien aquí: només directament al full mestre, a la pestanya Correus.'],
           imatges: [img('permisos')] },
         { titol: 'Horari visible per al professorat', text: [
+          'Amb el sistema de cursos, qui veu l\'horari ho decideix l\'<b>estat del curs</b> i el cap de cada departament (vegeu l\'Ajuda de Cursos i d\'Assignació). Aquesta secció només surt si no hi ha full mestre.',
           'A sota de tot, tries qui del professorat pot veure el seu horari (a Horari i a Les meves hores).',
           '<b>✓ Tots</b> i <b>✕ Ningú</b> ho canvien per a tothom. La casella de cada departament el canvia sencer, i amb la fletxa ▸ es desplega per triar docent per docent.',
           'Qui no el pot veure no rep cap dada de l\'horari. La coordinació també segueix aquesta tria; l\'administrador, l\'equip directiu i els caps de departament els veuen sempre.'],
@@ -153,10 +156,17 @@
       seccions: [
         { titol: 'Canviar de curs', text: [
           'A dalt a l\'esquerra, al costat del títol, hi ha el <b>selector de curs</b>. Tria el curs i l\'app el carrega.',
-          'Si el curs no és l\'actiu, surt una franja a sota de la capçalera: groga si està <b>en preparació</b> i grisa si està <b>tancat</b> (només consulta).'] },
+          'Si el curs no és el productiu, surt una franja a sota de la capçalera amb l\'estat del curs.'] },
+        { titol: 'Estats del curs', text: [
+          'Cada curs passa per sis estats. Només l\'administrador el canvia, a la columna <b>Estat</b>:',
+          '<b>1. 🛠 En preparació</b>: només l\'administrador i l\'equip directiu el veuen i l\'editen. Ningú més no veu res del curs.',
+          '<b>2. 🧩 Assignació de mòduls</b>: els caps de departament i de seminari assignen mòduls, docents i aules, i ja poden fer horaris. El professorat només veu l\'assignació dels departaments on el cap ha activat <b>Assignació visible al professorat</b>, i cap horari.',
+          '<b>3. 🕒 Horaris provisionals</b>: el cap pot activar <b>Horari visible al professorat (provisional)</b>. Llavors el professorat veu a quin dia i hora té cada mòdul, amb la marca «Provisional! · Pot variar totalment».',
+          '<b>4. 📅 Horaris definitius</b>: tot el professorat veu el seu horari. El cap i l\'equip directiu encara el poden ajustar per força major (l\'app ho recorda abans de desar).',
+          '<b>5. ● Productiu</b>: el curs en marxa. Els caps ja no canvien els blocs: cada canvi queda com a <b>proposta</b> i l\'administrador l\'accepta o la rebutja a la pestanya <b>Propostes</b>.',
+          '<b>6. 🔒 Tancat</b>: només consulta (l\'administrador encara el pot modificar).'] },
         { titol: 'Llista de cursos', text: [
-          '<b>Estat</b>: En preparació (el professorat no el veu), Actiu o Tancat (només consulta).',
-          '<b>Per defecte</b>: el curs que s\'obre en entrar. <b>Visible al professorat</b>: el professorat el pot veure.',
+          '<b>Per defecte</b>: el curs que s\'obre en entrar. Si qui entra no hi té accés (per exemple, un curs en preparació), se li obre el curs productiu.',
           '<b>Obre a l\'app</b> hi va directament i <b>Obre ↗</b> obre el full de Google del curs.'] },
         { titol: 'Curs nou', text: [
           '<b>+ Nou curs</b> copia un curs: es copien les dades de referència, el professorat i les places de càrrec. Els blocs, les guàrdies, reunions i dedicacions, les substitucions i les desiderates comencen buits.',
@@ -167,6 +177,17 @@
         { titol: 'Fer proves', text: [
           'Un curs <b>en preparació</b> es pot <b>esborrar</b> (el full va a la paperera) o <b>tornar a crear</b>: s\'esborra i es torna a copiar del curs d\'origen, com el primer dia.',
           'Dins d\'un curs en preparació, l\'administrador també pot <b>↺ Buidar un departament</b> (a l\'Assignació, per tornar a copiar) i <b>↺ Reiniciar la continuïtat</b> (al Professorat).'] }
+      ] },
+    { mode: 'propostes', titol: 'Propostes', icona: '📨',
+      intro: 'Quan el curs és productiu, els caps no canvien els blocs directament: en fan propostes que l\'administrador valida.',
+      seccions: [
+        { titol: 'Fer una proposta (caps)', text: [
+          'Fes el canvi com sempre (a l\'editor d\'horaris o a l\'assignació). En desar, l\'app et demana el <b>motiu</b> i el canvi queda com a proposta: l\'horari no canvia fins que l\'administrador l\'accepta.',
+          'A <b>Propostes</b> hi veus les teves, amb l\'estat (pendent, acceptada, rebutjada) i el comentari de l\'administrador. Una proposta pendent la pots <b>retirar</b>.'] },
+        { titol: 'Validar (administrador)', text: [
+          'El número al costat de <b>Propostes</b> diu quantes n\'hi ha de pendents. Cada proposta diu què canvia, qui la fa i per què.',
+          '<b>✓ Accepta i aplica</b> fa el canvi a l\'horari (i queda al Registre). <b>✕ Rebutja</b> la descarta. En tots dos casos pots escriure un comentari per al cap.',
+          'Si el bloc ha canviat després de fer la proposta, no s\'aplica i surt un avís: rebutja-la i demana al cap que la torni a fer.'] }
       ] },
     { mode: 'registre', titol: 'Registre', icona: '🧾',
       intro: 'Qui ha canviat què i quan.',

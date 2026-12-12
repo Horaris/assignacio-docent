@@ -1159,6 +1159,18 @@
       return Object.assign({ id: id, versio: o ? o['Versió'] : '' }, E.ses[id]);
     });
     A.carregant(true, 'Desant ' + (canvis.length + canvisS.length + canvisD.length) + ' canvis…');
+    if (A.calProposta && A.calProposta('desaHoraris') && (canvis.length || canvisS.length)) {
+      // Curs productiu: tots els canvis de blocs i sessions van en una sola proposta per a l'administrador
+      (canvisD.length ? A.api('desaDisponibilitat', { canvis: canvisD }) : Promise.resolve(null)).then(function () {
+        E.dis = {};
+        return canvis.length ? A.api('desaHoraris', { canvis: canvis, _sessions: canvisS }) : A.api('desaSessions', { canvis: canvisS });
+      }).catch(function (err) {
+        A.carregant(false);
+        if (err && err.proposta) { E.esborrany = {}; E.ses = {}; E.desfer = []; E.selS = null; repinta(); return; }
+        if (!A.errorSessio(err)) A.toast(err.message, 'error');
+      });
+      return;
+    }
     var pas1 = canvis.length ? A.api('desaHoraris', { canvis: canvis }) : Promise.resolve({ blocs: [] });
     pas1.then(function (r) {
       (r.blocs || []).forEach(function (nou) {

@@ -486,24 +486,42 @@
     var rols = A.estat.perfil.rols, cont = el('div', { class: 'interruptors' });
     var potPublicar = rols.indexOf('Administrador') >= 0 || rols.indexOf('Equip directiu') >= 0
       || (rols.indexOf('Cap de departament') >= 0 && A.estat.perfil.departaments.indexOf(dep) >= 0);
-    cont.appendChild(interruptor('Publicat al professorat', info['Publicat al professorat'] === true, potPublicar, function (v) {
-      return canviEstat(dep, { publicat: v });
-    }));
+    var mestre = A.estat.cursos && A.estat.cursos.mestre, fase = A.faseCurs();
+    if (!mestre) {
+      cont.appendChild(interruptor('Publicat al professorat', info['Publicat al professorat'] === true, potPublicar, function (v) {
+        return canviEstat(dep, { publicat: v });
+      }));
+    } else if (fase >= 3) {
+      cont.appendChild(el('span', { class: 'xip-estat ok', text: '👁 L\'assignació i l\'horari ja són visibles per a tot el professorat' }));
+    } else {
+      cont.appendChild(interruptor('Assignació visible al professorat', info['Publicat al professorat'] === true || info['Horari publicat'] === true,
+        potPublicar && info['Horari publicat'] !== true, function (v) { return canviEstat(dep, { publicat: v }); },
+        info['Horari publicat'] === true ? 'L\'horari ja és visible: l\'assignació també ho ha de ser' : ''));
+      var potHorari = potPublicar && fase === 2;
+      cont.appendChild(interruptor('Horari visible al professorat (provisional)', info['Horari publicat'] === true, potHorari, function (v) {
+        if (v && !window.confirm('Vols fer visible l\'horari del departament ' + dep + ' al professorat?\n\n' +
+            'Cada docent veurà a quin dia i a quina hora té cada mòdul assignat, amb la marca «Provisional! Pot variar totalment».\n' +
+            'Si després el canvies, el professorat veurà els canvis de seguida.\n\nVols continuar?')) { pinta(); return; }
+        return canviEstat(dep, { horari: v });
+      }, fase < 2 ? 'Es pot activar quan el curs passi a «Horaris provisionals»' : ''));
+    }
     cont.appendChild(interruptor('Edició bloquejada', info['Edició bloquejada'] === true, rols.indexOf('Administrador') >= 0, function (v) {
       return canviEstat(dep, { bloquejat: v });
     }));
     return cont;
   }
-  function interruptor(text, valor, pot, fn) {
+  function interruptor(text, valor, pot, fn, motiu) {
     var inp = el('input', { type: 'checkbox' });
     inp.checked = valor; inp.disabled = !pot;
     inp.addEventListener('change', function () { inp.disabled = true; fn(inp.checked); });
-    return el('label', { class: 'commutador' + (pot ? '' : ' desactivat'), title: pot ? '' : 'No tens permís per canviar-ho' }, [inp, el('span', { class: 'pista' }), text]);
+    return el('label', { class: 'commutador' + (pot ? '' : ' desactivat'), title: pot ? '' : (motiu || 'No tens permís per canviar-ho') }, [inp, el('span', { class: 'pista' }), text]);
   }
   function canviEstat(dep, params) {
     params.departament = dep;
     progres(true, 'Desant…');
-    return A.api('estatDepartament', params).then(function (r) {
+    var accio = 'horari' in params ? 'publicaHorari' : 'estatDepartament';
+    if ('horari' in params) params = { departament: dep, publicat: params.horari };
+    return A.api(accio, params).then(function (r) {
       progres(false);
       var vella = A.estat.pestanyes.Departaments.files.filter(function (f) { return f.ID === dep; })[0];
       A.substitueixFila('Departaments', vella, r.departament);

@@ -204,6 +204,15 @@
     A = window.App;
     var arrel = $('vista-horari');
     arrel.innerHTML = '';
+    var mestre = A.estat.cursos && A.estat.cursos.mestre, fase = A.faseCurs ? A.faseCurs() : 4;
+    if (mestre && modeProfessor() && fase < 2) {
+      arrel.appendChild(el('div', { class: 'avis-estat-curs' }, [
+        el('strong', { text: '🧩 Els horaris del curs ' + A.estat.cursos.curs.Curs + ' encara no són visibles.' }),
+        el('p', { text: 'Ara s\'està fent l\'assignació de mòduls. Quan el teu cap de departament ho permeti, la podràs consultar a «Les meves hores».' })]));
+      return;
+    }
+    if (mestre && modeProfessor() && fase === 2)
+      arrel.appendChild(el('p', { class: 'avis-estat-curs petit', text: '🕒 Horaris provisionals: només hi surten els horaris dels departaments que el cap ja ha fet visibles, i poden variar totalment.' }));
     var ctx = window.Assignacio.context();
     var potGrups = true;   // tothom pot veure els horaris de tots els grups
     vista.tipus = vista.tipus || 'docent';
@@ -1095,6 +1104,10 @@
     });
 
     var g = el('div', { class: 'horari-graella' });
+    if (A.estatCurs && A.estatCurs() === 'Horaris provisionals') {
+      g.classList.add('graella-provisional');
+      g.appendChild(el('div', { class: 'marca-provisional', 'aria-hidden': 'true' }, [el('span', { class: 'mp-gran', text: 'Provisional!' }), el('span', { class: 'mp-petit', text: 'Pot variar totalment' })]));
+    }
     // Columna d'hores
     var eix = el('div', { class: 'horari-eix' }, [el('div', { class: 'horari-cap' })]);
     var cosEix = el('div', { class: 'horari-cos' }); cosEix.style.height = alt + 'px';

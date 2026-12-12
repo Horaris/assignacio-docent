@@ -29,6 +29,8 @@ function doPost(e) {
     usuari = comprovaCurs_(usuari, req.accio);
     var accio = ACCIONS[req.accio];
     if (!accio) throw errorPublic_('Acció desconeguda: ' + req.accio, 'accio');
+    if (calProposta_(usuari, req.accio)) return json_({ ok: true, dades: creaProposta_(usuari, req.accio, req.params || {}) });
+    comprovaEstatEdicio_(usuari, req.accio);
     return json_({ ok: true, dades: accio(usuari, req.params || {}) });
   } catch (err) {
     if (!err.publica) console.error(err && err.stack || err);
@@ -52,6 +54,11 @@ var ACCIONS = {
   buidaDepartament: function (u, p) { return buidaDepartament_(u, p); },
   desaContinuitat: function (u, p) { return desaContinuitat_(u, p); },
   reiniciaContinuitat: function (u) { return reiniciaContinuitat_(u); },
+  /** Estats del curs: horari publicat per departament i propostes de canvi (curs productiu). */
+  publicaHorari: function (u, p) { return publicaHorari_(u, p); },
+  propostes: function (u) { return propostes_(u); },
+  resolProposta: function (u, p) { return resolProposta_(u, p); },
+  retiraProposta: function (u, p) { return retiraProposta_(u, p); },
   /** Totes les dades que l'usuari pot veure, segons el seu rol. */
   /**
    * params (opcionals, per carregar en paral·lel): { nomes: [pestanyes], excepte: [pestanyes], meta: true|false }
@@ -885,7 +892,7 @@ var ACCIONS = {
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
 /** Versió del codi del servidor: l'app l'ensenya per saber si l'Apps Script publicat és l'últim. */
-var VERSIO_API = '2026-12-10b';
+var VERSIO_API = '2026-12-12';
 
 var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-' };
 
@@ -1005,7 +1012,7 @@ function directori_() {
 function filtraPerProfessorat_(u, nom, files) {
   if (!nomesProfessorat_(u)) return files;
   // Horari no visible per a aquest docent (Permisos): no se li envia cap bloc ni sessió
-  if (u.horariOcult && (nom === 'Blocs' || nom === 'Altres sessions' || nom === 'Disponibilitat' || nom === 'Substitucions')) return [];
+  if (u.horariOcult && !teMestre_() && (nom === 'Blocs' || nom === 'Altres sessions' || nom === 'Disponibilitat' || nom === 'Substitucions')) return [];
   // Professorat: la seva fitxa sencera; dels companys, només l'acrònim, el nom i el departament (per als horaris)
   if (nom === 'Professorat') return files.map(function (f) {
     if (String(f['Correu biada']).toLowerCase() === u.email) return f;
@@ -1405,7 +1412,7 @@ function nomesProfessorat_(u) { return u.rols.length === 1 && u.rols[0] === 'Pro
 
 function perfilPublic_(u) {
   return { email: u.email, nom: u.nom, rols: u.rols, departaments: u.departaments, acronims: u.acronims, avisos: u.avisos,
-    real: u.real || null, horariOcult: !veuTotsHoraris_(u) && u.horariOcult === true };
+    real: u.real || null, horariOcult: !teMestre_() && !veuTotsHoraris_(u) && u.horariOcult === true };
 }
 
 /* ---------------- Permisos de lectura ---------------- */
@@ -1519,7 +1526,7 @@ var COLS_CONTROL_LLEUGER = ['Darrera modificació', 'Modificat per'];
 function dadesPestanya_(u, nom, lleuger) {
   var t = llegirPestanya_(nom);
   var cols = t.columnes.filter(function (c) { return potVeureColumna_(u, nom, c) && !(lleuger && COLS_CONTROL_LLEUGER.indexOf(c) >= 0); });
-  var files = filtraPerProfessorat_(u, nom, t.files);
+  var files = filtraPerEstat_(u, nom, filtraPerProfessorat_(u, nom, t.files));
   return {
     columnes: cols,
     valors: files.map(function (f) { return cols.map(function (c) { var v = f[c]; return v === undefined ? '' : v; }); }),

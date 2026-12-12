@@ -57,6 +57,7 @@ var ESQUEMA = {
     { nom: 'Nom', tipus: 'text' },
     { nom: 'Àlies', tipus: 'text' },
     { nom: 'Publicat al professorat', tipus: 'bool' },
+    { nom: 'Horari publicat', tipus: 'bool' },
     { nom: 'Edició bloquejada', tipus: 'bool' }
   ]},
   'Reunions': { comunes: true, cols: [

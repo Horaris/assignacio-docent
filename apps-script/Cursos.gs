@@ -11,12 +11,23 @@
  */
 
 var PESTANYES_MESTRE = ['Cursos', 'Correus'];
-var ESTATS_CURS = ['En preparació', 'Actiu', 'Tancat'];
+/*
+ * Estats del curs, en ordre:
+ *   En preparació        només l'administrador i l'equip directiu el veuen i l'editen.
+ *   Assignació de mòduls els caps assignen (i poden fer horaris); el professorat veu l'assignació del seu
+ *                        departament si el cap la publica (xec «Assignació visible»). Cap horari visible.
+ *   Horaris provisionals el professorat veu l'horari dels departaments on el cap ho ha marcat (amb la marca «Provisional!»).
+ *   Horaris definitius   tot el professorat veu l'horari; el cap i l'equip directiu el poden ajustar per força major.
+ *   Productiu            els caps ja no modifiquen els blocs: fan propostes que l'administrador valida.
+ *   Tancat               només consulta.
+ */
+var ESTATS_CURS = ['En preparació', 'Assignació de mòduls', 'Horaris provisionals', 'Horaris definitius', 'Productiu', 'Tancat'];
+var ESTATS_ANTICS = { 'Actiu': 'Productiu' };
 var CAP_CURSOS = ['ID', 'Curs', 'Full', 'Estat', 'Per defecte', 'Visible al professorat', 'Curs d\'origen', 'Creat', 'Darrera modificació', 'Modificat per', 'Versió'];
 /** Pestanyes que comencen buides en un curs nou. */
 var BUIDES_CURS_NOU = ['Blocs', 'Altres sessions', 'Substitucions', 'Disponibilitat', 'Registre'];
 /** Accions que no escriuen dades del curs (permeses als cursos tancats). */
-var ACCIONS_LECTURA = ['sessio', 'dades', 'pestanya', 'registre', 'presencia', 'exportaDepartament', 'cursos', 'nouCurs', 'esborraCurs', 'desaCurs'];
+var ACCIONS_LECTURA = ['sessio', 'dades', 'pestanya', 'registre', 'presencia', 'exportaDepartament', 'cursos', 'nouCurs', 'esborraCurs', 'desaCurs', 'propostes'];
 
 var CURS_ = null;       // curs d'aquesta petició: { ID, Curs, Full, Estat, ..., ss }
 var MESTRE_ = undefined;
@@ -55,7 +66,7 @@ function llegirCursos_() {
     o._fila = i + 1;
     o.Full = idDeFull_(o.Full);
     ['Per defecte', 'Visible al professorat'].forEach(function (k) { o[k] = o[k] === true || String(o[k]).toLowerCase() === 'true'; });
-    o.Estat = ESTATS_CURS.indexOf(o.Estat) >= 0 ? o.Estat : 'Actiu';
+    o.Estat = ESTATS_ANTICS[o.Estat] || (ESTATS_CURS.indexOf(o.Estat) >= 0 ? o.Estat : 'Productiu');
     o.Curs = String(o.Curs);
     out.push(o);
   }
@@ -67,7 +78,7 @@ function idDeFull_(x) {
   return m ? m[1] : String(x || '').trim();
 }
 function cursPerDefecte_(cursos) {
-  return cursos.filter(function (c) { return c['Per defecte']; })[0] || cursos.filter(function (c) { return c.Estat === 'Actiu'; })[0] || cursos[0] || null;
+  return cursos.filter(function (c) { return c['Per defecte']; })[0] || cursos.filter(function (c) { return c.Estat === 'Productiu'; })[0] || cursos[0] || null;
 }
 
 /** Abans d'autenticar: tria el curs demanat o el per defecte. */
@@ -82,9 +93,8 @@ function preparaCurs_(demanat) {
 
 /** Qui pot entrar a cada curs. */
 function potVeureCurs_(u, c) {
-  if (te_(u, 'Administrador')) return true;
-  if (te_(u, 'Equip directiu') || te_(u, 'Cap de departament') || te_(u, 'Coordinació')) return true;
-  return c['Visible al professorat'] === true;   // professorat
+  if (te_(u, 'Administrador') || te_(u, 'Equip directiu')) return true;
+  return c.Estat !== 'En preparació';      // en preparació, ningú més no el veu
 }
 
 /**
@@ -94,8 +104,10 @@ function potVeureCurs_(u, c) {
 function comprovaCurs_(u, accio, token, suplanta) {
   if (!teMestre_()) return u;
   if (!potVeureCurs_(u, CURS_)) {
-    var alt = CURS_._tots.filter(function (c) { return c['Visible al professorat']; })[0];
-    if (CURS_._demanat || !alt) throw errorPublic_('No tens accés al curs ' + CURS_.Curs + '.', 'curs');
+    var alt = CURS_._tots.filter(function (c) { return c.Estat === 'Productiu'; })[0] || CURS_._tots.filter(function (c) { return potVeureCurs_(u, c); })[0];
+    // Si el curs demanat ja no és accessible (p. ex. ha tornat a «En preparació»), per consultar s'obre un altre curs;
+    // per modificar, mai: el canvi aniria a un curs que no és el que l'usuari té a la pantalla.
+    if (!alt || (CURS_._demanat && ACCIONS_LECTURA.indexOf(accio) < 0)) throw errorPublic_('No tens accés al curs ' + CURS_.Curs + '.', 'curs');
     var tots = CURS_._tots;
     CURS_ = alt; CURS_._tots = tots;
     var nom = u.nom, real = u.real, nomReal = u.nomReal, suplantat = u.suplantat;
@@ -110,13 +122,14 @@ function comprovaCurs_(u, accio, token, suplanta) {
 
 /** Informació dels cursos per a l'app. */
 function infoCursos_(u) {
-  if (!teMestre_()) return { curs: { ID: '', Curs: String(configuracio_('curs_actiu', '') || ''), Estat: 'Actiu' }, cursos: [], mestre: false };
+  if (!teMestre_()) return { curs: { ID: '', Curs: String(configuracio_('curs_actiu', '') || ''), Estat: 'Productiu' }, cursos: [], mestre: false, estats: ESTATS_CURS };
   var pub = function (c) {
     var o = { ID: c.ID, Curs: c.Curs, Estat: c.Estat, 'Per defecte': c['Per defecte'], 'Visible al professorat': c['Visible al professorat'], "Curs d'origen": c["Curs d'origen"] || '' };
     if (te_(u, 'Administrador')) o.url = 'https://docs.google.com/spreadsheets/d/' + c.Full + '/edit';
     return o;
   };
-  return { curs: pub(CURS_), cursos: CURS_._tots.filter(function (c) { return potVeureCurs_(u, c); }).map(pub), mestre: true,
+  return { curs: pub(CURS_), cursos: CURS_._tots.filter(function (c) { return potVeureCurs_(u, c); }).map(pub), mestre: true, estats: ESTATS_CURS,
+    propostesPendents: comptaPropostes_(u),
     urlMestre: te_(u, 'Administrador') ? mestre_().getUrl() : null };
 }
 
@@ -250,7 +263,10 @@ function desaCurs_(u, p) {
   var abans = filaObjecte_(cap, v[r]), canvis = [];
   if ('Estat' in p) {
     if (ESTATS_CURS.indexOf(p.Estat) < 0) throw errorPublic_('Estat no vàlid.', 'valor');
-    sh.getRange(r + 1, cap.indexOf('Estat') + 1).setValue(p.Estat); canvis.push('Estat: ' + p.Estat);
+    var celEstat = sh.getRange(r + 1, cap.indexOf('Estat') + 1);
+    sh.getRange(2, cap.indexOf('Estat') + 1, Math.max(sh.getMaxRows() - 1, 1), 1)
+      .setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(ESTATS_CURS, true).build());
+    celEstat.setValue(p.Estat); canvis.push('Estat: ' + p.Estat);
   }
   ['Per defecte', 'Visible al professorat'].forEach(function (k) {
     if (!(k in p)) return;
@@ -281,7 +297,7 @@ function desaCurs_(u, p) {
 function creaFullMestre() {
   var NOM = 'Gestió d\'Horaris · Mestre';
   var CAP = ['ID', 'Curs', 'Full', 'Estat', 'Per defecte', 'Visible al professorat', 'Curs d\'origen', 'Creat', 'Darrera modificació', 'Modificat per', 'Versió'];
-  var ESTATS = ['En preparació', 'Actiu', 'Tancat'];
+  var ESTATS = ['En preparació', 'Assignació de mòduls', 'Horaris provisionals', 'Horaris definitius', 'Productiu', 'Tancat'];
   var actual = SpreadsheetApp.getActiveSpreadsheet();
   if (actual.getSheetByName('Cursos')) throw new Error('Aquest full ja és un full mestre: executa-la des del full del curs (Gestio horaris).');
   var pares = DriveApp.getFileById(actual.getId()).getParents();
@@ -309,7 +325,7 @@ function creaFullMestre() {
   if (!sc) sc = m.insertSheet('Cursos', 0);
   if (sc.getLastRow() < 2) {
     sc.getRange(1, 1, 1, CAP.length).setValues([CAP]).setFontWeight('bold');
-    sc.getRange(2, 1, 1, CAP.length).setValues([['CUR-001', '', actual.getId(), 'Actiu', true, true, '', new Date(), new Date(), Session.getActiveUser().getEmail(), 1]]);
+    sc.getRange(2, 1, 1, CAP.length).setValues([['CUR-001', '', actual.getId(), 'Productiu', true, true, '', new Date(), new Date(), Session.getActiveUser().getEmail(), 1]]);
     sc.getRange(2, 2).setNumberFormat('@').setValue(curs);
     try {
       sc.getRange(2, 4, 100, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(ESTATS, true).build());
@@ -492,4 +508,242 @@ function reiniciaContinuitat_(u) {
   SpreadsheetApp.flush();
   registrar_(u, 'Continuïtat reiniciada (proves)', 'Professorat', '', '', '');
   return { pestanya: dadesPestanya_(u, 'Professorat', false) };
+}
+
+/* ---------------- Estats del curs: visibilitat i propostes ---------------- */
+
+function estatCurs_() { return teMestre_() && CURS_ ? CURS_.Estat : 'Productiu'; }
+function faseCurs_() { var i = ESTATS_CURS.indexOf(estatCurs_()); return i < 0 ? 4 : i; }
+/** Qui veu i edita sempre tot el curs (també en preparació). */
+function esDireccio_(u) { return te_(u, 'Administrador') || te_(u, 'Equip directiu'); }
+
+/**
+ * Blocs i sessions que veu qui no és administrador, equip directiu ni cap (professorat i coordinació):
+ *   Assignació de mòduls → blocs dels departaments amb l'assignació publicada, sense dia ni hora; cap sessió.
+ *   Horaris provisionals → a més, dia i hora dels departaments amb l'horari publicat, i les sessions del seu professorat.
+ *   Horaris definitius, Productiu i Tancat → tot.
+ */
+function filtraPerEstat_(u, nom, files) {
+  if (!teMestre_() || veuTotsHoraris_(u)) return files;
+  if (['Blocs', 'Altres sessions', 'Disponibilitat', 'Substitucions'].indexOf(nom) < 0) return files;
+  var fase = faseCurs_();
+  if (fase >= 3) return files;
+  if (fase < 1) return [];
+  var pub = {}, hor = {};
+  llegirPestanya_('Departaments').files.forEach(function (d) {
+    if (d['Publicat al professorat'] === true) pub[String(d.ID)] = true;
+    if (d['Horari publicat'] === true && fase >= 2) { hor[String(d.ID)] = true; pub[String(d.ID)] = true; }
+  });
+  if (nom === 'Blocs') {
+    var depDe = {};
+    llegirPestanya_('Mòduls per grup').files.forEach(function (m) { depDe[m.Grup + '|' + m['Mòdul']] = String(m.Departament || ''); });
+    return files.filter(function (b) { return pub[depDe[b.Grup + '|' + b['Mòdul']]]; }).map(function (b) {
+      if (hor[depDe[b.Grup + '|' + b['Mòdul']]]) return b;
+      var c = {}; Object.keys(b).forEach(function (k) { c[k] = b[k]; });
+      c.Dia = ''; c.Inici = ''; c.Final = '';
+      return c;
+    });
+  }
+  if (nom === 'Altres sessions') {
+    var depDocent = {};
+    llegirPestanya_('Professorat').files.forEach(function (f) { depDocent[String(f['Acrònim'])] = String(f.Departament || ''); });
+    return files.filter(function (s) { return hor[depDocent[String(s.Docent)]]; });
+  }
+  return [];
+}
+
+/** Productiu: els caps (ni administrador ni equip directiu) no canvien els blocs, en fan propostes. */
+var ACCIONS_PROPOSTA = ['desaBloc', 'esborraBloc', 'desaHoraris', 'desaSessions'];
+function calProposta_(u, accio) {
+  return teMestre_() && estatCurs_() === 'Productiu' && ACCIONS_PROPOSTA.indexOf(accio) >= 0 && !esDireccio_(u);
+}
+/** Altres canvis que no es poden fer en un curs productiu si no ets de direcció. */
+function comprovaEstatEdicio_(u, accio) {
+  if (!teMestre_() || esDireccio_(u)) return;
+  if (accio === 'copiaAssignacio' && faseCurs_() >= 4)
+    throw errorPublic_('El curs ja és productiu: demana a l\'administrador que copiï l\'assignació.', 'curs_estat');
+}
+
+var CAP_PROPOSTES = ['ID', 'Estat', 'Acció', 'Departament', 'Resum', 'Paràmetres', 'Motiu', 'Proposat per', 'Data', 'Resolt per', 'Data resolució', 'Comentari'];
+function fullPropostes_(crea) {
+  var ss = llibre_(), sh = ss.getSheetByName('Propostes');
+  if (!sh && crea) {
+    sh = ss.insertSheet('Propostes');
+    sh.getRange(1, 1, 1, CAP_PROPOSTES.length).setValues([CAP_PROPOSTES]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+function llegirPropostes_() {
+  var sh = fullPropostes_(false);
+  if (!sh || sh.getLastRow() < 2) return [];
+  var v = sh.getDataRange().getValues(), cap = capcalera_(v), out = [], tz = Session.getScriptTimeZone();
+  for (var i = 1; i < v.length; i++) {
+    var o = filaObjecte_(cap, v[i]);
+    if (!o.ID) continue;
+    o._fila = i + 1;
+    ['Data', 'Data resolució'].forEach(function (k) { if (o[k] instanceof Date) o[k] = Utilities.formatDate(o[k], tz, 'dd/MM/yyyy HH:mm'); });
+    out.push(o);
+  }
+  return out;
+}
+function comptaPropostes_(u) {
+  try {
+    if (!teMestre_() || !CURS_ || !CURS_.Full) return 0;
+    var meu = String(u.real || u.email).toLowerCase();
+    return llegirPropostes_().filter(function (p) {
+      return p.Estat === 'Pendent' && (te_(u, 'Administrador') || String(p['Proposat per']).toLowerCase() === meu);
+    }).length;
+  } catch (e) { return 0; }
+}
+
+/** Resum llegible i departament d'una proposta. */
+function resumProposta_(accio, p) {
+  var blocs = {}, depDe = {}, dep = '', parts = [];
+  try {
+    llegirPestanya_('Blocs').files.forEach(function (b) { blocs[String(b.ID)] = b; });
+    llegirPestanya_('Mòduls per grup').files.forEach(function (m) { depDe[m.Grup + '|' + m['Mòdul']] = String(m.Departament || ''); });
+  } catch (e) {}
+  function horaB(b) { return [b.Dia, mostra_(b.Inici) + (b.Final ? '–' + mostra_(b.Final) : '')].filter(function (x) { return x && x !== '–'; }).join(' '); }
+  function depB(b) { return b ? depDe[b.Grup + '|' + b['Mòdul']] || '' : ''; }
+  if (accio === 'desaHoraris') {
+    (p.canvis || []).forEach(function (c) {
+      var b = blocs[String(c.id)] || {};
+      dep = dep || depB(b);
+      var nou = { Dia: 'Dia' in c ? c.Dia : b.Dia, Inici: 'Inici' in c ? c.Inici : b.Inici, Final: 'Final' in c ? c.Final : b.Final };
+      parts.push(c.id + ' ' + (b.Grup || '') + ' ' + (b['Mòdul'] || '') + ': ' + (horaB(b) || 'sense hora') + ' → ' + (horaB(nou) || 'sense hora'));
+    });
+    (p._sessions || []).forEach(function (c) { parts.push((c.id || 'Sessió nova') + ': ' + Object.keys(c).filter(function (k) { return k !== 'id' && k !== 'versio'; }).map(function (k) { return k + ' ' + mostra_(c[k]); }).join(', ')); });
+  } else if (accio === 'desaBloc') {
+    var f = p.bloc || {};
+    var ant = p.id ? blocs[String(p.id)] : null;
+    dep = depB(ant || f);
+    if (!ant) parts.push('Bloc nou: ' + resumBloc_(f));
+    else {
+      var d = [];
+      Object.keys(f).forEach(function (k) {
+        if (['ID', 'Versió', 'Darrera modificació', 'Modificat per'].indexOf(k) >= 0) return;
+        if (mostra_(ant[k]) !== mostra_(f[k])) d.push(k + ': ' + (mostra_(ant[k]) || '—') + ' → ' + (mostra_(f[k]) || '—'));
+      });
+      parts.push(p.id + ' ' + (ant.Grup || '') + ' ' + (ant['Mòdul'] || '') + ' · ' + (d.join(' · ') || 'sense canvis'));
+    }
+  } else if (accio === 'esborraBloc') {
+    var be = blocs[String(p.id)];
+    dep = depB(be);
+    parts.push('Esborrar ' + p.id + (be ? ': ' + resumBloc_(be) : ''));
+  } else if (accio === 'desaSessions') {
+    (p.canvis || []).forEach(function (c) { parts.push((c.id || 'Sessió nova') + ': ' + Object.keys(c).filter(function (k) { return k !== 'id' && k !== 'versio'; }).map(function (k) { return k + ' ' + mostra_(c[k]); }).join(', ')); });
+  }
+  return { departament: dep, resum: parts.join('\n') || accio };
+}
+
+function creaProposta_(u, accio, p) {
+  var motiu = String(p.motiu || '').trim();
+  var r = resumProposta_(accio, p);
+  var params = {}; Object.keys(p).forEach(function (k) { if (k !== 'motiu') params[k] = p[k]; });
+  var lock = LockService.getDocumentLock();
+  lock.waitLock(20000);
+  var id;
+  try {
+    var sh = fullPropostes_(true), n = sh.getLastRow();
+    var ids = n > 1 ? sh.getRange(2, 1, n - 1, 1).getValues().map(function (x) { return Number(String(x[0]).replace(/\D/g, '')) || 0; }) : [];
+    id = 'PRO-' + ('0000' + (Math.max.apply(null, [0].concat(ids)) + 1)).slice(-4);
+    sh.appendRow([id, 'Pendent', accio, r.departament, r.resum, JSON.stringify(params), motiu, u.real || u.email, new Date(), '', '', '']);
+    SpreadsheetApp.flush();
+  } finally { lock.releaseLock(); }
+  registrar_(u, 'Proposta de canvi', 'Propostes', id, '', r.resum);
+  return { proposta: { id: id, resum: r.resum }, missatge: 'El curs és productiu: el canvi ha quedat com a proposta ' + id + ' i l\'administrador l\'ha de validar.' };
+}
+
+/** Llista de propostes: l'administrador i l'equip directiu les veuen totes; els caps, les seves. */
+function propostes_(u) {
+  var meu = String(u.real || u.email).toLowerCase(), tots = esDireccio_(u);
+  return { propostes: llegirPropostes_().filter(function (p) { return tots || String(p['Proposat per']).toLowerCase() === meu; })
+    .map(function (p) { delete p['Paràmetres']; return p; }).reverse(),
+    potResoldre: te_(u, 'Administrador') };
+}
+
+/** Accepta (aplica el canvi) o rebutja una proposta. Només l'administrador. params: { id, accepta, comentari } */
+function resolProposta_(u, p) {
+  if (!te_(u, 'Administrador')) throw errorPublic_('Només l\'administrador pot validar propostes.', 'permis');
+  var pr = llegirPropostes_().filter(function (x) { return x.ID === p.id; })[0];
+  if (!pr) throw errorPublic_('Aquesta proposta ja no existeix.', 'no_trobat');
+  if (pr.Estat !== 'Pendent') throw errorPublic_('Aquesta proposta ja està ' + String(pr.Estat).toLowerCase() + '.', 'valor');
+  var resultat = null;
+  if (p.accepta === true) {
+    var fn = ACCIONS[pr['Acció']];
+    if (!fn) throw errorPublic_('Acció desconeguda a la proposta.', 'valor');
+    var params = JSON.parse(pr['Paràmetres'] || '{}');
+    var sessions = params._sessions; delete params._sessions;
+    try {
+      resultat = fn(u, params);
+      if (sessions && sessions.length) resultat = { blocs: resultat, sessions: ACCIONS.desaSessions(u, { canvis: sessions }) };
+    }
+    catch (e) { throw errorPublic_('No s\'ha pogut aplicar la proposta ' + pr.ID + ': ' + (e.publica ? e.message : String(e.message || e)) + ' Potser el bloc ha canviat després: rebutja-la i demana al cap que la torni a fer.', 'proposta'); }
+  }
+  var sh = fullPropostes_(false), cap = capcalera_(sh.getRange(1, 1, 1, sh.getLastColumn()).getValues());
+  var estat = p.accepta === true ? 'Acceptada' : 'Rebutjada';
+  sh.getRange(pr._fila, cap.indexOf('Estat') + 1).setValue(estat);
+  sh.getRange(pr._fila, cap.indexOf('Resolt per') + 1).setValue(u.real || u.email);
+  sh.getRange(pr._fila, cap.indexOf('Data resolució') + 1).setValue(new Date());
+  sh.getRange(pr._fila, cap.indexOf('Comentari') + 1).setValue(String(p.comentari || ''));
+  SpreadsheetApp.flush();
+  registrar_(u, 'Proposta ' + estat.toLowerCase(), 'Propostes', pr.ID, pr['Proposat per'], pr.Resum + (p.comentari ? ' · ' + p.comentari : ''));
+  return { estat: estat, resultat: resultat };
+}
+
+/** El cap retira una proposta seva encara pendent. params: { id } */
+function retiraProposta_(u, p) {
+  var pr = llegirPropostes_().filter(function (x) { return x.ID === p.id; })[0];
+  if (!pr) throw errorPublic_('Aquesta proposta ja no existeix.', 'no_trobat');
+  if (String(pr['Proposat per']).toLowerCase() !== String(u.real || u.email).toLowerCase() && !te_(u, 'Administrador'))
+    throw errorPublic_('Només pots retirar les teves propostes.', 'permis');
+  if (pr.Estat !== 'Pendent') throw errorPublic_('Aquesta proposta ja està ' + String(pr.Estat).toLowerCase() + '.', 'valor');
+  var sh = fullPropostes_(false), cap = capcalera_(sh.getRange(1, 1, 1, sh.getLastColumn()).getValues());
+  sh.getRange(pr._fila, cap.indexOf('Estat') + 1).setValue('Retirada');
+  sh.getRange(pr._fila, cap.indexOf('Data resolució') + 1).setValue(new Date());
+  registrar_(u, 'Proposta retirada', 'Propostes', pr.ID, '', pr.Resum);
+  return { estat: 'Retirada' };
+}
+
+/** Publica (o amaga) l'horari d'un departament al professorat: només en horaris provisionals. */
+function publicaHorari_(u, p) {
+  var dep = String(p.departament || '');
+  if (!esDireccio_(u)) {
+    if (!te_(u, 'Cap de departament') || u.departaments.indexOf(dep) < 0) throw errorPublic_('Només el cap del departament pot publicar-ne l\'horari.', 'permis');
+    if (estatCurs_() !== 'Horaris provisionals') throw errorPublic_('Només es pot publicar l\'horari quan el curs és a «Horaris provisionals».', 'curs_estat');
+  }
+  var lock = LockService.getDocumentLock();
+  lock.waitLock(20000);
+  var registres = [];
+  try {
+    var sh = full_('Departaments'), cap = capcalera_(sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()), j = cap.indexOf('Horari publicat');
+    if (j < 0) {
+      var k = cap.indexOf('Edició bloquejada');
+      if (k >= 0) { sh.insertColumnBefore(k + 1); j = k; } else { j = cap.length; }
+      sh.getRange(1, j + 1).setValue('Horari publicat').setFontWeight('bold');
+      if (sh.getLastRow() > 1) sh.getRange(2, j + 1, sh.getLastRow() - 1, 1).insertCheckboxes().setValue(false);
+      cap = capcalera_(sh.getRange(1, 1, 1, sh.getLastColumn()).getValues());
+    }
+    var v = sh.getDataRange().getValues(), iId = cap.indexOf('ID'), jp = cap.indexOf('Publicat al professorat');
+    for (var i = 1; i < v.length; i++) {
+      if (String(v[i][iId]) !== dep) continue;
+      var nou = p.publicat === true;
+      if (v[i][j] !== nou) {
+        sh.getRange(i + 1, j + 1).setValue(nou);
+        registres.push([u, 'Modificació: Horari publicat', 'Departaments', dep, String(v[i][j] === true), String(nou)]);
+      }
+      if (nou && jp >= 0 && v[i][jp] !== true) {
+        sh.getRange(i + 1, jp + 1).setValue(true);
+        registres.push([u, 'Modificació: Publicat al professorat', 'Departaments', dep, 'false', 'true']);
+      }
+      marcaControl_(sh, cap, i + 1, u, (Number(v[i][cap.indexOf('Versió')]) || 0) + 1);
+      SpreadsheetApp.flush();
+      return { departament: llegirFilaPerId_('Departaments', dep) };
+    }
+    throw errorPublic_('Departament desconegut: ' + dep, 'no_trobat');
+  } finally {
+    lock.releaseLock();
+    registres.forEach(function (x) { registrar_.apply(null, x); });
+  }
 }

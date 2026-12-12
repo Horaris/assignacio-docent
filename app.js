@@ -110,6 +110,7 @@
     $('carregant-progres').hidden = true;
   }
   function toast(text, tipus) {
+    if (!text) return;                       // errors silenciosos (p. ex. proposta enviada o cancel·lada)
     var t = el('div', { class: 'toast toast-' + (tipus || 'ok'), text: text });
     $('toasts').appendChild(t);
     setTimeout(function () { t.classList.add('fora'); }, tipus === 'error' ? 6000 : 2500);
@@ -134,7 +135,46 @@
 
   /* ================= API ================= */
   var PARTS_CARREGA = ['Blocs', 'Altres sessions', 'Càrrecs'];
+  /** Curs productiu: els caps no canvien els blocs, en fan propostes que valida l'administrador. */
+  var ACCIONS_PROPOSTA = ['desaBloc', 'esborraBloc', 'desaHoraris', 'desaSessions'];
+  function calProposta(accio) {
+    var r = (estat.perfil && estat.perfil.rols) || [];
+    return !!(estat.cursos && estat.cursos.mestre) && estatCurs() === 'Productiu' && ACCIONS_PROPOSTA.indexOf(accio) >= 0
+      && r.indexOf('Administrador') < 0 && r.indexOf('Equip directiu') < 0;
+  }
+  function errorSilenciós() { var e = new Error(''); e.silenci = true; return e; }
+  var forcaMajorAvisat = false;
   function api(accio, params, ambProgres) {
+    var r0 = (estat.perfil && estat.perfil.rols) || [];
+    if (!forcaMajorAvisat && ACCIONS_PROPOSTA.indexOf(accio) >= 0 && estat.cursos && estat.cursos.mestre && estatCurs() === 'Horaris definitius'
+        && r0.indexOf('Administrador') < 0) {
+      if (!window.confirm('Els horaris ja són definitius i el professorat ja els veu.\n\nNomés s\'han de canviar per força major. Vols fer el canvi?')) return Promise.reject(errorSilenciós());
+      forcaMajorAvisat = true;
+    }
+    if (calProposta(accio)) {
+      var motiu = window.prompt('El curs és productiu: aquest canvi no s\'aplicarà fins que l\'administrador el validi.\n\nPer què cal fer aquest canvi?');
+      if (motiu === null) return Promise.reject(errorSilenciós());
+      params = Object.assign({}, params || {}, { motiu: motiu });
+      return apiReal(accio, params, ambProgres).then(function (r) {
+        if (r && r.proposta) {
+          toast('Proposta ' + r.proposta.id + ' enviada a l\'administrador', 'ok');
+          if (estat.cursos) estat.cursos.propostesPendents = (estat.cursos.propostesPendents || 0) + 1;
+          pintaComptePropostes();
+          carregaDades();                      // torna l'horari tal com era (el canvi encara no s'ha aplicat)
+          var e = errorSilenciós(); e.proposta = r.proposta; throw e;
+        }
+        return r;
+      });
+    }
+    return apiReal(accio, params, ambProgres);
+  }
+  function pintaComptePropostes() {
+    var b = document.querySelector('.mode[data-mode="propostes"]');
+    if (!b) return;
+    var n = (estat.cursos && estat.cursos.propostesPendents) || 0;
+    b.textContent = 'Propostes' + (n ? ' (' + n + ')' : '');
+  }
+  function apiReal(accio, params, ambProgres) {
     return fetch(CFG.API_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -399,10 +439,12 @@
     var potDades = rolsU.indexOf('Administrador') >= 0;   // "Dades del full" només per a l'administrador
     var disponibles = { tauler: potTauler, dades: potDades, assignacio: potAssignar, professorat: potGestionar, carrecs: potGestionar,
       meva: potMeva, registre: potRegistre, horari: potHorari, permisos: potPermisos, ajuda: true,
+      propostes: !!(window.Propostes && window.Propostes.disponible()),
       cursos: rolsU.indexOf('Administrador') >= 0 && !(estat.perfil && estat.perfil.real) };
     Array.prototype.forEach.call(document.querySelectorAll('.mode'), function (b) {
       b.hidden = !disponibles[b.getAttribute('data-mode')];
     });
+    pintaComptePropostes();
     $('modes').hidden = !(potAssignar || potGestionar || potTauler || potMeva || potRegistre || potHorari);
     // El professorat entra directament al seu horari
     if (!estat.mode || !disponibles[estat.mode]) estat.mode = potAssignar ? 'assignacio' : potHorari ? 'horari' : potMeva ? 'meva' : potDades ? 'dades' : 'buit';
@@ -411,7 +453,20 @@
   }
 
   /* ================= Cursos ================= */
-  var ESTAT_ICONA = { 'En preparació': '🛠', 'Actiu': '●', 'Tancat': '🔒' };
+  /** Estats del curs, en ordre: icona i què vol dir cadascun. */
+  var ESTATS_CURS = [
+    ['En preparació', '🛠', 'Només l\'administrador i l\'equip directiu el veuen i el poden editar.'],
+    ['Assignació de mòduls', '🧩', 'Els caps assignen mòduls, docents i aules (i ja poden fer horaris). El professorat només veu l\'assignació dels departaments on el cap l\'ha fet visible; cap horari.'],
+    ['Horaris provisionals', '🕒', 'El professorat veu l\'horari dels departaments on el cap l\'ha fet visible, amb la marca «Provisional!».'],
+    ['Horaris definitius', '📅', 'Tot el professorat veu el seu horari. El cap i l\'equip directiu el poden ajustar per força major.'],
+    ['Productiu', '●', 'Curs en marxa. Els caps ja no canvien els blocs: en fan propostes i l\'administrador les valida.'],
+    ['Tancat', '🔒', 'Només es pot consultar (l\'administrador encara el pot modificar).']
+  ];
+  var ESTAT_ICONA = {}, ESTAT_TEXT = {};
+  ESTATS_CURS.forEach(function (e) { ESTAT_ICONA[e[0]] = e[1]; ESTAT_TEXT[e[0]] = e[2]; });
+  ESTAT_ICONA['Actiu'] = '●';
+  function estatCurs() { var c = estat.cursos; return c && c.curs && c.curs.Estat ? (c.curs.Estat === 'Actiu' ? 'Productiu' : c.curs.Estat) : 'Productiu'; }
+  function faseCurs() { var i = ESTATS_CURS.map(function (e) { return e[0]; }).indexOf(estatCurs()); return i < 0 ? 4 : i; }
   /** Selector de curs a la capçalera i avís si el curs no és l'actiu. */
   function pintaCurs() {
     var c = estat.cursos, lloc = $('curs-capcalera'), banda = $('banda-curs');
@@ -421,19 +476,19 @@
     var llista = (c.cursos || []);
     if (llista.length > 1) {
       var s = el('select', { class: 'curs-select', 'aria-label': 'Curs', title: 'Canvia de curs' }, llista.map(function (x) {
-        var o = el('option', { value: x.ID, text: 'Curs ' + x.Curs + (x.Estat !== 'Actiu' ? ' · ' + x.Estat.toLowerCase() : '') });
+        var o = el('option', { value: x.ID, text: 'Curs ' + x.Curs + (x.Estat !== 'Productiu' && x.Estat !== 'Actiu' ? ' · ' + x.Estat.toLowerCase() : '') });
         if (x.ID === c.curs.ID) o.selected = true;
         return o;
       }));
       s.addEventListener('change', function () { canviaCurs(s.value); });
       lloc.appendChild(s);
     } else lloc.appendChild(el('span', { class: 'curs-etiqueta', text: 'Curs ' + c.curs.Curs }));
-    if (c.curs.Estat !== 'Actiu') {
+    var e = estatCurs();
+    if (e !== 'Productiu') {
       banda.hidden = false;
-      banda.className = 'banda-curs ' + (c.curs.Estat === 'Tancat' ? 'tancat' : 'preparacio');
-      banda.appendChild(el('span', { text: ESTAT_ICONA[c.curs.Estat] + ' ' + (c.curs.Estat === 'Tancat'
-        ? 'Curs ' + c.curs.Curs + ' tancat: només es pot consultar.'
-        : 'Estàs treballant al curs ' + c.curs.Curs + ', en preparació.') }));
+      banda.className = 'banda-curs ' + (e === 'Tancat' ? 'tancat' : e === 'Horaris definitius' ? 'definitiu' : 'preparacio');
+      banda.title = ESTAT_TEXT[e] || '';
+      banda.appendChild(el('span', { text: (ESTAT_ICONA[e] || '') + ' Curs ' + c.curs.Curs + ' · ' + e + (e === 'Tancat' ? ': només es pot consultar.' : '') }));
     }
   }
   function canviaCurs(id) {
@@ -637,6 +692,7 @@
     if (mode === 'permisos' && window.Permisos) window.Permisos.pinta();
     if (mode === 'ajuda' && window.Ajuda) window.Ajuda.pinta();
     if (mode === 'cursos' && window.Cursos) window.Cursos.pinta();
+    if (mode === 'propostes' && window.Propostes) window.Propostes.pinta();
     if (mode === 'dades' && estat.actual) obreVisor(estat.actual);
     if (estat.token && temporitzadorPresencia) enviaPresencia();
   }
@@ -952,6 +1008,9 @@
     if (!nova) return;
     var i = t.files.indexOf(vella);
     var neta = {};
+    Object.keys(nova).forEach(function (c) {   // columna nova al full (no les de control, que no es carreguen)
+      if (t.columnes.indexOf(c) < 0 && !/^_/.test(c) && ['Darrera modificació', 'Modificat per', 'Versió'].indexOf(c) < 0) t.columnes.push(c);
+    });
     t.columnes.forEach(function (c) { neta[c] = nova[c]; });
     if (i >= 0) t.files[i] = neta; else t.files.push(neta);
     estat.opcions = {};                       // les llistes de desplegables poden haver canviat
@@ -1020,7 +1079,7 @@
     estat: estat, api: api, el: el, toast: toast, normalitza: normalitza, color: color,
     carregant: carregant, errorSessio: errorSessio, opcionsDe: opcionsDe, etiquetaRef: etiquetaRef,
     substitueixFila: substitueixFila, canviaMode: canviaMode, presencia: function () { if (temporitzadorPresencia) enviaPresencia(); }, refrescaDades: function () { if (estat.actual) pintaTaula(); },
-    canviaCurs: canviaCurs, pintaCurs: pintaCurs, recarregaDades: function () { return carregaDades(); }
+    canviaCurs: canviaCurs, pintaCurs: pintaCurs, ESTATS_CURS: ESTATS_CURS, estatCurs: estatCurs, faseCurs: faseCurs, pintaComptePropostes: pintaComptePropostes, calProposta: calProposta, recarregaDades: function () { return carregaDades(); }
   };
 
   /* ================= Esdeveniments ================= */

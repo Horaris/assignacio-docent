@@ -9,20 +9,21 @@
   <link rel="icon" type="image/png" sizes="16x16" href="img/icona-16.png?v=1">
   <link rel="icon" type="image/png" sizes="192x192" href="img/icona-192.png?v=1">
   <link rel="apple-touch-icon" href="img/apple-touch-icon.png?v=1">
-  <link rel="stylesheet" href="estils.css?v=20261211c">
-  <script src="config.js?v=20261211c"></script>
+  <link rel="stylesheet" href="estils.css?v=20261212a">
+  <script src="config.js?v=20261212a"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="app.js?v=20261211c" defer></script>
-  <script src="assignacio.js?v=20261211c" defer></script>
-  <script src="gestio.js?v=20261211c" defer></script>
-  <script src="tauler.js?v=20261211c" defer></script>
-  <script src="meva.js?v=20261211c" defer></script>
-  <script src="horari.js?v=20261211c" defer></script>
-  <script src="permisos.js?v=20261211c" defer></script>
-  <script src="editor-horari.js?v=20261211c" defer></script>
-  <script src="registre.js?v=20261211c" defer></script>
-  <script src="cursos.js?v=20261211c" defer></script>
-  <script src="ajuda.js?v=20261211c" defer></script>
+  <script src="app.js?v=20261212a" defer></script>
+  <script src="assignacio.js?v=20261212a" defer></script>
+  <script src="gestio.js?v=20261212a" defer></script>
+  <script src="tauler.js?v=20261212a" defer></script>
+  <script src="meva.js?v=20261212a" defer></script>
+  <script src="horari.js?v=20261212a" defer></script>
+  <script src="permisos.js?v=20261212a" defer></script>
+  <script src="editor-horari.js?v=20261212a" defer></script>
+  <script src="registre.js?v=20261212a" defer></script>
+  <script src="propostes.js?v=20261212a" defer></script>
+  <script src="cursos.js?v=20261212a" defer></script>
+  <script src="ajuda.js?v=20261212a" defer></script>
 </head>
 <body>
   <header class="barra">
@@ -65,6 +66,7 @@
         <button class="mode" type="button" data-mode="permisos">Permisos</button>
         <button class="mode" type="button" data-mode="dades">Dades del full</button>
         <button class="mode" type="button" data-mode="tauler">Tauler</button>
+        <button class="mode" type="button" data-mode="propostes">Propostes</button>
         <button class="mode" type="button" data-mode="registre">Registre</button>
         <button class="mode" type="button" data-mode="cursos">Cursos</button>
         <button class="mode mode-ajuda" type="button" data-mode="ajuda">Ajuda</button>
@@ -76,6 +78,7 @@
       <div id="vista-horari" class="vista" hidden></div>
       <div id="vista-buit" class="vista" hidden><p class="avis avis-info">Encara no hi ha res per mostrar-te. Quan el teu departament publiqui l'assignació hi veuràs les teves hores i el teu horari.</p></div>
       <div id="vista-registre" class="vista" hidden></div>
+      <div id="vista-propostes" class="vista" hidden></div>
       <div id="vista-cursos" class="vista" hidden></div>
       <div id="vista-ajuda" class="vista" hidden></div>
       <div id="vista-permisos" class="vista" hidden></div>
