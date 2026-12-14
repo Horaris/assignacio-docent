@@ -972,6 +972,94 @@
     return el('div', { class: 'resum-dep' }, [
       el('p', { class: 'nota-franges', text: 'Les franges horàries dels títols (0h-18h, 19h-24h, 25h-30h) són per a una jornada completa. Passa el ratolí per sobre de cada títol per veure les de mitja jornada, 3/4 de jornada i reducció 55+.' }),
       el('p', { class: 'ajuda', text: 'Disponibles = base − càrrecs − classes (lectives) i base − càrrecs − reunió (dedicació). Guàrdies = horari fix − classes − càrrecs − reunió. En vermell, les xifres negatives.' }),
+      el('div', { class: 'resum-desplacable' }, [t]),
+      pintaDotacions(ctx, dep, r)
+    ]);
+  }
+
+  /* ----- Dotacions necessàries per impartir la docència del departament ----- */
+  function calculaDotacions(ctx, dep, r) {
+    r = r || docentsDelResum(ctx, dep);
+    var ref = num(ctx.cfg['jornada_1_lectives']) || 18;
+    // Hores de docència que necessita el departament: hores setmanals de cada mòdul + hores de
+    // desdoblament/codocència (en aquestes hores hi ha dos docents alhora, i compten per a tots dos).
+    var hMod = 0, hDesd = 0, nMod = 0;
+    ctx.mpg.filter(function (f) { return f.Departament === dep; }).forEach(function (f) {
+      var m = modulDe(ctx, f.Grup, f['Mòdul']);
+      nMod++;
+      hMod += m ? num(m['Hores setmana']) : 0;
+      hDesd += m ? num(m['Hores desdoblament assignades']) : 0;
+    });
+    var necessaries = hMod + hDesd;
+    // Professorat propi: docència disponible = lectives base − reducció per càrrecs (i tutoria)
+    var files = r.propis.filter(function (d) { return d.jornada > 0; }).map(function (d) {
+      var aqui = d.perDep[dep] || 0, fora = d.classes - aqui, disp = d.lect - d.cLect;
+      return { d: d, base: d.lect, reduccio: d.cLect, disp: disp, fora: fora, perDep: disp - fora, aqui: aqui };
+    });
+    var sum = function (k) { return files.reduce(function (a, f) { return a + f[k]; }, 0); };
+    var altres = r.altres.reduce(function (a, d) { return a + (d.perDep[dep] || 0); }, 0);
+    var dotActuals = files.reduce(function (a, f) { return a + (f.d.jornada || 0); }, 0);
+    var aCobrir = necessaries - altres, disponibles = sum('perDep');
+    return {
+      ref: ref, nMod: nMod, hMod: hMod, hDesd: hDesd, necessaries: necessaries, files: files,
+      base: sum('base'), reduccio: sum('reduccio'), disp: sum('disp'), fora: sum('fora'), perDep: disponibles,
+      altres: altres, aCobrir: aCobrir, balanc: disponibles - aCobrir,
+      dotNecessaries: necessaries / ref, dotActuals: dotActuals, dotDiferencia: (aCobrir - disponibles) / ref
+    };
+  }
+  function fmtDot(n) { return (Math.round(n * 100) / 100).toFixed(2).replace('.', ','); }
+
+  function pintaDotacions(ctx, dep, r) {
+    var c = calculaDotacions(ctx, dep, r);
+    var falten = c.dotDiferencia > 0.005, sobren = c.dotDiferencia < -0.005;
+    function td(v, neg, extra) { return el('td', { class: 'n' + (neg && v < 0 ? ' negatiu' : '') + (v === 0 ? ' zero' : '') + (extra || ''), text: fmt(v) }); }
+
+    var t = el('table', { class: 'taula-resum taula-dotacions' });
+    t.appendChild(el('thead', {}, [el('tr', {}, [
+      ['Docent', ''], ['', ''], ['Jornada', ''],
+      ['Lectives base', 'Hores lectives de la jornada (18, 16 amb reducció 55+, 14 o 9)'],
+      ['Reducció càrrecs', 'Hores lectives de càrrecs i tutoria (pestanya Càrrecs)'],
+      ['Docència disponible', 'Lectives base − reducció per càrrecs'],
+      ['Fa a altres dep.', 'Hores de classe ja assignades en altres departaments'],
+      ['Disponible per al dep.', 'Docència disponible − hores que fa en altres departaments'],
+      ['Ja assignades aquí', 'Hores de classe ja assignades en aquest departament']
+    ].map(function (x, i) { return el('th', { class: i >= 3 ? 'n' + (i === 3 ? ' sep' : '') : '', text: x[0], title: x[1] || null }); }))]));
+    var cos = el('tbody');
+    c.files.forEach(function (f) {
+      var d = f.d;
+      cos.appendChild(el('tr', {}, [
+        el('td', { class: 'nom' }, [el('strong', { text: d.acr })]),
+        el('td', { class: 'suau', text: d.vacant ? 'Vacant' : d.nom }),
+        el('td', { class: 'suau', text: jornadaText(d), title: carrecsText(d) ? 'Càrrecs: ' + carrecsText(d) : null }),
+        td(f.base, false, ' sep'), td(f.reduccio), td(f.disp, true), td(f.fora), td(f.perDep, true), td(f.aqui)
+      ]));
+    });
+    cos.appendChild(el('tr', { class: 'fila-total' }, [
+      el('td', { class: 'nom' }, [el('strong', { text: 'Total' })]),
+      el('td', { class: 'suau', text: c.files.length + ' dotacions' }),
+      el('td', { class: 'suau', text: fmtDot(c.dotActuals) + ' jornades' }),
+      td(c.base, false, ' sep'), td(c.reduccio), td(c.disp, true), td(c.fora), td(c.perDep, true),
+      td(c.files.reduce(function (a, f) { return a + f.aqui; }, 0))
+    ]));
+    t.appendChild(cos);
+
+    var indic = el('div', { class: 'indicadors' }, [
+      indicador(fmt(c.necessaries) + ' h', 'docència necessària (' + fmt(c.hMod) + ' h mòduls + ' + fmt(c.hDesd) + ' h desdoblament)', 'ok'),
+      indicador(fmt(c.perDep) + ' h', 'docència disponible del professorat propi', 'ok'),
+      indicador(fmt(c.altres) + ' h', 'cobertes per docents d\'altres departaments', c.altres ? 'avis' : 'ok'),
+      indicador((c.balanc >= 0 ? '+' : '') + fmt(c.balanc) + ' h', c.balanc >= 0 ? 'hores sobrants' : 'hores que falten', c.balanc < 0 ? 'no' : c.balanc > 0 ? 'avis' : 'ok'),
+      indicador(fmtDot(c.dotNecessaries), 'dotacions necessàries (a ' + fmt(c.ref) + ' h)', 'ok'),
+      indicador(fmtDot(c.dotActuals), 'dotacions actuals (jornades)', 'ok'),
+      indicador((falten ? '+' : sobren ? '−' : '') + fmtDot(Math.abs(c.dotDiferencia)),
+        falten ? 'dotacions que falten' : sobren ? 'dotacions que sobren' : 'dotacions quadrades', falten ? 'no' : sobren ? 'avis' : 'ok')
+    ]);
+
+    return el('div', { class: 'dotacions-dep' }, [
+      el('h2', { text: 'Dotacions necessàries per impartir la docència' }),
+      el('p', { class: 'ajuda', text: 'Docència necessària = hores setmanals dels ' + c.nMod + ' mòduls del departament + hores de desdoblament/codocència (amb dos docents alhora). '
+        + 'Docència disponible de cada docent = lectives base − reducció per càrrecs − hores que fa en altres departaments. '
+        + 'Dotacions = hores ÷ ' + fmt(c.ref) + ' h lectives d\'una jornada completa. Les dedicacions no lectives (reunions, guàrdies) no resten docència.' }),
+      indic,
       el('div', { class: 'resum-desplacable' }, [t])
     ]);
   }

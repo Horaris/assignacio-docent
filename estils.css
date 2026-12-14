@@ -988,3 +988,9 @@ body.ample main { max-width: none; padding-left: 14px; padding-right: 14px; }
 .boto-ample:hover { background: #eef6ff; }
 .boto-ample.actiu { background: #1d3b5c; color: #fff; border-color: #1d3b5c; }
 @media print { .boto-ample { display: none !important; } body.ample main { padding: 0; } }
+
+/* Dotacions necessàries (Resum del departament) */
+.dotacions-dep { margin-top: 18px; padding-top: 12px; border-top: 2px solid var(--vora); }
+.dotacions-dep h2 { font-size: 15px; margin: 0 0 4px; }
+.dotacions-dep .indicadors { margin: 10px 0 12px; }
+.dotacions-dep .indicador { max-width: 220px; }
