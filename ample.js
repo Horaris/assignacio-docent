@@ -1,0 +1,57 @@
+/* Gestió d'Horaris · Botó «Amplada completa».
+ * Quan alguna taula o graella té columnes amagades (cal desplaçar-se de costat), surt un botó a dalt
+ * que fa que la pàgina ocupi tota l'amplada del monitor. Es recorda la tria en aquest navegador. */
+(function () {
+  'use strict';
+  var CLAU = 'gho_amplada_completa';
+  function llegeix() { try { return localStorage.getItem(CLAU) === '1'; } catch (e) { return false; } }
+  function desa(v) { try { localStorage.setItem(CLAU, v ? '1' : '0'); } catch (e) {} }
+
+  /** Hi ha contingut retallat? Algun element desplaçable de costat dins la vista actual o la pàgina mateixa. */
+  function hiHaAmagat() {
+    var main = document.getElementById('contingut');
+    if (!main) return false;
+    if (document.documentElement.scrollWidth > window.innerWidth + 2) return true;
+    var vistes = main.querySelectorAll('.vista:not([hidden])');
+    for (var v = 0; v < vistes.length; v++) {
+      var els = vistes[v].querySelectorAll('div');
+      for (var i = 0; i < els.length; i++) {
+        var x = els[i];
+        if (x.scrollWidth > x.clientWidth + 4 && x.clientWidth > 200) {
+          var ov = getComputedStyle(x).overflowX;
+          if (ov === 'auto' || ov === 'scroll') return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function actualitza() {
+    var b = document.getElementById('boto-ample'), modes = document.getElementById('modes');
+    if (!b) return;
+    var actiu = document.body.classList.contains('ample');
+    // Només té sentit si la pantalla és més ampla que la pàgina normal i hi ha dades amagades
+    var espai = window.innerWidth > 1560;
+    b.hidden = !(modes && !modes.hidden) || !(actiu || (espai && hiHaAmagat()));
+    b.textContent = actiu ? '⇥⇤ Amplada normal' : '⇔ Amplada completa';
+    b.classList.toggle('actiu', actiu);
+  }
+
+  function inicia() {
+    var b = document.getElementById('boto-ample');
+    if (!b) return;
+    if (llegeix()) document.body.classList.add('ample');
+    b.addEventListener('click', function () {
+      var nou = !document.body.classList.contains('ample');
+      document.body.classList.toggle('ample', nou);
+      desa(nou);
+      window.dispatchEvent(new Event('resize'));   // perquè les graelles es tornin a ajustar
+      setTimeout(actualitza, 50);
+    });
+    window.addEventListener('resize', function () { setTimeout(actualitza, 100); });
+    document.addEventListener('click', function () { setTimeout(actualitza, 400); }, true);
+    setInterval(actualitza, 4000);
+    actualitza();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', inicia); else inicia();
+})();

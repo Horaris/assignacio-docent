@@ -136,6 +136,7 @@
       intro: 'Només l\'administrador: totes les pestanyes del full de càlcul.',
       seccions: [
         { titol: 'Veure i modificar', text: [
+          'Si una taula té columnes amagades i el monitor és prou ample, a dalt (al costat de les pestanyes) surt <b>⇔ Amplada completa</b>: la pàgina passa a ocupar tota l\'amplada de la pantalla. <b>⇥⇤ Amplada normal</b> la torna com estava. L\'app recorda la tria en aquest ordinador.',
           'Tria la pestanya a la fila de dalt.',
           'Les pestanyes grans (Professorat, Càrrecs, Blocs…) surten agrupades: clica un grup per plegar-lo o desplegar-lo, o fes-ho amb tots de cop amb <b>▸ Plega-ho tot</b>.',
           'Clica una cel·la per modificar-la: <b>Intro</b> desa i <b>Esc</b> cancel·la.',

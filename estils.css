@@ -981,3 +981,10 @@ body.imprimint-horari #vista-horari .quadre-full { display: none !important; }
 #vista-propostes .proposta-estat.no { background: #fdecea; color: #b3261e; }
 #vista-propostes .proposta-accions { display: flex; flex-direction: column; gap: 6px; }
 #vista-propostes .proposta p { margin: 4px 0; font-size: 13px; }
+
+/* Amplada completa */
+body.ample main { max-width: none; padding-left: 14px; padding-right: 14px; }
+.boto-ample { vertical-align: top; margin: 4px 0 16px 10px; font: inherit; font-size: 13px; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--vora); background: #fff; color: var(--blau, #1d3b5c); cursor: pointer; }
+.boto-ample:hover { background: #eef6ff; }
+.boto-ample.actiu { background: #1d3b5c; color: #fff; border-color: #1d3b5c; }
+@media print { .boto-ample { display: none !important; } body.ample main { padding: 0; } }
