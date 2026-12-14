@@ -1065,29 +1065,49 @@
     ]);
   }
 
-  /* ----- Hores de classe per cicle i curs (mòduls que imparteix el departament) ----- */
+  /* ----- Hores de classe per cicle (tots els mòduls del cicle, amb FOL i anglès) ----- */
+  // FOL i anglès es reconeixen pel codi del mòdul o, si no, pel nom
+  var FOL_CODIS = ['1709', '1710'], ANG_CODIS = ['0156', '0179'];
+  var RE_FOL = /itinerari.*ocupabilitat|formaci[oó] i orientaci[oó] laboral/i;
+  var RE_ANG = /angl[eè]s/i;
+  var HORES_TUTORIA = 1;
+  function esFol(codi, nom) { return FOL_CODIS.indexOf(String(codi)) >= 0 || RE_FOL.test(nom); }
+  function esAngles(codi, nom) { return ANG_CODIS.indexOf(String(codi)) >= 0 || RE_ANG.test(nom); }
   function calculaHoresCicles(ctx, dep) {
-    var cicles = {}, ordre = [], cursos = {}, delDep = {};
+    var cicles = {}, ordre = [], delDep = {};
     function cicleDe(grup) { var g = ctx.grups[grup] || {}; return String(g.Cicle || grup); }
+    function buida() { return { ang: 0, fol: 0, dep: 0, altres: 0, tutoria: 0, total: 0, desd: 0 }; }
     // Cicles on el departament imparteix algun mòdul
     ctx.mpg.forEach(function (f) { if (f.Departament === dep) delDep[cicleDe(f.Grup)] = true; });
-    // Tots els mòduls d'aquests cicles, sigui quin sigui el departament (FOL, anglès...)
+    // Tots els mòduls d'aquests cicles, sigui quin sigui el departament, separats per curs.
+    // Columnes excloents: FOL i anglès primer; la resta, del departament o d'altres departaments.
     ctx.mpg.filter(function (f) { return delDep[cicleDe(f.Grup)]; }).forEach(function (f) {
-      var g = ctx.grups[f.Grup] || {}, cicle = cicleDe(f.Grup), curs = String(g.Curs || '').trim() || 'únic';
+      var cicle = cicleDe(f.Grup), g = ctx.grups[f.Grup] || {}, curs = String(g.Curs || '').trim() || 'únic';
       var m = modulDe(ctx, f.Grup, f['Mòdul']);
-      var h = m ? num(m['Hores setmana']) : 0, dd = m ? num(m['Hores desdoblament assignades']) : 0;
+      var h = m ? num(m['Hores setmana']) : 0, dd = m ? num(m['Hores desdoblament assignades']) : 0, nom = String(m && m.Nom || '');
       var c = cicles[cicle];
-      if (!c) { c = cicles[cicle] = { cicle: cicle, perCurs: {}, total: 0, desd: 0, dep: 0 }; ordre.push(cicle); }
-      c.perCurs[curs] = (c.perCurs[curs] || 0) + h;
-      c.total += h; c.desd += dd;
-      if (f.Departament === dep) c.dep += h;
-      cursos[curs] = true;
+      if (!c) { c = cicles[cicle] = { cicle: cicle, cursos: {}, ordreCursos: [], tot: buida(), grups: {}, senseHores: [] }; ordre.push(cicle); }
+      var k = c.cursos[curs];
+      if (!k) { k = c.cursos[curs] = buida(); c.ordreCursos.push(curs); }
+      if (!m) c.senseHores.push(f.Grup + ' ' + f['Mòdul']);
+      // 1 hora de tutoria per cada grup de 1r i de 2n de cicle formatiu
+      if (!c.grups[f.Grup]) {
+        c.grups[f.Grup] = true;
+        if (/^C[MSB]/.test(cicle) && (curs === '1' || curs === '2')) { k.tutoria += HORES_TUTORIA; k.total += HORES_TUTORIA; }
+      }
+      if (esFol(f['Mòdul'], nom)) k.fol += h;
+      else if (esAngles(f['Mòdul'], nom)) k.ang += h;
+      else if (f.Departament === dep) k.dep += h;
+      else k.altres += h;
+      k.total += h; k.desd += dd;
     });
     ordre.sort(function (a, b) { return a.localeCompare(b, 'ca'); });
-    var llistaCursos = Object.keys(cursos).sort(function (a, b) {
-      if (a === 'únic') return 1; if (b === 'únic') return -1; return num(a) - num(b);
-    });
-    return { cicles: ordre.map(function (k) { return cicles[k]; }), cursos: llistaCursos };
+    return { cicles: ordre.map(function (nom) {
+      var c = cicles[nom];
+      c.ordreCursos.sort(function (a, b) { if (a === 'únic') return 1; if (b === 'únic') return -1; return num(a) - num(b); });
+      c.ordreCursos.forEach(function (k) { Object.keys(c.tot).forEach(function (x) { c.tot[x] += c.cursos[k][x]; }); });
+      return c;
+    }) };
   }
   function nomCurs(c) { return c === 'únic' ? 'Curs únic' : c === '1' ? '1r' : c === '2' ? '2n' : c === '3' ? '3r' : c === '4' ? '4t' : c + 'è'; }
 
@@ -1095,37 +1115,49 @@
     var r = calculaHoresCicles(ctx, dep);
     if (!r.cicles.length) return el('span');
     function td(v, extra) { return el('td', { class: 'n' + (v === 0 ? ' zero' : '') + (extra || ''), text: fmt(v) }); }
+    function cel(v) {
+      return [td(v.dep, ' sep'), td(v.altres), td(v.fol), td(v.ang), td(v.tutoria),
+        el('td', { class: 'n sep' }, [el('strong', { text: fmt(v.total) })]), td(v.total + v.desd), td(v.desd, ' sep')];
+    }
     var t = el('table', { class: 'taula-resum taula-cicles' });
     t.appendChild(el('thead', {}, [
-      el('tr', {}, [el('th', { text: '' }), el('th', { colspan: String(r.cursos.length), class: 'grup-col', text: 'Hores de classe sense desdoblament' }),
-        el('th', { colspan: '4', class: 'grup-col', text: 'Total del cicle' })]),
-      el('tr', {}, [el('th', { text: 'Cicle' })]
-        .concat(r.cursos.map(function (c, i) { return el('th', { class: 'n' + (i === 0 ? ' sep' : ''), text: nomCurs(c) }); }))
-        .concat([
-          el('th', { class: 'n sep', text: 'Del departament', title: 'Hores sense desdoblament dels mòduls que imparteix aquest departament' }),
-          el('th', { class: 'n', text: 'Sense desdoblament' }),
-          el('th', { class: 'n', text: 'Desdoblament', title: 'Hores de desdoblament o codocència (amb un segon docent)' }),
-          el('th', { class: 'n', text: 'Total hores', title: 'Hores sense desdoblament + hores de desdoblament' })
-        ]))
+      el('tr', {}, [el('th', { colspan: '2', text: '' }),
+        el('th', { colspan: '5', class: 'grup-col', text: 'Hores de classe sense desdoblament' }),
+        el('th', { colspan: '2', class: 'grup-col', text: 'Totals' }),
+        el('th', { class: 'grup-col', text: '' })]),
+      el('tr', {}, [
+        ['Cicle', ''], ['Curs', ''],
+        [dep, 'Mòduls que imparteix aquest departament (sense FOL ni anglès)'],
+        ['Altres dep.', 'Mòduls que imparteixen altres departaments (sense FOL ni anglès)'],
+        ['FOL', 'Itinerari personal per a l\'ocupabilitat I i II (1709 / 1710)'],
+        ['Anglès', 'Anglès professional (0156 / 0179)'],
+        ['Tutoria', '1 hora de tutoria per curs'],
+        ['Sense desdoblament', 'Departament + altres + FOL + anglès + tutoria'],
+        ['Amb desdoblament', 'Sense desdoblament + hores de desdoblament'],
+        ['Desdoblament', 'Hores de desdoblament o codocència (amb un segon docent)']
+      ].map(function (x, i) { return el('th', { class: i >= 2 ? 'n' + (i === 2 || i === 7 || i === 9 ? ' sep' : '') : '', text: x[0], title: x[1] || null }); }))
     ]));
-    var cos = el('tbody'), tots = { perCurs: {}, total: 0, desd: 0, dep: 0 };
+    var cos = el('tbody');
     r.cicles.forEach(function (c) {
-      cos.appendChild(el('tr', {}, [el('td', { class: 'nom' }, [xip(c.cicle)])]
-        .concat(r.cursos.map(function (k, i) { return td(c.perCurs[k] || 0, i === 0 ? ' sep' : ''); }))
-        .concat([td(c.dep, ' sep'), td(c.total), td(c.desd), td(c.total + c.desd)])));
-      r.cursos.forEach(function (k) { tots.perCurs[k] = (tots.perCurs[k] || 0) + (c.perCurs[k] || 0); });
-      tots.total += c.total; tots.desd += c.desd; tots.dep += c.dep;
+      var titol = c.senseHores.length ? 'Mòduls sense hores al full: ' + c.senseHores.join(', ') : null;
+      c.ordreCursos.forEach(function (k, i) {
+        cos.appendChild(el('tr', { class: i === 0 ? 'inici-cicle' : '' }, [
+          el('td', { class: 'nom', title: titol }, i === 0 ? [xip(c.cicle)].concat(c.senseHores.length ? [' ⚠'] : []) : []),
+          el('td', { class: 'suau', text: nomCurs(k) })
+        ].concat(cel(c.cursos[k]))));
+      });
+      if (c.ordreCursos.length > 1) cos.appendChild(el('tr', { class: 'fila-total' }, [
+        el('td', { class: 'nom' }, []), el('td', {}, [el('strong', { text: 'Total ' + c.cicle })])
+      ].concat(cel(c.tot))));
     });
-    cos.appendChild(el('tr', { class: 'fila-total' }, [el('td', { class: 'nom' }, [el('strong', { text: 'Total' })])]
-      .concat(r.cursos.map(function (k, i) { return td(tots.perCurs[k] || 0, i === 0 ? ' sep' : ''); }))
-      .concat([td(tots.dep, ' sep'), td(tots.total), td(tots.desd), td(tots.total + tots.desd)])));
     t.appendChild(cos);
     return el('div', { class: 'cicles-dep' }, [
       el('h2', { text: 'Hores de classe per cicle' }),
-      el('p', { class: 'ajuda', text: 'Hores setmanals de tots els mòduls de cada cicle on imparteix el departament (FOL, anglès i altres departaments inclosos), per curs i sense comptar el desdoblament. Al costat, les hores que fa aquest departament i el total del cicle amb el desdoblament o la codocència.' }),
+      el('p', { class: 'ajuda', text: 'Hores setmanals de tots els mòduls de cada cicle on imparteix el departament, per curs i en total. Cada hora surt en una sola columna: aquest departament, altres departaments, FOL, anglès o tutoria (1 h per curs). A l\'última columna, les hores de desdoblament o codocència. Sense desdoblament = la suma d\'aquestes columnes.' }),
       el('div', { class: 'resum-desplacable' }, [t])
     ]);
   }
+
   /** Franja horària d'un tipus d'hores: 0 lectives, 1 dedicació, 2 centre. */
   function franja(ctx, k, i) {
     var l = num(ctx.cfg[k + '_lectives']), d = num(ctx.cfg[k + '_dedicacio']), c = num(ctx.cfg[k + '_centre']);

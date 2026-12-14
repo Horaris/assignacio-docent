@@ -997,3 +997,4 @@ body.ample main { max-width: none; padding-left: 14px; padding-right: 14px; }
 .cicles-dep { margin-top: 18px; padding-top: 12px; border-top: 2px solid var(--vora); }
 .cicles-dep h2 { font-size: 15px; margin: 0 0 4px; }
 .taula-cicles { width: auto; min-width: 520px; }
+.taula-cicles tr.inici-cicle td { border-top: 1px solid var(--vora); }
