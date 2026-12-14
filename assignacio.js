@@ -1067,15 +1067,20 @@
 
   /* ----- Hores de classe per cicle i curs (mòduls que imparteix el departament) ----- */
   function calculaHoresCicles(ctx, dep) {
-    var cicles = {}, ordre = [], cursos = {};
-    ctx.mpg.filter(function (f) { return f.Departament === dep; }).forEach(function (f) {
-      var g = ctx.grups[f.Grup] || {}, cicle = String(g.Cicle || f.Grup), curs = String(g.Curs || '').trim() || 'únic';
+    var cicles = {}, ordre = [], cursos = {}, delDep = {};
+    function cicleDe(grup) { var g = ctx.grups[grup] || {}; return String(g.Cicle || grup); }
+    // Cicles on el departament imparteix algun mòdul
+    ctx.mpg.forEach(function (f) { if (f.Departament === dep) delDep[cicleDe(f.Grup)] = true; });
+    // Tots els mòduls d'aquests cicles, sigui quin sigui el departament (FOL, anglès...)
+    ctx.mpg.filter(function (f) { return delDep[cicleDe(f.Grup)]; }).forEach(function (f) {
+      var g = ctx.grups[f.Grup] || {}, cicle = cicleDe(f.Grup), curs = String(g.Curs || '').trim() || 'únic';
       var m = modulDe(ctx, f.Grup, f['Mòdul']);
       var h = m ? num(m['Hores setmana']) : 0, dd = m ? num(m['Hores desdoblament assignades']) : 0;
       var c = cicles[cicle];
-      if (!c) { c = cicles[cicle] = { cicle: cicle, perCurs: {}, total: 0, desd: 0 }; ordre.push(cicle); }
+      if (!c) { c = cicles[cicle] = { cicle: cicle, perCurs: {}, total: 0, desd: 0, dep: 0 }; ordre.push(cicle); }
       c.perCurs[curs] = (c.perCurs[curs] || 0) + h;
       c.total += h; c.desd += dd;
+      if (f.Departament === dep) c.dep += h;
       cursos[curs] = true;
     });
     ordre.sort(function (a, b) { return a.localeCompare(b, 'ca'); });
@@ -1093,30 +1098,31 @@
     var t = el('table', { class: 'taula-resum taula-cicles' });
     t.appendChild(el('thead', {}, [
       el('tr', {}, [el('th', { text: '' }), el('th', { colspan: String(r.cursos.length), class: 'grup-col', text: 'Hores de classe sense desdoblament' }),
-        el('th', { colspan: '3', class: 'grup-col', text: 'Total del cicle' })]),
+        el('th', { colspan: '4', class: 'grup-col', text: 'Total del cicle' })]),
       el('tr', {}, [el('th', { text: 'Cicle' })]
         .concat(r.cursos.map(function (c, i) { return el('th', { class: 'n' + (i === 0 ? ' sep' : ''), text: nomCurs(c) }); }))
         .concat([
-          el('th', { class: 'n sep', text: 'Sense desdoblament' }),
+          el('th', { class: 'n sep', text: 'Del departament', title: 'Hores sense desdoblament dels mòduls que imparteix aquest departament' }),
+          el('th', { class: 'n', text: 'Sense desdoblament' }),
           el('th', { class: 'n', text: 'Desdoblament', title: 'Hores de desdoblament o codocència (amb un segon docent)' }),
           el('th', { class: 'n', text: 'Total hores', title: 'Hores sense desdoblament + hores de desdoblament' })
         ]))
     ]));
-    var cos = el('tbody'), tots = { perCurs: {}, total: 0, desd: 0 };
+    var cos = el('tbody'), tots = { perCurs: {}, total: 0, desd: 0, dep: 0 };
     r.cicles.forEach(function (c) {
       cos.appendChild(el('tr', {}, [el('td', { class: 'nom' }, [xip(c.cicle)])]
         .concat(r.cursos.map(function (k, i) { return td(c.perCurs[k] || 0, i === 0 ? ' sep' : ''); }))
-        .concat([td(c.total, ' sep'), td(c.desd), td(c.total + c.desd)])));
+        .concat([td(c.dep, ' sep'), td(c.total), td(c.desd), td(c.total + c.desd)])));
       r.cursos.forEach(function (k) { tots.perCurs[k] = (tots.perCurs[k] || 0) + (c.perCurs[k] || 0); });
-      tots.total += c.total; tots.desd += c.desd;
+      tots.total += c.total; tots.desd += c.desd; tots.dep += c.dep;
     });
     cos.appendChild(el('tr', { class: 'fila-total' }, [el('td', { class: 'nom' }, [el('strong', { text: 'Total' })])]
       .concat(r.cursos.map(function (k, i) { return td(tots.perCurs[k] || 0, i === 0 ? ' sep' : ''); }))
-      .concat([td(tots.total, ' sep'), td(tots.desd), td(tots.total + tots.desd)])));
+      .concat([td(tots.dep, ' sep'), td(tots.total), td(tots.desd), td(tots.total + tots.desd)])));
     t.appendChild(cos);
     return el('div', { class: 'cicles-dep' }, [
       el('h2', { text: 'Hores de classe per cicle' }),
-      el('p', { class: 'ajuda', text: 'Hores setmanals dels mòduls que imparteix aquest departament, per curs (sense comptar el desdoblament) i, al costat, el total de cada cicle amb el desdoblament o la codocència.' }),
+      el('p', { class: 'ajuda', text: 'Hores setmanals de tots els mòduls de cada cicle on imparteix el departament (FOL, anglès i altres departaments inclosos), per curs i sense comptar el desdoblament. Al costat, les hores que fa aquest departament i el total del cicle amb el desdoblament o la codocència.' }),
       el('div', { class: 'resum-desplacable' }, [t])
     ]);
   }
