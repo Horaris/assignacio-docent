@@ -126,7 +126,7 @@
           'Els rols (equip directiu, administrador…) no es canvien aquí: només directament al full mestre, a la pestanya Correus.'],
           imatges: [img('permisos')] },
         { titol: 'Horari visible per al professorat', text: [
-          'Amb el sistema de cursos, qui veu l\'horari ho decideix l\'<b>estat del curs</b> i el cap de cada departament (vegeu l\'Ajuda de Cursos i d\'Assignació). Aquesta secció només surt si no hi ha full mestre.',
+          'Primer mana l\'<b>estat del curs</b> i, a «Horaris provisionals», el xec del cap a l\'Assignació (vegeu l\'Ajuda de Cursos). Aquí només pots <b>amagar</b> l\'horari a docents concrets: qui té la casella desmarcada no el veu, encara que l\'estat del curs ho permeti. Cada curs té la seva tria.',
           'A sota de tot, tries qui del professorat pot veure el seu horari (a Horari i a Les meves hores).',
           '<b>✓ Tots</b> i <b>✕ Ningú</b> ho canvien per a tothom. La casella de cada departament el canvia sencer, i amb la fletxa ▸ es desplega per triar docent per docent.',
           'Qui no el pot veure no rep cap dada de l\'horari. La coordinació també segueix aquesta tria; l\'administrador, l\'equip directiu i els caps de departament els veuen sempre.'],

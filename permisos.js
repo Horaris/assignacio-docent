@@ -151,7 +151,7 @@
       el('div', { class: 'gestio-taula' }, [t2])
     ]));
     seccioCoordinacio(arrel, correus);
-    if (!(A.estat.cursos && A.estat.cursos.mestre)) seccioHorariVisible(arrel);   // amb cursos, ho decideix l'estat del curs
+    seccioHorariVisible(arrel);
   }
 
   function teHoraris(f) { return String(f[COL_AREES] || '').split(/[;,]/).map(function (x) { return x.trim(); }).indexOf('Horaris') >= 0; }
@@ -211,7 +211,9 @@
     var totsAcr = prof.map(function (f) { return String(f['Acrònim']); });
     var nVis = prof.filter(horariVisible).length;
     var cap = el('div', { class: 'eines-gestio' }, [
-      el('span', { class: 'vis-compte', text: nVis + ' de ' + prof.length + ' docents poden veure el seu horari' }),
+      el('span', { class: 'vis-compte', text: nVis + ' de ' + prof.length + ' docents ' + (A.estat.cursos && A.estat.cursos.mestre
+        ? 'el poden veure quan l\'estat del curs ho permeti' + (prof.length - nVis ? ' · ' + (prof.length - nVis) + ' amb l\'horari amagat' : '')
+        : 'poden veure el seu horari') }),
       el('button', { type: 'button', class: 'boto boto-petit', text: '✓ Tots', title: 'Tot el professorat pot veure el seu horari' }),
       el('button', { type: 'button', class: 'boto boto-secundari boto-petit', text: '✕ Ningú', title: 'Ningú del professorat pot veure el seu horari' }),
       el('button', { type: 'button', class: 'boto boto-secundari boto-petit', text: obertsAlgun() ? '▸ Plega els departaments' : '▾ Desplega els departaments' })
@@ -249,7 +251,10 @@
     });
     arrel.appendChild(el('section', { class: 'seccio-meva' }, [
       el('h2', { text: 'Horari visible per al professorat' }),
-      el('p', { class: 'ajuda', text: 'Tria qui del professorat pot veure els horaris (el seu, el dels companys, els grups i les aules): tothom, ningú, per departament o un a un. La coordinació també segueix aquesta tria. L\'administrador, l\'equip directiu i els caps de departament els veuen sempre.' }),
+      el('p', { class: 'ajuda', text: (A.estat.cursos && A.estat.cursos.mestre
+        ? 'Primer mana l\'estat del curs (i, a «Horaris provisionals», el xec del cap a l\'Assignació): aquí només pots AMAGAR l\'horari a qui el veuria. Qui té la casella desmarcada no veu cap horari (ni el seu, ni el dels companys, grups o aules). '
+        : 'Tria qui del professorat pot veure els horaris (el seu, el dels companys, els grups i les aules): tothom, ningú, per departament o un a un. ')
+        + 'La coordinació també segueix aquesta tria. L\'administrador, l\'equip directiu i els caps de departament els veuen sempre.' }),
       cap, llista
     ]));
   }
