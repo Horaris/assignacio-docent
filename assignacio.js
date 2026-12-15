@@ -98,6 +98,13 @@
     var depDe = {};                                        // 'grup|mòdul' → departament
     var periodeDe = {};                                    // 'grup|mòdul' → P1, P2… (mòduls que es fan un darrere l'altre)
     mpg.forEach(function (f) { depDe[f.Grup + '|' + f['Mòdul']] = f.Departament; if (f['Període']) periodeDe[f.Grup + '|' + f['Mòdul']] = String(f['Període']); });
+    // Grups per reptes: els blocs REPTES són del departament que imparteix més mòduls del grup
+    var nDep = {};
+    mpg.forEach(function (f) { if (f.Departament && f.Actiu !== false) { var k = String(f.Grup); (nDep[k] = nDep[k] || {})[f.Departament] = (nDep[k][f.Departament] || 0) + 1; } });
+    Object.keys(nDep).forEach(function (g) {
+      var millor = Object.keys(nDep[g]).sort(function (a, b) { return nDep[g][b] - nDep[g][a]; })[0];
+      depDe[g + '|REPTES'] = millor;
+    });
     var docents = {};
     files('Professorat').forEach(function (f) {
       var a = String(f['Acrònim'] || '');
@@ -308,12 +315,29 @@
     return v.length ? millor[v.length - 1] : 0;
   }
 
+  var CODI_REPTES = 'REPTES';
+  function perReptes(ctx, grup) { var g = ctx.grups[grup]; return !!(g && g['Per reptes'] === true); }
   function modulDe(ctx, grup, codi) {
     var g = ctx.grups[grup];
+    if (String(codi) === CODI_REPTES) return g ? moduloReptes(ctx, grup) : null;
     return g ? ctx.moduls[g.Cicle + '-' + codi] : null;
   }
+  /** «Mòdul» virtual dels grups per reptes: totes les hores i especialitats dels mòduls del grup. */
+  function moduloReptes(ctx, grup) {
+    var g = ctx.grups[grup], h = 0, hd = 0, esp = [];
+    ctx.mpg.forEach(function (f) {
+      if (String(f.Grup) !== String(grup) || f.Actiu === false) return;
+      var m = ctx.moduls[g.Cicle + '-' + f['Mòdul']];
+      if (!m) return;
+      h += num(m['Hores setmana']); hd += num(m['Hores desdoblament assignades']);
+      especialitatsModul(m).forEach(function (e) { if (esp.indexOf(e) < 0) esp.push(e); });
+    });
+    var r = { Nom: 'Reptes · tots els mòduls del grup barrejats', 'Hores setmana': h, 'Hores desdoblament assignades': hd };
+    esp.forEach(function (e, i) { r['Especialitat ' + (i + 1)] = e; });
+    return r;
+  }
   function especialitatsModul(m) {
-    return m ? ['Especialitat 1', 'Especialitat 2', 'Especialitat 3', 'Especialitat 4'].map(function (k) { return String(m[k] || ''); }).filter(Boolean) : [];
+    return m ? Object.keys(m).filter(function (k) { return /^Especialitat \d+$/.test(k); }).map(function (k) { return String(m[k] || ''); }).filter(Boolean) : [];
   }
   /** 'ok' | 'no' | 'sense' (el mòdul no té especialitats) | '' (sense docent) */
   function idoneitat(ctx, acr, grup, codi) {
@@ -362,6 +386,10 @@
     // Període (CEFA…): els blocs són les hores setmanals mentre dura el mòdul, no tot el curs. Les hores introduïdes
     // es mostren com les del currículum (el mòdul dura les setmanes necessàries) si el mòdul té blocs.
     var periode = periodeModul(ctx, grup, codi), setmanal = total;
+    // Grup per reptes: els mòduls no tenen blocs propis; les seves hores es fan dins dels blocs REPTES
+    if (String(codi) !== CODI_REPTES && perReptes(ctx, grup)) {
+      return { reptes: true, m: m, blocs: bl, hores: hores, total: hores, desd: desdPrevist, desdPrevist: desdPrevist, senseDocent: 0, noIdoni: 0, ok: true, setmanal: 0, periode: '' };
+    }
     if (periode) { total = bl.length ? hores : 0; desd = desd ? desdPrevist : 0; }
     var ok = total === hores && senseDocent === 0;
     return { periode: periode, setmanal: setmanal, m: m, blocs: bl, hores: hores, total: total, desd: desd, desdPrevist: desdPrevist, senseDocent: senseDocent, noIdoni: noIdoni, ok: ok };
@@ -660,14 +688,18 @@
   /* ----- Grups i mòduls ----- */
   function targetaGrup(ctx, g, codis, editable) {
     var info = ctx.grups[g] || {}, plegat = !!vista.plegats[g];
+    var reptes = perReptes(ctx, g);
+    if (reptes) codis = [CODI_REPTES].concat(codis);
     var estats = codis.map(function (c) { return estatModul(ctx, g, c); });
     var hores = 0, total = 0, mal = 0;
-    estats.forEach(function (e) { hores += e.hores; total += e.total; if (!e.ok) mal++; });
+    // Per reptes: el que compta és el bloc REPTES (els mòduls hi estan inclosos)
+    estats.forEach(function (e, i) { if (reptes && i > 0) return; hores += e.hores; total += e.total; if (!e.ok) mal++; });
     var cap = el('div', { class: 'grup-cap' }, [
       el('span', { class: 'fletxa', text: plegat ? '▸' : '▾' }),
       xip(g, info.Cicle),
       el('span', { class: 'grup-titol', text: info.Nom || '' }),
       el('span', { class: 'espai' }),
+      botoReptes(ctx, g, editable),
       xipsPeriodes(ctx, g),
       el('span', { class: 'estat-hores ' + (total === hores && !mal ? 'ok' : 'no'), text: fmt(total) + ' / ' + fmt(hores) + ' h' })
     ]);
@@ -682,6 +714,35 @@
     if (!llista.childNodes.length) llista.appendChild(el('p', { class: 'buit', text: 'Tots els mòduls d\'aquest grup estan complets.' }));
     targeta.appendChild(llista);
     return targeta;
+  }
+
+  /** Interruptor «Per reptes» del grup (metodologia per reptes: blocs sense mòdul). */
+  function botoReptes(ctx, g, editable) {
+    var actiu = perReptes(ctx, g);
+    if (!actiu && !editable) return null;
+    var b = el(editable ? 'button' : 'span', { type: editable ? 'button' : null, class: 'quad-etiqueta reptes' + (actiu ? ' actiu' : ''),
+      title: actiu ? 'Grup per reptes: els blocs no van per mòduls, només dia, docents i aules. Les hores són les de tots els mòduls del grup.' + (editable ? '\nClica per tornar a fer-ho per mòduls' : '')
+        : 'Metodologia per reptes (CEFA, Ethazi…): els blocs del grup no van per mòduls',
+      text: actiu ? '🧩 Per reptes' : '🧩 Per reptes?' });
+    if (editable) b.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      var n = ctx.blocs.filter(function (x) { return String(x.Grup) === String(g); }).length;
+      if (!window.confirm(actiu ? 'El grup ' + g + ' tornarà a anar per mòduls. Els blocs «Reptes» que ja hi hagi es mantenen però no compten per a cap mòdul. Vols continuar?'
+        : 'El grup ' + g + ' passarà a anar per reptes: hi introduireu blocs amb dia, docents i aules, sense mòdul (les hores són les de tots els mòduls del grup).'
+          + (n ? '\n\nEls ' + n + ' blocs per mòduls que ja té es mantenen, però deixen de comptar.' : '') + '\n\nVols continuar?')) return;
+      progres(true, 'Desant…');
+      A.api('desaReptes', { grup: g, valor: !actiu }).then(function (r) {
+        progres(false);
+        var t = r.pestanya, cols = t.columnes;
+        A.estat.pestanyes.Grups = t.files ? t : { columnes: cols, files: (t.valors || []).map(function (v) { var o = {}; cols.forEach(function (c, i) { o[c] = v[i]; }); return o; }) };
+        A.estat.opcions = {};
+        A.toast('Desat'); pinta();
+      }).catch(function (e) {
+        progres(false);
+        if (!A.errorSessio(e)) A.toast(/Acció desconeguda/.test(e.message) ? 'Cal actualitzar l\'Apps Script del full (Api.gs i Esquema.gs).' : e.message, 'error');
+      });
+    });
+    return b;
   }
 
   /** Grups amb períodes: hores setmanals de blocs de cada període, comparades amb les hores setmanals del grup. */
@@ -705,10 +766,17 @@
 
   function filaModul(ctx, g, codi, e, editable) {
     var m = e.m;
+    if (e.reptes) {
+      return el('div', { class: 'modul complet dins-reptes' }, [el('div', { class: 'modul-cap' }, [
+        el('span', { class: 'modul-codi', text: codi }),
+        el('span', { class: 'modul-nom', text: m ? m.Nom : '(sense nom a Mòduls)' }),
+        el('span', { class: 'espai' }),
+        el('span', { class: 'suau', text: fmt(e.hores) + ' h · inclòs als reptes' })])]);
+    }
     var titol = el('div', { class: 'modul-cap' }, [
       el('span', { class: 'modul-codi', text: codi }),
       el('span', { class: 'modul-nom', text: m ? m.Nom : '(sense nom a Mòduls)' }),
-      etiquetaQuad(ctx, g, codi, editable),
+      codi === CODI_REPTES ? null : etiquetaQuad(ctx, g, codi, editable),
       el('span', { class: 'espai' }),
       comptador('Curriculars', 'Introduïdes', e.hores, e.total,
         e.total === e.hores ? (e.senseDocent ? 'falta' : 'ok') : 'no',
@@ -721,7 +789,7 @@
     var blocs = el('div', { class: 'blocs llista-blocs' });
     // Cada mòdul té 4 caselles fixes (Bloc 1 … Bloc 4); el cap omple les que vol. El número es guarda al bloc
     // (columna Número), així no canvia encara que s'esborri un altre bloc o se li posi dia i hora.
-    var slots = casellesBlocs(e.blocs, codi);
+    var slots = casellesBlocs(e.blocs, codi, codi === CODI_REPTES ? 8 : CASELLES_BLOCS);
     var quad = quadDe(ctx, g, codi);
     slots.caselles.forEach(function (b, k) {
       var n = k + 1, cont;
@@ -764,7 +832,7 @@
    * Reparteix els blocs propis d'un mòdul a les caselles Bloc 1…Bloc N (N = 4, o més si n'hi ha més).
    * Els que tenen Número es queden a la seva casella; els altres (blocs antics) ocupen les lliures per ordre de creació.
    */
-  function casellesBlocs(blocs, codi) {
+  function casellesBlocs(blocs, codi, nCaselles) {
     function ordreId(b) { var m = String(b.ID || '').match(/(\d+)\s*$/); return m ? Number(m[1]) : Infinity; }
     var propis = blocs.filter(function (b) { return String(b['Mòdul']) === String(codi); })
       .map(function (b, i) { return { b: b, i: i }; })
@@ -777,7 +845,7 @@
     });
     var k = 0;
     sense.forEach(function (b) { while (caselles[k]) k++; caselles[k] = b; });
-    for (var i = 0; i < Math.max(CASELLES_BLOCS, caselles.length); i++) if (!caselles[i]) caselles[i] = null;
+    for (var i = 0; i < Math.max(nCaselles || CASELLES_BLOCS, caselles.length); i++) if (!caselles[i]) caselles[i] = null;
     return { caselles: caselles, aliens: aliens };
   }
 
@@ -1077,7 +1145,7 @@
     durada.value = String(actual);
     form.appendChild(camp('Durada (h)', durada, 'camp-curt'));
 
-    var potDesd = num(m && m['Hores desdoblament assignades']) > 0;
+    var potDesd = num(m && m['Hores desdoblament assignades']) > 0 || String(codi) === CODI_REPTES;   // reptes: es pot fer codocència
     var mods = el('div', { class: 'segmentat' });
     ['Sol', 'Desdoblament', 'Codocència'].concat(quad || estatEd.modalitat === 'Quadrimestral' ? ['Quadrimestral'] : []).forEach(function (mo) {
       var bt = el('button', { type: 'button', class: mo === estatEd.modalitat ? 'actiu' : '', text: mo });
@@ -1137,7 +1205,7 @@
       grup2.hidden = estatEd.modalitat === 'Sol';
       var esQ = estatEd.modalitat === 'Quadrimestral' && quad;
       campDQ.hidden = estatEd.modalitat !== 'Desdoblament' && estatEd.modalitat !== 'Codocència';
-      campMod2.hidden = estatEd.modalitat !== 'Desdoblament';
+      campMod2.hidden = estatEd.modalitat !== 'Desdoblament' || String(codi) === CODI_REPTES;
       e2.hidden = estatEd.modalitat !== 'Desdoblament' && !esQ;
       llegenda1.textContent = esQ ? quad.q + ' quadrimestre · ' + codi : 'Docent 1';
       llegenda2.textContent = esQ ? (quad.q === '1r' ? '2n' : '1r') + ' quadrimestre · ' + quad.lligat : 'Docent 2';
@@ -1159,7 +1227,7 @@
         Grup: g, 'Mòdul': codi, Durada: durada.value, Modalitat: estatEd.modalitat,
         'Docent 1': v1.valor, 'Espais 1': estatEd.espais1.join('; '),
         'Docent 2': v2.valor, 'Espais 2': estatEd.modalitat === 'Desdoblament' || estatEd.modalitat === 'Quadrimestral' ? estatEd.espais2.join('; ') : '',
-        'Mòdul 2': estatEd.modalitat === 'Desdoblament' ? selMod2.value : estatEd.modalitat === 'Quadrimestral' && quad ? quad.lligat : ''
+        'Mòdul 2': estatEd.modalitat === 'Desdoblament' ? (String(codi) === CODI_REPTES ? codi : selMod2.value) : estatEd.modalitat === 'Quadrimestral' && quad ? quad.lligat : ''
       };
       if (numero) bloc['Número'] = numero;
       if (estatEd.modalitat === 'Desdoblament' || estatEd.modalitat === 'Codocència') bloc['Desdoblament quadrimestral'] = selDQ.value;

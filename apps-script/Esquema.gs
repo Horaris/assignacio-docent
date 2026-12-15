@@ -82,7 +82,8 @@ var ESQUEMA = {
     { nom: 'Cicle', tipus: 'text', ref: 'Cicles' },
     { nom: 'Curs', tipus: 'text' },
     { nom: 'Nom', tipus: 'text' },
-    { nom: 'Torn', tipus: 'text', llista: 'Torn' }
+    { nom: 'Torn', tipus: 'text', llista: 'Torn' },
+    { nom: 'Per reptes', tipus: 'bool' }                                  // metodologia per reptes (CEFA…): blocs del grup sense mòdul (codi REPTES)
   ]},
   'Mòduls': { comunes: true, cols: [
     { nom: 'Cicle', tipus: 'text', ref: 'Cicles' },

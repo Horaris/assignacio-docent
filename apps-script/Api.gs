@@ -322,6 +322,41 @@ var ACCIONS = {
   },
 
   /**
+   * Grup per reptes (CEFA…): els blocs del grup no van per mòduls (codi REPTES), només dia, docents i aules.
+   * params: { grup, valor: true | false }
+   */
+  desaReptes: function (u, p) {
+    if (teMestre_() && estatCurs_() === 'Productiu' && !esDireccio_(u))
+      throw errorPublic_('En un curs productiu només direcció pot canviar la metodologia d\'un grup.', 'curs_estat');
+    var grup = net(p.grup), valor = p.valor === true;
+    var dep = departamentDelGrup_(grup);
+    if (!dep) throw errorPublic_('El grup ' + grup + ' no té mòduls.', 'valor');
+    var primer = llegirPestanya_('Mòduls per grup').files.filter(function (f) { return String(f.Grup) === grup && f.Actiu !== false && f.Departament === dep; })[0];
+    comprovaEdicioBloc_(u, grup, primer['Mòdul']);
+    var registres = [];
+    var lock = LockService.getDocumentLock();
+    lock.waitLock(20000);
+    try {
+      var sh = full_('Grups');
+      asseguraColumna_(sh, 'Per reptes', 'General');
+      var valors = sh.getDataRange().getValues(), cap = capcalera_(valors), iId = cap.indexOf('ID'), j = cap.indexOf('Per reptes'), r = -1;
+      for (var i = 1; i < valors.length; i++) if (String(valors[i][iId]) === grup) { r = i; break; }
+      if (r < 0) throw errorPublic_('El grup ' + grup + ' no existeix.', 'valor');
+      if (valors[r][j] !== valor) {
+        sh.getRange(r + 1, j + 1).insertCheckboxes().setValue(valor);
+        var obj = filaObjecte_(cap, valors[r]);
+        marcaControl_(sh, cap, r + 1, u, (Number(obj['Versió']) || 0) + 1);
+        registres.push([u, 'Grup per reptes', 'Grups', grup, String(valors[r][j] === true), String(valor), desferCel_('Grups', grup, { 'Per reptes': [valors[r][j], valor] })]);
+      }
+      SpreadsheetApp.flush();
+    } finally {
+      lock.releaseLock();
+      registres.forEach(function (x) { registrar_.apply(null, x); });
+    }
+    return { pestanya: dadesPestanya_(u, 'Grups', false) };
+  },
+
+  /**
    * Mòdul quadrimestral: marca el quadrimestre (1r / 2n) d'un mòdul d'un grup i el mòdul amb què va lligat
    * (que fa l'altre quadrimestre a la mateixa franja). La parella es manté sempre simètrica.
    * params: { grup, modul, quadrimestre: '1r' | '2n' | '' (anual), lligat: codi del mòdul | '' }
@@ -1060,7 +1095,7 @@ var ACCIONS = {
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
 /** Versió del codi del servidor: l'app l'ensenya per saber si l'Apps Script publicat és l'últim. */
-var VERSIO_API = '2026-12-15e';
+var VERSIO_API = '2026-12-15f';
 
 var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-' };
 
@@ -1343,8 +1378,24 @@ function departamentsEditables_(u) {
 }
 
 /** Comprova que l'usuari pot editar els blocs del mòdul (segons el departament que l'imparteix al grup). */
+var CODI_REPTES = 'REPTES';
+/** Grup amb metodologia per reptes (columna «Per reptes» de Grups). */
+function grupPerReptes_(grup) {
+  return llegirPestanya_('Grups').files.some(function (f) { return String(f.ID) === String(grup) && f['Per reptes'] === true; });
+}
+/** Departament d'un grup: el que imparteix més mòduls del grup. */
+function departamentDelGrup_(grup) {
+  var n = {}, millor = '';
+  llegirPestanya_('Mòduls per grup').files.forEach(function (f) {
+    if (String(f.Grup) !== String(grup) || f.Actiu === false || !f.Departament) return;
+    n[f.Departament] = (n[f.Departament] || 0) + 1;
+    if (!millor || n[f.Departament] > n[millor]) millor = f.Departament;
+  });
+  return millor;
+}
 function comprovaEdicioBloc_(u, grup, modul) {
-  var mpg = llegirPestanya_('Mòduls per grup').files.filter(function (f) {
+  var mpg = String(modul) === CODI_REPTES ? (grupPerReptes_(grup) ? { Departament: departamentDelGrup_(grup) } : null)
+    : llegirPestanya_('Mòduls per grup').files.filter(function (f) {
     return String(f.Grup) === String(grup) && String(f['Mòdul']) === String(modul) && f.Actiu !== false;
   })[0];
   if (!mpg) throw errorPublic_('El mòdul ' + modul + ' no és del grup ' + grup + '.', 'valor');
@@ -1393,6 +1444,9 @@ function validaBloc_(b) {
   var grup = net(b.Grup), modul = net(b['Mòdul']);
   var modulsGrup = llegirPestanya_('Mòduls per grup').files.filter(function (f) { return String(f.Grup) === grup && f.Actiu !== false; })
     .map(function (f) { return String(f['Mòdul']); });
+  var reptes = modul === CODI_REPTES;
+  if (reptes && !grupPerReptes_(grup)) throw errorPublic_('El grup ' + grup + ' no està marcat com a grup per reptes.', 'valor');
+  if (reptes) modulsGrup.push(CODI_REPTES);
   if (modulsGrup.indexOf(modul) < 0) throw errorPublic_('El mòdul ' + modul + ' no és del grup ' + grup + '.', 'valor');
   var durada = Number(String(b.Durada == null ? '' : b.Durada).replace(',', '.'));
   if (!(durada > 0) || durada > 30) throw errorPublic_('La durada ha de ser un número d\'hores més gran que 0.', 'valor');
@@ -1403,7 +1457,7 @@ function validaBloc_(b) {
     mpgModul = llegirPestanya_('Mòduls per grup').files.filter(function (f) { return String(f.Grup) === grup && String(f['Mòdul']) === modul && f.Actiu !== false; })[0];
     if (!mpgModul || !net(mpgModul['Lligat amb']))
       throw errorPublic_('El mòdul ' + modul + ' no està marcat com a quadrimestral (amb un mòdul lligat) a ' + grup + '.', 'valor');
-  } else if (modalitat !== 'Sol') {
+  } else if (modalitat !== 'Sol' && !reptes) {
     var g = llegirPestanya_('Grups').files.filter(function (f) { return String(f.ID) === grup; })[0];
     var fm = g && materiaDe_(g.Cicle, modul);
     var hd = fm ? Number(String(fm['Hores desdoblament assignades'] == null ? '' : fm['Hores desdoblament assignades']).replace(',', '.')) || 0 : 0;
