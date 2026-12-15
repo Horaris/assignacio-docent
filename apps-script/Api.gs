@@ -251,7 +251,9 @@ var ACCIONS = {
     var lock = LockService.getDocumentLock();
     lock.waitLock(20000);
     try {
-      var sh = full_('Blocs'), valors = sh.getDataRange().getValues(), cap = capcalera_(valors), iId = cap.indexOf('ID');
+      var sh = full_('Blocs');
+      if (p.bloc && 'Número' in p.bloc) asseguraColumna_(sh, 'Número', 'General');
+      var valors = sh.getDataRange().getValues(), cap = capcalera_(valors), iId = cap.indexOf('ID');
       var r = -1, actual = null;
       if (p.id) {
         for (var i = 1; i < valors.length; i++) if (String(valors[i][iId]) === String(p.id)) { r = i; break; }
@@ -1351,6 +1353,17 @@ function comprovaEdicioBloc_(u, grup, modul) {
   return dep;
 }
 
+/** Crea una columna (abans de les de control) si encara no hi és. */
+function asseguraColumna_(sh, nom, format) {
+  var cap = capcalera_(sh.getRange(1, 1, 1, sh.getLastColumn()).getValues());
+  if (cap.indexOf(nom) >= 0) return;
+  var abans = cap.indexOf('Darrera modificació'), j;
+  if (abans >= 0) { sh.insertColumnBefore(abans + 1); j = abans; } else j = cap.length;
+  sh.getRange(1, j + 1).setValue(nom).setFontWeight('bold');
+  if (sh.getMaxRows() > 1) sh.getRange(2, j + 1, sh.getMaxRows() - 1, 1).setNumberFormat(format || '@').clearDataValidations();
+  SpreadsheetApp.flush();
+}
+
 /** Valida un bloc i el retorna normalitzat. */
 function validaBloc_(b) {
   var grup = net(b.Grup), modul = net(b['Mòdul']);
@@ -1396,6 +1409,11 @@ function validaBloc_(b) {
     'Docent 2': '', 'Mòdul 2': '', 'Espais 2': ''
   };
   if ('Franja compartida' in b) out['Franja compartida'] = b['Franja compartida'] === true;
+  if ('Número' in b) {
+    var nb = b['Número'] === '' || b['Número'] == null ? '' : Number(b['Número']);
+    if (nb !== '' && !(nb >= 1 && nb <= 99 && Math.round(nb) === nb)) throw errorPublic_('Número de bloc no vàlid: ' + b['Número'], 'valor');
+    out['Número'] = nb;
+  }
   if (modalitat !== 'Sol') {
     out['Docent 2'] = docent(b['Docent 2'], 'Docent 2');
     out['Espais 2'] = modalitat === 'Desdoblament' || modalitat === 'Quadrimestral' ? llistaEspais(b['Espais 2'], 'Espais 2') : '';

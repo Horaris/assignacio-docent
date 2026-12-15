@@ -666,36 +666,61 @@
         : el('div', { class: 'comptador buit', 'aria-hidden': 'true' })   // manté l'alineació entre mòduls
     ]);
     var blocs = el('div', { class: 'blocs llista-blocs' });
-    // Un bloc per línia, numerat per ordre de creació (l'ID creix amb cada bloc nou): el número no canvia
-    // quan es posa o es canvia el dia i l'hora a l'editor d'horaris.
-    function ordreId(b) { var m = String(b.ID || '').match(/(\d+)\s*$/); return m ? Number(m[1]) : Infinity; }
-    var ordenats = e.blocs.map(function (b, i) { return { b: b, i: i }; }).sort(function (x, y) {
-      return (ordreId(x.b) - ordreId(y.b)) || x.i - y.i;
+    // Cada mòdul té 4 caselles fixes (Bloc 1 … Bloc 4); el cap omple les que vol. El número es guarda al bloc
+    // (columna Número), així no canvia encara que s'esborri un altre bloc o se li posi dia i hora.
+    var slots = casellesBlocs(e.blocs, codi);
+    var quad = quadDe(ctx, g, codi);
+    slots.caselles.forEach(function (b, k) {
+      var n = k + 1, cont;
+      if (b) cont = pastillaBloc(ctx, g, codi, b, editable, n);
+      else if (editable) {
+        cont = el('button', { type: 'button', class: 'bloc-nou bloc-buit', text: '+ bloc' });
+        cont.addEventListener('click', function () {
+          var resta = Math.max(e.hores - e.total, 0);
+          if (quad) resta *= 2;                              // quadrimestral: el doble d'hores durant mig curs
+          obreEditor(ctx, g, codi, null, resta || 1, quad ? 'Quadrimestral' : null, n);
+        });
+      } else cont = el('span', { class: 'buit', text: '—' });
+      blocs.appendChild(el('div', { class: 'fila-bloc' + (b ? '' : ' buida') }, [el('span', { class: 'bloc-num', text: 'Bloc ' + n }), cont]));
     });
-    ordenats.forEach(function (x, n) {
-      blocs.appendChild(el('div', { class: 'fila-bloc' }, [el('span', { class: 'bloc-num', text: 'Bloc ' + (n + 1) }), pastillaBloc(ctx, g, codi, x.b, editable)]));
+    // Blocs d'un altre mòdul que inclouen aquest (desdoblament amb un altre mòdul, o l'altre quadrimestre)
+    slots.aliens.forEach(function (b) {
+      blocs.appendChild(el('div', { class: 'fila-bloc' }, [el('span', { class: 'bloc-num', text: b.Modalitat === 'Quadrimestral' ? 'Lligat' : 'Desd.' }),
+        pastillaBloc(ctx, g, codi, b, editable)]));
     });
-    var botonsBlocs = el('div', { class: 'fila-bloc botons' });
     if (editable) {
-      var nou = el('button', { type: 'button', class: 'bloc-nou', text: '+ bloc' });
-      nou.addEventListener('click', function () {
-        var resta = Math.max(e.hores - e.total, 0);
-        if (quadDe(ctx, g, codi)) resta *= 2;              // quadrimestral: el doble d'hores durant mig curs
-        obreEditor(ctx, g, codi, null, resta || 1, quadDe(ctx, g, codi) ? 'Quadrimestral' : null);
-      });
-      botonsBlocs.appendChild(nou);
       var fus = blocsFusionables(ctx, g, codi);
       if (fus.length) {
         var nf = 0; fus.forEach(function (v) { nf += v.length; });
         var bf = el('button', { type: 'button', class: 'bloc-nou bloc-fusiona', text: '⇢ Fusiona ' + nf + ' blocs seguits',
           title: 'Ajunta en un sol bloc les hores seguides del mateix dia amb els mateixos docents:\n' + textFusio(fus) });
         bf.addEventListener('click', function () { fusiona(fus); });
-        botonsBlocs.appendChild(bf);
+        blocs.appendChild(el('div', { class: 'fila-bloc botons' }, [bf]));
       }
-      blocs.appendChild(botonsBlocs);
     }
-    if (!e.blocs.length && !editable) blocs.appendChild(el('span', { class: 'buit', text: 'Encara sense blocs' }));
     return el('div', { class: 'modul ' + (e.ok ? 'complet' : 'incomplet') }, [titol, blocs]);
+  }
+
+  var CASELLES_BLOCS = 4;
+  /**
+   * Reparteix els blocs propis d'un mòdul a les caselles Bloc 1…Bloc N (N = 4, o més si n'hi ha més).
+   * Els que tenen Número es queden a la seva casella; els altres (blocs antics) ocupen les lliures per ordre de creació.
+   */
+  function casellesBlocs(blocs, codi) {
+    function ordreId(b) { var m = String(b.ID || '').match(/(\d+)\s*$/); return m ? Number(m[1]) : Infinity; }
+    var propis = blocs.filter(function (b) { return String(b['Mòdul']) === String(codi); })
+      .map(function (b, i) { return { b: b, i: i }; })
+      .sort(function (x, y) { return (ordreId(x.b) - ordreId(y.b)) || x.i - y.i; }).map(function (x) { return x.b; });
+    var aliens = blocs.filter(function (b) { return String(b['Mòdul']) !== String(codi); });
+    var caselles = [], sense = [];
+    propis.forEach(function (b) {
+      var n = Math.round(num(b['Número']));
+      if (n >= 1 && !caselles[n - 1]) caselles[n - 1] = b; else sense.push(b);
+    });
+    var k = 0;
+    sense.forEach(function (b) { while (caselles[k]) k++; caselles[k] = b; });
+    for (var i = 0; i < Math.max(CASELLES_BLOCS, caselles.length); i++) if (!caselles[i]) caselles[i] = null;
+    return { caselles: caselles, aliens: aliens };
   }
 
   /** Etiqueta «1r Q ⇄ 0xxx» d'un mòdul quadrimestral i, si es pot editar, botó per marcar-lo o canviar-lo. */
@@ -778,7 +803,7 @@
     ]);
   }
 
-  function pastillaBloc(ctx, g, codi, b, editable) {
+  function pastillaBloc(ctx, g, codi, b, editable, numero) {
     var aliena = String(b['Mòdul']) !== String(codi);       // bloc d'un altre mòdul que inclou aquest (desdoblament o quadrimestral)
     var quad = b.Modalitat === 'Quadrimestral';
     var parts = [el('span', { class: 'bloc-durada', text: fmt(num(b.Durada)) + ' h' })];
@@ -811,7 +836,7 @@
     var p = el(pot ? 'button' : 'span', { class: 'bloc' + (aliena ? ' alie' : ''), type: pot ? 'button' : null,
       title: quad ? 'Franja quadrimestral: cada mòdul la fa mig curs (compta ' + fmt(num(b.Durada) / 2) + ' h per mòdul; els docents la tenen reservada tot el curs)' + (pot ? '\nClica per modificar' : '')
         : aliena ? 'Bloc de desdoblament del mòdul ' + b['Mòdul'] + ' (es modifica des d\'aquell mòdul)' : (pot ? 'Clica per modificar' : '') }, parts);
-    if (pot) p.addEventListener('click', function () { obreEditor(ctx, g, String(b['Mòdul']), b); });
+    if (pot) p.addEventListener('click', function () { obreEditor(ctx, g, String(b['Mòdul']), b, null, null, aliena ? null : numero); });
     return p;
   }
 
@@ -865,7 +890,7 @@
   }
 
   /* ================= Editor de blocs ================= */
-  function obreEditor(ctx, g, codi, b, duradaInicial, modalitatInicial) {
+  function obreEditor(ctx, g, codi, b, duradaInicial, modalitatInicial, numero) {
     tancaEditor();
     var nou = !b;
     b = b || { Grup: g, 'Mòdul': codi, Durada: duradaInicial, Modalitat: modalitatInicial || 'Sol' };
@@ -875,7 +900,7 @@
 
     var fons = el('div', { class: 'modal-fons' });
     var form = el('form', { class: 'modal', autocomplete: 'off' });
-    form.appendChild(el('h3', {}, [xip(g, (ctx.grups[g] || {}).Cicle), ' ', el('span', { text: codi + ' · ' + (m ? m.Nom : '') })]));
+    form.appendChild(el('h3', {}, [xip(g, (ctx.grups[g] || {}).Cicle), ' ', el('span', { text: (numero ? 'Bloc ' + numero + ' · ' : '') + codi + ' · ' + (m ? m.Nom : '') })]));
     var esp = especialitatsModul(m);
     if (b.Dia) form.appendChild(el('p', { class: 'ajuda', text: '🕘 Horari: ' + b.Dia + ' de ' + (b.Inici || '?') + ' a ' + (b.Final || '?') }));
     form.appendChild(el('p', { class: 'ajuda', text: 'Especialitats idònies: ' + (esp.length ? esp.join(', ') : 'cap definida') + ' · ' + fmt(num(m && m['Hores setmana'])) + ' h setmanals' }));
@@ -966,6 +991,7 @@
         'Docent 2': v2.valor, 'Espais 2': estatEd.modalitat === 'Desdoblament' || estatEd.modalitat === 'Quadrimestral' ? estatEd.espais2.join('; ') : '',
         'Mòdul 2': estatEd.modalitat === 'Desdoblament' ? selMod2.value : estatEd.modalitat === 'Quadrimestral' && quad ? quad.lligat : ''
       };
+      if (numero) bloc['Número'] = numero;                 // la casella (Bloc 1, Bloc 2…) queda guardada al bloc
       envia('desaBloc', { id: nou ? '' : b.ID, versio: nou ? '' : b['Versió'], bloc: bloc }, nou ? 'Bloc afegit' : 'Bloc desat');
     });
 
