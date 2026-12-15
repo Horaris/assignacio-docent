@@ -666,12 +666,11 @@
         : el('div', { class: 'comptador buit', 'aria-hidden': 'true' })   // manté l'alineació entre mòduls
     ]);
     var blocs = el('div', { class: 'blocs llista-blocs' });
-    // Un bloc per línia, numerat i ordenat per dia i hora (els que no tenen hora, al final)
-    var DIES_O = ['Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres'];
+    // Un bloc per línia, numerat per ordre de creació (l'ID creix amb cada bloc nou): el número no canvia
+    // quan es posa o es canvia el dia i l'hora a l'editor d'horaris.
+    function ordreId(b) { var m = String(b.ID || '').match(/(\d+)\s*$/); return m ? Number(m[1]) : Infinity; }
     var ordenats = e.blocs.map(function (b, i) { return { b: b, i: i }; }).sort(function (x, y) {
-      var dx = DIES_O.indexOf(x.b.Dia), dy = DIES_O.indexOf(y.b.Dia);
-      dx = dx < 0 ? 9 : dx; dy = dy < 0 ? 9 : dy;
-      return dx - dy || (minutsDe(x.b.Inici) || 0) - (minutsDe(y.b.Inici) || 0) || x.i - y.i;
+      return (ordreId(x.b) - ordreId(y.b)) || x.i - y.i;
     });
     ordenats.forEach(function (x, n) {
       blocs.appendChild(el('div', { class: 'fila-bloc' }, [el('span', { class: 'bloc-num', text: 'Bloc ' + (n + 1) }), pastillaBloc(ctx, g, codi, x.b, editable)]));
