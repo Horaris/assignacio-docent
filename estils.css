@@ -270,6 +270,17 @@ button.bloc-seguit { cursor: pointer; }
 .modul.dins-reptes { opacity: .7; }
 .modul.dins-reptes .modul-cap { font-size: 12.5px; }
 .modul.dins-reptes .suau { font-size: 11.5px; color: var(--suau); }
+.reptes-cont { display: block; margin-top: 6px; }
+.graella-reptes { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: 12px; }
+.graella-reptes th { font-weight: 600; color: var(--suau); font-size: 11.5px; padding: 3px 4px; }
+.graella-reptes th.franja { width: 92px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.graella-reptes td { border: 1px solid #eef1f5; padding: 3px; vertical-align: top; height: 30px; }
+.graella-reptes tr.despres-pati td, .graella-reptes tr.despres-pati th { border-top: 3px solid #e2e6ee; }
+.graella-reptes td.amb-bloc { background: #f3faf6; }
+.graella-reptes td.amb-bloc .bloc { display: flex; flex-wrap: wrap; width: 100%; margin-bottom: 3px; }
+.franja-buida { width: 100%; height: 100%; min-height: 24px; border: 1px dashed transparent; background: transparent; color: transparent; border-radius: 6px; cursor: pointer; font: inherit; }
+.graella-reptes td.buida:hover .franja-buida { border-color: #9bb3cf; color: var(--accent); }
+.reptes-safata { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .modul-codi { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; color: var(--suau); }
 .modul-nom { font-weight: 500; font-size: 13px; }
 .blocs { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }

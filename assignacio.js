@@ -716,6 +716,67 @@
     return targeta;
   }
 
+  /**
+   * Grups per reptes: els blocs es veuen com un horari (dies × franges del torn del grup).
+   * Clicant una franja buida es crea un bloc que hi comença; clicant un bloc es modifica.
+   */
+  function graellaReptes(ctx, g, e, editable) {
+    var DIES = ['Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres'], CURT = ['Dl', 'Dt', 'Dc', 'Dj', 'Dv'];
+    var franges = frangesGrup(ctx, g), propis = e.blocs.filter(function (b) { return String(b['Mòdul']) === CODI_REPTES; });
+    function fila(m) { for (var k = 0; k < franges.length; k++) if (m < franges[k].fi) return k; return franges.length; }
+    // Per a cada dia: quins blocs comencen a cada franja i quantes franges ocupen
+    var inicis = {}, ocupat = {}, safata = [];
+    propis.forEach(function (b) {
+      var d = DIES.indexOf(b.Dia), i = minutsDe(b.Inici), f = minutsDe(b.Final);
+      if (d < 0 || i == null || f == null) { safata.push(b); return; }
+      var k0 = fila(i), k1 = Math.max(k0, fila(f - 1));
+      if (k0 >= franges.length) { safata.push(b); return; }
+      var clau = d + '|' + k0;
+      (inicis[clau] = inicis[clau] || { blocs: [], fins: k0 }).blocs.push(b);
+      inicis[clau].fins = Math.max(inicis[clau].fins, Math.min(k1, franges.length - 1));
+    });
+    var taula = el('table', { class: 'graella-reptes' });
+    taula.appendChild(el('thead', {}, [el('tr', {}, [el('th', { text: '' })].concat(DIES.map(function (d) { return el('th', { text: d }); })))]));
+    var cos = el('tbody');
+    franges.forEach(function (f, k) {
+      var tr = el('tr', { class: k && f.ini > franges[k - 1].fi ? 'despres-pati' : '' }, [el('th', { class: 'franja', text: hhmm(f.ini) + '–' + hhmm(f.fi) })]);
+      DIES.forEach(function (dia, d) {
+        if (ocupat[d + '|' + k]) return;
+        var ini = inicis[d + '|' + k];
+        if (ini) {
+          for (var x = k + 1; x <= ini.fins; x++) ocupat[d + '|' + x] = true;
+          var td = el('td', { class: 'amb-bloc', rowspan: String(ini.fins - k + 1) });
+          ini.blocs.forEach(function (b) { td.appendChild(pastillaBloc(ctx, g, CODI_REPTES, b, editable, numeroDe(ctx, b))); });
+          tr.appendChild(td);
+          return;
+        }
+        var buida = el('td', { class: 'buida' });
+        if (editable) {
+          var bt = el('button', { type: 'button', class: 'franja-buida', title: 'Nou bloc el ' + dia + ' a les ' + hhmm(f.ini), text: '+' });
+          bt.addEventListener('click', function () {
+            obreEditor(ctx, g, CODI_REPTES, { Grup: g, 'Mòdul': CODI_REPTES, Durada: 2, Modalitat: 'Sol', Dia: dia, Inici: hhmm(f.ini) }, null, null, null);   // per defecte, blocs de 2 h
+          });
+          buida.appendChild(bt);
+        }
+        tr.appendChild(buida);
+      });
+      cos.appendChild(tr);
+    });
+    taula.appendChild(cos);
+    var cont = el('div', { class: 'blocs reptes-cont' }, [taula]);
+    if (safata.length || editable) {
+      var s = el('div', { class: 'reptes-safata' }, [el('span', { class: 'bloc-num', text: 'Sense dia' })]);
+      safata.forEach(function (b) { s.appendChild(pastillaBloc(ctx, g, CODI_REPTES, b, editable, numeroDe(ctx, b))); });
+      if (editable) {
+        var nou = el('button', { type: 'button', class: 'bloc-nou', text: '+ bloc sense dia' });
+        nou.addEventListener('click', function () { obreEditor(ctx, g, CODI_REPTES, null, 2, null, null); });
+        s.appendChild(nou);
+      }
+      cont.appendChild(s);
+    }
+    return cont;
+  }
+
   function hhmm(m) { return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2); }
   /** Franges de classe del grup (com a l'editor d'horaris): FP de matí o de tarda segons el torn del grup. */
   function frangesGrup(ctx, g) {
@@ -804,6 +865,7 @@
         'Hores en desdoblament o codocència: previstes / introduïdes')
         : el('div', { class: 'comptador buit', 'aria-hidden': 'true' })   // manté l'alineació entre mòduls
     ]);
+    if (codi === CODI_REPTES) return el('div', { class: 'modul reptes ' + (e.ok ? 'complet' : 'incomplet') }, [titol, graellaReptes(ctx, g, e, editable)]);
     var blocs = el('div', { class: 'blocs llista-blocs' });
     // Cada mòdul té 4 caselles fixes (Bloc 1 … Bloc 4); el cap omple les que vol. El número es guarda al bloc
     // (columna Número), així no canvia encara que s'esborri un altre bloc o se li posi dia i hora.
@@ -1142,7 +1204,7 @@
   /* ================= Editor de blocs ================= */
   function obreEditor(ctx, g, codi, b, duradaInicial, modalitatInicial, numero) {
     tancaEditor();
-    var nou = !b;
+    var nou = !b || !b.ID;                                   // un bloc sense ID és una plantilla (p. ex. amb el dia i la franja ja triats)
     b = b || { Grup: g, 'Mòdul': codi, Durada: duradaInicial, Modalitat: modalitatInicial || 'Sol' };
     var m = modulDe(ctx, g, codi), quad = quadDe(ctx, g, codi);
     var modulsGrup = ctx.mpg.filter(function (f) { return f.Grup === g; }).map(function (f) { return f['Mòdul']; });
