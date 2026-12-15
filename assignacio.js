@@ -577,10 +577,13 @@
       el('span', { class: 'modul-codi', text: codi }),
       el('span', { class: 'modul-nom', text: m ? m.Nom : '(sense nom a Mòduls)' }),
       el('span', { class: 'espai' }),
-      e.desdPrevist || e.desd ? el('span', { class: 'estat-desd ' + (e.desd === e.desdPrevist ? 'ok' : e.desd < e.desdPrevist ? 'falta' : 'no'),
-        title: 'Hores en desdoblament o codocència (assignades / previstes)', text: 'desd. ' + fmt(e.desd) + ' / ' + fmt(e.desdPrevist) + ' h' }) : null,
-      el('span', { class: 'estat-hores ' + (e.total === e.hores ? (e.senseDocent ? 'falta' : 'ok') : 'no'),
-        title: e.senseDocent ? 'Hi ha blocs sense docent' : '', text: 'Assignades ' + fmt(e.total) + ' de ' + fmt(e.hores) + ' h' })
+      comptador('Hores curriculars', 'Hores introduïdes', e.hores, e.total,
+        e.total === e.hores ? (e.senseDocent ? 'falta' : 'ok') : 'no',
+        e.senseDocent ? 'Hi ha blocs sense docent' : 'Hores del mòdul segons el currículum / hores dels blocs introduïts'),
+      e.desdPrevist || e.desd ? comptador('Hores desdoblades curriculars', 'Hores desdoblades introduïdes', e.desdPrevist, e.desd,
+        e.desd === e.desdPrevist ? 'ok' : e.desd < e.desdPrevist ? 'falta' : 'no',
+        'Hores en desdoblament o codocència: previstes / introduïdes')
+        : el('div', { class: 'comptador buit', 'aria-hidden': 'true' })   // manté l'alineació entre mòduls
     ]);
     var blocs = el('div', { class: 'blocs' });
     e.blocs.forEach(function (b) { blocs.appendChild(pastillaBloc(ctx, g, codi, b, editable)); });
@@ -594,6 +597,14 @@
     }
     if (!e.blocs.length && !editable) blocs.appendChild(el('span', { class: 'buit', text: 'Encara sense blocs' }));
     return el('div', { class: 'modul ' + (e.ok ? 'complet' : 'incomplet') }, [titol, blocs]);
+  }
+
+  /** Parella de caselles: hores de referència (currículum) i hores introduïdes, amb color d'estat. */
+  function comptador(etRef, etIntro, ref, intro, estat, title) {
+    return el('div', { class: 'comptador', title: title || '' }, [
+      el('div', { class: 'comptador-casella ref' }, [el('span', { class: 'comptador-et', text: etRef }), el('span', { class: 'comptador-val', text: fmt(ref) })]),
+      el('div', { class: 'comptador-casella intro ' + estat }, [el('span', { class: 'comptador-et', text: etIntro }), el('span', { class: 'comptador-val', text: fmt(intro) })])
+    ]);
   }
 
   function pastillaBloc(ctx, g, codi, b, editable) {

@@ -230,6 +230,17 @@ kbd { font-family: inherit; font-size: 11px; border: 1px solid var(--vora); bord
 .modul.incomplet { border-left-color: #f2b8b5; }
 .modul.complet { border-left-color: #9fd3ad; }
 .modul-cap { display: flex; align-items: center; gap: 8px; }
+.comptador { display: inline-flex; flex: none; border: 1.5px solid #333; border-radius: 4px; overflow: hidden; font-variant-numeric: tabular-nums; }
+.comptador.buit { visibility: hidden; width: 210px; border-color: transparent; }
+.comptador-casella { width: 104px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2px 4px 1px; text-align: center; line-height: 1.1; }
+.comptador-casella + .comptador-casella { border-left: 1.5px solid #333; }
+.comptador-et { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 8.5px; color: #333; min-height: 2.2em; display: flex; align-items: center; }
+.comptador-val { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 18px; font-weight: 600; color: #222; }
+.comptador-casella.ref { background: #ffe39a; }
+.comptador-casella.intro.ok { background: #9fd8ad; }
+.comptador-casella.intro.falta { background: #f6c27a; }
+.comptador-casella.intro.no { background: #e06666; }
+.comptador-casella.intro.no .comptador-val, .comptador-casella.intro.no .comptador-et { color: #fff; }
 .modul-codi { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; color: var(--suau); }
 .modul-nom { font-weight: 500; font-size: 13px; }
 .blocs { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
@@ -513,7 +524,7 @@ body.imprimint-horari .llegenda-graella { grid-template-columns: repeat(2, 1fr);
 
 .horari-titol { align-items: stretch; }
 .horari-lectives { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 6px 18px;
-  border-radius: 12px; border: 2px solid var(--verd); background: var(--verd-fons); color: var(--verd); min-width: 190px; }
+  border-radius: 12px; border: 2px solid var(--verd); background: var(--verd-fons); color: var(--verd); min-width: 210px; }
 .horari-lectives.falta { border-color: var(--taronja); background: var(--taronja-fons); color: var(--taronja); }
 .horari-lectives.passa { border-color: var(--vermell); background: var(--vermell-fons); color: var(--vermell); }
 .horari-lectives.dedicacio { border-color: #7e57c2; background: #f5f0fd; color: #4a2c86; }
