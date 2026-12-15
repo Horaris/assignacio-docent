@@ -230,17 +230,18 @@ kbd { font-family: inherit; font-size: 11px; border: 1px solid var(--vora); bord
 .modul.incomplet { border-left-color: #f2b8b5; }
 .modul.complet { border-left-color: #9fd3ad; }
 .modul-cap { display: flex; align-items: center; gap: 8px; }
-.comptador { display: inline-flex; flex: none; border: 1.5px solid #333; border-radius: 4px; overflow: hidden; font-variant-numeric: tabular-nums; }
-.comptador.buit { visibility: hidden; width: 210px; border-color: transparent; }
-.comptador-casella { width: 104px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2px 4px 1px; text-align: center; line-height: 1.1; }
-.comptador-casella + .comptador-casella { border-left: 1.5px solid #333; }
-.comptador-et { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 8.5px; color: #333; min-height: 2.2em; display: flex; align-items: center; }
-.comptador-val { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 18px; font-weight: 600; color: #222; }
-.comptador-casella.ref { background: #ffe39a; }
-.comptador-casella.intro.ok { background: #9fd8ad; }
-.comptador-casella.intro.falta { background: #f6c27a; }
-.comptador-casella.intro.no { background: #e06666; }
-.comptador-casella.intro.no .comptador-val, .comptador-casella.intro.no .comptador-et { color: #fff; }
+.comptador { display: inline-flex; flex: none; border-radius: 999px; overflow: hidden; font-size: 11.5px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; border: 1px solid var(--vora); }
+.comptador.buit { visibility: hidden; width: 294px; }
+.comptador-casella { display: inline-flex; align-items: baseline; gap: 5px; padding: 1px 9px; }
+.comptador-et { font-weight: 500; }
+.comptador-val { font-weight: 700; min-width: 3.6ch; text-align: right; }
+.comptador-casella.ref { background: #fff; color: var(--suau); }
+.comptador-casella.intro.ok { background: var(--verd-fons); color: var(--verd); }
+.comptador-casella.intro.falta { background: var(--taronja-fons); color: var(--taronja); }
+.comptador-casella.intro.no { background: var(--vermell-fons); color: var(--vermell); }
+.comptador:has(.intro.ok) { border-color: #b9dfc0; }
+.comptador:has(.intro.falta) { border-color: #ecd2a6; }
+.comptador:has(.intro.no) { border-color: #f2b8b5; }
 .modul-codi { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; color: var(--suau); }
 .modul-nom { font-weight: 500; font-size: 13px; }
 .blocs { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
