@@ -665,8 +665,18 @@
         'Hores en desdoblament o codocència: previstes / introduïdes')
         : el('div', { class: 'comptador buit', 'aria-hidden': 'true' })   // manté l'alineació entre mòduls
     ]);
-    var blocs = el('div', { class: 'blocs' });
-    e.blocs.forEach(function (b) { blocs.appendChild(pastillaBloc(ctx, g, codi, b, editable)); });
+    var blocs = el('div', { class: 'blocs llista-blocs' });
+    // Un bloc per línia, numerat i ordenat per dia i hora (els que no tenen hora, al final)
+    var DIES_O = ['Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres'];
+    var ordenats = e.blocs.map(function (b, i) { return { b: b, i: i }; }).sort(function (x, y) {
+      var dx = DIES_O.indexOf(x.b.Dia), dy = DIES_O.indexOf(y.b.Dia);
+      dx = dx < 0 ? 9 : dx; dy = dy < 0 ? 9 : dy;
+      return dx - dy || (minutsDe(x.b.Inici) || 0) - (minutsDe(y.b.Inici) || 0) || x.i - y.i;
+    });
+    ordenats.forEach(function (x, n) {
+      blocs.appendChild(el('div', { class: 'fila-bloc' }, [el('span', { class: 'bloc-num', text: 'Bloc ' + (n + 1) }), pastillaBloc(ctx, g, codi, x.b, editable)]));
+    });
+    var botonsBlocs = el('div', { class: 'fila-bloc botons' });
     if (editable) {
       var nou = el('button', { type: 'button', class: 'bloc-nou', text: '+ bloc' });
       nou.addEventListener('click', function () {
@@ -674,15 +684,16 @@
         if (quadDe(ctx, g, codi)) resta *= 2;              // quadrimestral: el doble d'hores durant mig curs
         obreEditor(ctx, g, codi, null, resta || 1, quadDe(ctx, g, codi) ? 'Quadrimestral' : null);
       });
-      blocs.appendChild(nou);
+      botonsBlocs.appendChild(nou);
       var fus = blocsFusionables(ctx, g, codi);
       if (fus.length) {
         var nf = 0; fus.forEach(function (v) { nf += v.length; });
         var bf = el('button', { type: 'button', class: 'bloc-nou bloc-fusiona', text: '⇢ Fusiona ' + nf + ' blocs seguits',
           title: 'Ajunta en un sol bloc les hores seguides del mateix dia amb els mateixos docents:\n' + textFusio(fus) });
         bf.addEventListener('click', function () { fusiona(fus); });
-        blocs.appendChild(bf);
+        botonsBlocs.appendChild(bf);
       }
+      blocs.appendChild(botonsBlocs);
     }
     if (!e.blocs.length && !editable) blocs.appendChild(el('span', { class: 'buit', text: 'Encara sense blocs' }));
     return el('div', { class: 'modul ' + (e.ok ? 'complet' : 'incomplet') }, [titol, blocs]);
