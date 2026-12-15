@@ -247,8 +247,6 @@ kbd { font-family: inherit; font-size: 11px; border: 1px solid var(--vora); bord
 .quad-etiqueta:hover { color: var(--accent); border-color: #9bb3cf; }
 .quad-etiqueta.actiu { border: 1px solid #c9b8e8; background: #f1ecfa; color: #5b3f99; font-weight: 600; }
 span.quad-etiqueta { cursor: default; }
-.modul .quad-etiqueta:not(.actiu) { opacity: 0; transition: opacity .15s; }
-.modul:hover .quad-etiqueta:not(.actiu), .quad-etiqueta:focus { opacity: 1; }
 .bloc-modalitat.quad { color: #5b3f99; font-weight: 600; }
 .bloc-quad { font-size: 10.5px; font-weight: 600; color: #5b3f99; }
 .bloc-quad.propi { text-decoration: underline; }
