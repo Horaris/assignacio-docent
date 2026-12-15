@@ -325,9 +325,12 @@
       // Quadrimestral: la franja és de tot el curs però cada mòdul la fa mig curs → compta la meitat (hores anuals)
       // Desdoblament quadrimestral: el 2n docent només hi és mig curs → les hores de desdoblament compten la meitat
       var dq = b['Desdoblament quadrimestral'] && b.Modalitat !== 'Sol' && b.Modalitat !== 'Quadrimestral';
-      var alie = String(b['Mòdul']) !== String(codi);
-      total += b.Modalitat === 'Quadrimestral' || (dq && alie) ? num(b.Durada) / 2 : num(b.Durada);
-      if (b.Modalitat !== 'Sol' && b.Modalitat !== 'Quadrimestral') desd += dq ? num(b.Durada) / 2 : num(b.Durada);
+      // Desdoblament entre dos mòduls diferents: cada meitat del grup fa un mòdul, i normalment s'intercanvien en un altre bloc.
+      // Per a cada mòdul, el bloc compta la meitat (cada alumne en fa la meitat), tant d'hores com de desdoblament.
+      var creuat = b.Modalitat === 'Desdoblament' && String(b['Mòdul 2'] || b['Mòdul']) !== String(b['Mòdul']);
+      var d = num(b.Durada), f = creuat ? 0.5 : 1;
+      total += b.Modalitat === 'Quadrimestral' ? d / 2 : d * f;
+      if (b.Modalitat !== 'Sol' && b.Modalitat !== 'Quadrimestral') desd += d * f * (dq ? 0.5 : 1);
       var propi = String(b['Mòdul']) === String(codi);
       if (propi && !b['Docent 1']) senseDocent++;
       if (b.Modalitat !== 'Sol' && !b['Docent 2']) senseDocent++;
