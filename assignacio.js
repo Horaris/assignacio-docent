@@ -324,6 +324,64 @@
     return { m: m, blocs: bl, hores: hores, total: total, desd: desd, desdPrevist: desdPrevist, senseDocent: senseDocent, noIdoni: noIdoni, ok: ok };
   }
 
+  /**
+   * Grups de blocs seguits del mateix dia que es poden fusionar en un de sol: mateix grup, mòdul, modalitat, mòdul 2,
+   * franja compartida i docents (en qualsevol ordre), amb hora, i separats com a molt per un pati (≤ 30 min, sense creuar les 15 h).
+   */
+  function blocsFusionables(ctx, grup, codi) {
+    var perClau = {};
+    ctx.blocs.forEach(function (b) {
+      if (String(b.Grup) !== String(grup) || String(b['Mòdul']) !== String(codi)) return;
+      var i = minutsDe(b.Inici), f = minutsDe(b.Final);
+      if (!b.Dia || i == null || f == null) return;
+      var k = [b.Dia, b.Modalitat || 'Sol', b.Modalitat === 'Desdoblament' ? (b['Mòdul 2'] || b['Mòdul']) : '',
+        [String(b['Docent 1'] || ''), String(b['Docent 2'] || '')].sort().join('+'), b['Franja compartida'] === true].join('|');
+      (perClau[k] = perClau[k] || []).push({ b: b, i: i, f: f });
+    });
+    var res = [];
+    Object.keys(perClau).forEach(function (k) {
+      var v = perClau[k].sort(function (x, y) { return x.i - y.i; }), c = null;
+      v.forEach(function (x) {
+        var buit = c ? x.i - c.f : -1;
+        if (c && buit >= 0 && buit <= 30 && (c.i >= 900) === (x.i >= 900)) { c.v.push(x.b); c.f = x.f; }
+        else { c = { v: [x.b], i: x.i, f: x.f }; res.push(c); }
+      });
+    });
+    return res.filter(function (c) { return c.v.length > 1; }).map(function (c) { return c.v; });
+  }
+  function textFusio(grups) {
+    var dC = { Dilluns: 'Dl', Dimarts: 'Dt', Dimecres: 'Dc', Dijous: 'Dj', Divendres: 'Dv' };
+    return grups.map(function (v) {
+      var h = 0; v.forEach(function (b) { h += num(b.Durada); });
+      return '· ' + v[0].Grup + ' ' + v[0]['Mòdul'] + ': ' + v.length + ' blocs → 1 bloc de ' + fmt(h) + ' h (' + (dC[v[0].Dia] || v[0].Dia) + ' ' + v[0].Inici + '–' + v[v.length - 1].Final + ')';
+    }).join('\n');
+  }
+  function fusiona(grups) {
+    if (!grups.length) return;
+    var n = 0; grups.forEach(function (v) { n += v.length; });
+    if (!window.confirm('Es fusionaran ' + n + ' blocs en ' + grups.length + ':\n\n' + textFusio(grups).slice(0, 1500) +
+      '\n\nEs queda el primer bloc de cada grup (amb la durada total i les aules de cada docent) i s\'esborren els altres. Es pot desfer des del Registre.\n\nVols continuar?')) return;
+    progres(true, 'Fusionant blocs…');
+    A.api('fusionaBlocs', { grups: grups.map(function (v) { return v.map(function (b) { return b.ID; }); }) }).then(function (r) {
+      progres(false);
+      var t = A.estat.pestanyes.Blocs, fora = {};
+      (r.esborrats || []).forEach(function (id) { fora[String(id)] = true; });
+      t.files = t.files.filter(function (f) { return !fora[String(f.ID)]; });
+      (r.blocs || []).forEach(function (nou) {
+        if (!nou) return;
+        var vella = t.files.filter(function (f) { return String(f.ID) === String(nou.ID); })[0];
+        A.substitueixFila('Blocs', vella || null, nou);
+      });
+      A.toast((r.esborrats || []).length + ' blocs fusionats', 'ok');
+      pinta();
+      A.refrescaDades();
+    }).catch(function (e) {
+      progres(false);
+      if (A.errorSessio(e)) return;
+      A.toast(/Acció desconeguda/.test(e.message) ? 'Cal actualitzar l\'Apps Script del full per poder fusionar blocs.' : e.message, 'error');
+    });
+  }
+
   /* ================= Permisos ================= */
   function editables() { return A.estat.departamentsEditables || []; }
   function potEditarDep(ctx, dep) {
@@ -427,7 +485,18 @@
       ordre.forEach(function (g) { vista.plegats[g] = algunObert; });
       pinta();
     });
-    var esquerra = el('div', { class: 'grups' }, [el('div', { class: 'eines-grups' }, [plega, el('span', { class: 'espai' }), filtre])]);
+    var einesFusio = null;
+    if (editable) {
+      var totsFus = [];
+      ordre.forEach(function (g) { perGrup[g].forEach(function (c) { totsFus = totsFus.concat(blocsFusionables(ctx, g, c)); }); });
+      if (totsFus.length) {
+        var nTots = 0; totsFus.forEach(function (v) { nTots += v.length; });
+        einesFusio = el('button', { type: 'button', class: 'boto boto-secundari boto-petit', text: '⇢ Fusiona tots els blocs seguits (' + nTots + ' → ' + totsFus.length + ')',
+          title: 'Hores seguides del mateix dia, mateix mòdul i mateixos docents que estan en files separades' });
+        einesFusio.addEventListener('click', function () { fusiona(totsFus); });
+      }
+    }
+    var esquerra = el('div', { class: 'grups' }, [el('div', { class: 'eines-grups' }, [plega, einesFusio, el('span', { class: 'espai' }), filtre])]);
     ordre.forEach(function (g) { esquerra.appendChild(targetaGrup(ctx, g, perGrup[g], editable)); });
     cos.appendChild(esquerra);
     cos.appendChild(resumDocents(ctx, dep));
@@ -594,6 +663,14 @@
         obreEditor(ctx, g, codi, null, resta || 1);
       });
       blocs.appendChild(nou);
+      var fus = blocsFusionables(ctx, g, codi);
+      if (fus.length) {
+        var nf = 0; fus.forEach(function (v) { nf += v.length; });
+        var bf = el('button', { type: 'button', class: 'bloc-nou bloc-fusiona', text: '⇢ Fusiona ' + nf + ' blocs seguits',
+          title: 'Ajunta en un sol bloc les hores seguides del mateix dia amb els mateixos docents:\n' + textFusio(fus) });
+        bf.addEventListener('click', function () { fusiona(fus); });
+        blocs.appendChild(bf);
+      }
     }
     if (!e.blocs.length && !editable) blocs.appendChild(el('span', { class: 'buit', text: 'Encara sense blocs' }));
     return el('div', { class: 'modul ' + (e.ok ? 'complet' : 'incomplet') }, [titol, blocs]);

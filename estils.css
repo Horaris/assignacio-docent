@@ -242,6 +242,7 @@ kbd { font-family: inherit; font-size: 11px; border: 1px solid var(--vora); bord
 .comptador:has(.intro.ok) { border-color: #b9dfc0; }
 .comptador:has(.intro.falta) { border-color: #ecd2a6; }
 .comptador:has(.intro.no) { border-color: #f2b8b5; }
+.bloc-nou.bloc-fusiona { border-style: solid; border-color: #ecd2a6; background: var(--taronja-fons); color: var(--taronja); }
 .modul-codi { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; color: var(--suau); }
 .modul-nom { font-weight: 500; font-size: 13px; }
 .blocs { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
@@ -309,7 +310,7 @@ button.bloc:hover { border-color: var(--accent); background: #f2f7fd; }
 }
 .segmentat button:disabled { color: #c3c9d2; cursor: not-allowed; background: #f7f8fa; }
 .panell-docents { overflow: hidden; }
-.eines-grups { align-items: center; }
+.eines-grups { align-items: center; gap: 8px; }
 .boto-plega { font: inherit; font-size: 13px; background: #fff; border: 1px solid var(--vora); border-radius: 7px; padding: 4px 10px; cursor: pointer; color: var(--blau); }
 .boto-plega:hover { background: #f2f7fd; }
 .progres-desa[hidden] { display: none; }

@@ -317,6 +317,96 @@ var ACCIONS = {
   },
 
   /**
+   * Fusiona blocs seguits del mateix dia (mateix grup, mòdul, modalitat i docents, encara que en ordre invers).
+   * Es queda el primer bloc (el que comença abans): durada = suma, Final = el del darrer, aules de cada docent unides;
+   * els altres s'esborren. Tot queda al registre i es pot desfer.
+   * params: { grups: [[id, id, ...], ...] }
+   */
+  fusionaBlocs: function (u, p) {
+    if (teMestre_() && estatCurs_() === 'Productiu' && !esDireccio_(u))
+      throw errorPublic_('En un curs productiu només direcció pot fusionar blocs.', 'curs_estat');
+    var grups = (p.grups || []).filter(function (g) { return g && g.length > 1; });
+    if (!grups.length) return { blocs: [], esborrats: [] };
+    var registres = [], resultat = { blocs: [], esborrats: [] };
+    var lock = LockService.getDocumentLock();
+    lock.waitLock(30000);
+    try {
+      var sh = full_('Blocs'), valors = sh.getDataRange().getValues(), cap = capcalera_(valors), iId = cap.indexOf('ID');
+      var fila = {};
+      for (var i = 1; i < valors.length; i++) fila[String(valors[i][iId])] = i;
+      function hm(x) {
+        if (x instanceof Date) return x.getHours() * 60 + x.getMinutes();
+        var m = String(x == null ? '' : x).trim().match(/^(\d{1,2})[:.h](\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+      }
+      function txtHora(x) { var v = typeof x === 'number' ? x : hm(x); return v == null ? '' : ('0' + Math.floor(v / 60)).slice(-2) + ':' + ('0' + v % 60).slice(-2); }
+      function espais(x) { return String(x == null ? '' : x).split(/[;,]/).map(net).filter(Boolean); }
+      var plans = [], esborrar = [];
+      // 1. Validar-ho tot abans d'escriure
+      grups.forEach(function (ids) {
+        var bl = ids.map(function (id) {
+          var r = fila[String(id)];
+          if (r === undefined) throw errorPublic_('El bloc ' + id + ' ja no existeix. Torna a carregar les dades.', 'no_trobat');
+          var o = filaObjecte_(cap, valors[r]); o._r = r; return o;
+        });
+        bl.sort(function (a, b) { return hm(a.Inici) - hm(b.Inici); });
+        var b0 = bl[0];
+        comprovaEdicioBloc_(u, b0.Grup, b0['Mòdul']);
+        var clau = function (b) { return [b.Grup, b['Mòdul'], b.Modalitat || 'Sol', b.Dia, b.Modalitat === 'Desdoblament' ? (b['Mòdul 2'] || b['Mòdul']) : '',
+          [String(b['Docent 1'] || ''), String(b['Docent 2'] || '')].sort().join('+'), b['Franja compartida'] === true].join('|'); };
+        var durada = 0, ini = hm(b0.Inici), fi = null, perDocent = {};
+        bl.forEach(function (b, k) {
+          if (clau(b) !== clau(b0)) throw errorPublic_('Els blocs ' + ids.join(', ') + ' no són iguals (grup, mòdul, modalitat, dia o docents): no es poden fusionar.', 'valor');
+          if (hm(b.Inici) == null || hm(b.Final) == null) throw errorPublic_('El bloc ' + b.ID + ' no té hora: no es pot fusionar.', 'valor');
+          if (k > 0) {
+            var buit = hm(b.Inici) - fi;
+            if (buit < 0 || buit > 30) throw errorPublic_('Els blocs ' + ids.join(', ') + ' no són seguits.', 'valor');
+          }
+          fi = hm(b.Final);
+          durada += Number(String(b.Durada).replace(',', '.')) || 0;
+          [['Docent 1', 'Espais 1'], ['Docent 2', 'Espais 2']].forEach(function (x) {
+            var d = String(b[x[0]] || ''), l = perDocent[d] = perDocent[d] || [];
+            espais(b[x[1]]).forEach(function (e) { if (l.indexOf(e) < 0) l.push(e); });
+          });
+        });
+        var nou = { Durada: durada, Final: txtHora(fi), 'Espais 1': (perDocent[String(b0['Docent 1'] || '')] || []).join('; ') };
+        if ((b0.Modalitat || 'Sol') === 'Desdoblament') nou['Espais 2'] = (perDocent[String(b0['Docent 2'] || '')] || []).join('; ');
+        if (bl.some(function (b) { return b.Fix === true; })) nou.Fix = true;
+        plans.push({ b0: b0, nou: nou, resta: bl.slice(1) });
+        bl.slice(1).forEach(function (b) { esborrar.push(b); });
+      });
+      // 2. Escriure el bloc que queda
+      plans.forEach(function (pl) {
+        var r = pl.b0._r, dif = {};
+        Object.keys(pl.nou).forEach(function (k) {
+          var j = cap.indexOf(k); if (j < 0) return;
+          var v = pl.nou[k];
+          if (iguals_(valors[r][j], v)) return;
+          var rg = sh.getRange(r + 1, j + 1);
+          if (k === 'Final' || k === 'Espais 1' || k === 'Espais 2') rg.setNumberFormat('@');
+          rg.setValue(v);
+          dif[k] = [valors[r][j], v];
+        });
+        marcaControl_(sh, cap, r + 1, u, (Number(pl.b0['Versió']) || 0) + 1);
+        registres.push([u, 'Blocs fusionats', 'Blocs', pl.b0.ID, resumBloc_(pl.b0) + ' · ' + pl.b0.Dia + ' ' + txtHora(pl.b0.Inici),
+          'Fusionat amb ' + pl.resta.map(function (b) { return b.ID; }).join(', ') + ' · ' + pl.nou.Durada + 'h fins a ' + pl.nou.Final, desferCel_('Blocs', pl.b0.ID, dif)]);
+      });
+      // 3. Esborrar la resta (de baix a dalt perquè no es moguin les files)
+      esborrar.sort(function (a, b) { return b._r - a._r; }).forEach(function (b) {
+        sh.deleteRow(b._r + 1);
+        var copia = {}; Object.keys(b).forEach(function (k) { if (k !== '_r') copia[k] = b[k]; });
+        registres.push([u, 'Bloc esborrat (fusionat)', 'Blocs', b.ID, resumBloc_(b), '', desferFila_('Blocs', b.ID, copia)]);
+        resultat.esborrats.push(String(b.ID));
+      });
+      SpreadsheetApp.flush();
+      plans.forEach(function (pl) { resultat.blocs.push(llegirFilaPerId_('Blocs', pl.b0.ID)); });
+    } finally {
+      lock.releaseLock();
+      registres.forEach(function (x) { registrar_.apply(null, x); });
+    }
+    return resultat;
+  },
+
+  /**
    * Fase 2 · Publicar al professorat (cap del departament, equip directiu, administrador)
    * i bloquejar l'edició (només administrador).
    * params: { departament, publicat?: bool, bloquejat?: bool }
@@ -892,7 +982,7 @@ var ACCIONS = {
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
 /** Versió del codi del servidor: l'app l'ensenya per saber si l'Apps Script publicat és l'últim. */
-var VERSIO_API = '2026-12-14';
+var VERSIO_API = '2026-12-15';
 
 var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-' };
 
