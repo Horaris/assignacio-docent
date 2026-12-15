@@ -679,7 +679,11 @@
     slots.caselles.forEach(function (b, k) {
       var n = k + 1, cont;
       if (b) cont = pastillaBloc(ctx, g, codi, b, editable, n);
-      else if (editable) {
+      else if (editable && slots.caselles.indexOf(null) < k) {
+        // Només es pot omplir la primera casella buida: el Bloc 3 no es pot posar si el 1 i el 2 no estan plens
+        cont = el('button', { type: 'button', class: 'bloc-nou bloc-buit', disabled: 'disabled', text: '+ bloc',
+          title: 'Omple primer el Bloc ' + (slots.caselles.indexOf(null) + 1) });
+      } else if (editable) {
         cont = el('button', { type: 'button', class: 'bloc-nou bloc-buit', text: '+ bloc' });
         cont.addEventListener('click', function () {
           var resta = Math.max(e.hores - e.total, 0);
