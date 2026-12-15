@@ -263,6 +263,8 @@ button.bloc-seguit { cursor: pointer; }
 .bloc-seguit.buit { background: transparent; border-style: dashed; border-color: var(--vora); color: var(--molt-suau); font-weight: 500; }
 .bloc-seguit.buit:hover { color: #8a5a00; border-color: #ecd2a6; }
 .seguit-sel { font: inherit; font-size: 12px; max-width: 420px; }
+.xips-periodes { display: inline-flex; gap: 4px; margin-right: 6px; }
+.quad-etiqueta.periode { border-color: #b7d3ee; background: var(--blau-clar); color: var(--blau); }
 .modul-codi { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; color: var(--suau); }
 .modul-nom { font-weight: 500; font-size: 13px; }
 .blocs { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }

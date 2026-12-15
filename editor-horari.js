@@ -33,6 +33,16 @@
   function bloc(id) { var o = original(id); return o ? ef(o) : null; }
   function teHora(b) { return DIES.indexOf(b.Dia) >= 0 && minuts(b.Inici) != null && minuts(b.Final) != null; }
   function docents(b) { return [b['Docent 1'], b['Docent 2']].map(function (x) { return String(x || ''); }).filter(function (x, i, v) { return x && v.indexOf(x) === i; }); }
+  var CACHE_PER = null;
+  function periodeDe(b) {
+    var t = A.estat.pestanyes['Mòduls per grup'], llista = t ? t.files : null;
+    if (!CACHE_PER || CACHE_PER.files !== llista) {
+      var m = {};
+      files('Mòduls per grup').forEach(function (f) { if (f['Període']) m[f.Grup + '|' + f['Mòdul']] = String(f['Període']); });
+      CACHE_PER = { files: llista, m: m };
+    }
+    return CACHE_PER.m[b.Grup + '|' + b['Mòdul']] || '';
+  }
   function duesParts(b) { return b.Modalitat === 'Desdoblament' || b.Modalitat === 'Quadrimestral'; }
   function espaisDe(b) { return llista(b['Espais 1']).concat(duesParts(b) ? llista(b['Espais 2']) : []).filter(function (x, i, v) { return v.indexOf(x) === i; }); }
   function nCanvis() { return Object.keys(E.esborrany).length + Object.keys(E.ses).length + Object.keys(E.dis).length; }
@@ -180,6 +190,9 @@
       if (String(o.ID) === String(b.ID) || !teHora(o) || o.Dia !== pos.Dia || !solapa(o, pos.ini, pos.fi)) return;
       var compartida = b['Franja compartida'] === true && o['Franja compartida'] === true;
       if (compartida) return;
+      // Mòduls de períodes diferents del mateix grup (CEFA…): fan servir les mateixes franges, un període darrere l'altre
+      var pb = periodeDe(b), po = periodeDe(o);
+      if (pb && po && pb !== po && String(o.Grup) === String(b.Grup)) return;
       var comuns = docents(o).filter(function (a) { return docB.indexOf(a) >= 0; });
       var aulesO = espaisDe(o).slice().sort().join(';');
       // Mateix docent, mateix mòdul i mateixa aula alhora = grups junts (agrupament): no és cap conflicte

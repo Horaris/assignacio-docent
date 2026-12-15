@@ -330,6 +330,10 @@ var ACCIONS = {
     if (teMestre_() && estatCurs_() === 'Productiu' && !esDireccio_(u))
       throw errorPublic_('En un curs productiu només direcció pot canviar si un mòdul és quadrimestral.', 'curs_estat');
     var grup = net(p.grup), modul = net(p.modul), q = net(p.quadrimestre), lligat = net(p.lligat);
+    // Període (CEFA i semblants): mòduls que es fan un darrere l'altre a les mateixes franges (P1, P2…). Exclou el quadrimestral.
+    var periode = p.periode === undefined ? null : net(p.periode);
+    if (periode && LLISTES['Període'].indexOf(periode) < 0) throw errorPublic_('Període no vàlid: ' + periode, 'valor');
+    if (periode) { q = ''; lligat = ''; }
     if (q && LLISTES['Quadrimestre'].indexOf(q) < 0) throw errorPublic_('Quadrimestre no vàlid: ' + q, 'valor');
     if (!q) lligat = '';
     if (q && !lligat) throw errorPublic_('Tria amb quin mòdul va lligat (el que fa l\'altre quadrimestre).', 'valor');
@@ -341,7 +345,7 @@ var ACCIONS = {
     try {
       var sh = full_('Mòduls per grup');
       var cap = capcalera_(sh.getRange(1, 1, 1, sh.getLastColumn()).getValues());
-      ['Quadrimestre', 'Lligat amb'].forEach(function (nom) {
+      ['Quadrimestre', 'Lligat amb'].concat(periode !== null ? ['Període'] : []).forEach(function (nom) {
         if (cap.indexOf(nom) >= 0) return;
         var abans = cap.indexOf('Darrera modificació'), j;
         if (abans >= 0) { sh.insertColumnBefore(abans + 1); j = abans; } else j = cap.length;
@@ -350,7 +354,7 @@ var ACCIONS = {
         cap = capcalera_(sh.getRange(1, 1, 1, sh.getLastColumn()).getValues());
       });
       var valors = sh.getDataRange().getValues(), jG = cap.indexOf('Grup'), jM = cap.indexOf('Mòdul'), jA = cap.indexOf('Actiu');
-      var jQ = cap.indexOf('Quadrimestre'), jL = cap.indexOf('Lligat amb'), fila = {};
+      var jQ = cap.indexOf('Quadrimestre'), jL = cap.indexOf('Lligat amb'), jP = cap.indexOf('Període'), fila = {};
       for (var i = 1; i < valors.length; i++) {
         if (String(valors[i][jG]) !== grup || valors[i][jA] === false) continue;
         fila[String(valors[i][jM])] = i;
@@ -373,11 +377,13 @@ var ACCIONS = {
         var r = fila[m], c = canvis[m], dif = {};
         if (String(valors[r][jQ] || '') !== c[0]) { sh.getRange(r + 1, jQ + 1).setValue(c[0]); dif['Quadrimestre'] = [valors[r][jQ], c[0]]; }
         if (String(valors[r][jL] || '') !== c[1]) { sh.getRange(r + 1, jL + 1).setValue(c[1]); dif['Lligat amb'] = [valors[r][jL], c[1]]; }
+        if (m === modul && periode !== null && jP >= 0 && String(valors[r][jP] || '') !== periode) { sh.getRange(r + 1, jP + 1).setValue(periode); dif['Període'] = [valors[r][jP], periode]; }
         if (!Object.keys(dif).length) return;
         var obj = filaObjecte_(cap, valors[r]);
         marcaControl_(sh, cap, r + 1, u, (Number(obj['Versió']) || 0) + 1);
-        registres.push([u, 'Mòdul quadrimestral', 'Mòduls per grup', obj.ID, grup + ' ' + m + ': ' + (valors[r][jQ] || 'anual') + (valors[r][jL] ? ' amb ' + valors[r][jL] : ''),
-          grup + ' ' + m + ': ' + (c[0] || 'anual') + (c[1] ? ' amb ' + c[1] : ''), desferCel_('Mòduls per grup', obj.ID, dif)]);
+        var pAbans = jP >= 0 && valors[r][jP] ? ' · ' + valors[r][jP] : '', pDespres = m === modul && periode ? ' · ' + periode : (m === modul && periode !== null ? '' : pAbans);
+        registres.push([u, 'Organització del mòdul', 'Mòduls per grup', obj.ID, grup + ' ' + m + ': ' + (valors[r][jQ] || 'anual') + (valors[r][jL] ? ' amb ' + valors[r][jL] : '') + pAbans,
+          grup + ' ' + m + ': ' + (c[0] || 'anual') + (c[1] ? ' amb ' + c[1] : '') + pDespres, desferCel_('Mòduls per grup', obj.ID, dif)]);
       });
       SpreadsheetApp.flush();
     } finally {
@@ -1054,7 +1060,7 @@ var ACCIONS = {
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
 /** Versió del codi del servidor: l'app l'ensenya per saber si l'Apps Script publicat és l'últim. */
-var VERSIO_API = '2026-12-15d';
+var VERSIO_API = '2026-12-15e';
 
 var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-' };
 

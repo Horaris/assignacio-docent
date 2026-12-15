@@ -34,6 +34,7 @@ var LLISTES = {
   'Situació': ['D', 'CS', 'I', 'L', 'PP'],
   'Modalitat': ['Sol', 'Desdoblament', 'Codocència', 'Quadrimestral'],
   'Quadrimestre': ['1r', '2n'],
+  'Període': ['P1', 'P2', 'P3', 'P4', 'P5', 'P6'],
   'Tipus d\'espai': ['Taller', 'Aula de teoria', 'Laboratori', 'Altres'],
   'Rol': ['Administrador', 'Equip directiu', 'Coordinació', 'Cap de departament'],
   'Torn': ['Matí', 'Tarda'],
@@ -111,7 +112,8 @@ var ESQUEMA = {
     { nom: 'Mòdul', tipus: 'text', ref: 'Mòduls', refCol: 'Mòdul', refAlt: ['Matèries ESO', 'Matèries Batxillerat'] },
     { nom: 'Departament', tipus: 'text', ref: 'Departaments' },
     { nom: 'Quadrimestre', tipus: 'text', llista: 'Quadrimestre' },      // mòdul quadrimestral: 1r o 2n (buit = anual)
-    { nom: 'Lligat amb', tipus: 'text' }                                  // mòdul del mateix grup que fa l'altre quadrimestre
+    { nom: 'Lligat amb', tipus: 'text' },                                 // mòdul del mateix grup que fa l'altre quadrimestre
+    { nom: 'Període', tipus: 'text', llista: 'Període' }                  // P1, P2…: mòduls que es fan un darrere l'altre a les mateixes franges (CEFA)
   ]},
   'Professorat': { comunes: true, cols: [
     { nom: 'Acrònim', tipus: 'text' },
