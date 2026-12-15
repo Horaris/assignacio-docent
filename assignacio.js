@@ -315,7 +315,7 @@
     return v.length ? millor[v.length - 1] : 0;
   }
 
-  var CODI_REPTES = 'REPTES';
+  var CODI_REPTES = 'REPTES', AULA_REPTES = 'A104';      // aula per defecte dels blocs de reptes (es pot canviar a cada bloc)
   function perReptes(ctx, grup) { var g = ctx.grups[grup]; return !!(g && g['Per reptes'] === true); }
   function modulDe(ctx, grup, codi) {
     var g = ctx.grups[grup];
@@ -754,7 +754,7 @@
         if (editable) {
           var bt = el('button', { type: 'button', class: 'franja-buida', title: 'Nou bloc el ' + dia + ' a les ' + hhmm(f.ini), text: '+' });
           bt.addEventListener('click', function () {
-            obreEditor(ctx, g, CODI_REPTES, { Grup: g, 'Mòdul': CODI_REPTES, Durada: 2, Modalitat: 'Sol', Dia: dia, Inici: hhmm(f.ini) }, null, null, null);   // per defecte, blocs de 2 h
+            obreEditor(ctx, g, CODI_REPTES, { Grup: g, 'Mòdul': CODI_REPTES, Durada: 2, Modalitat: 'Sol', Dia: dia, Inici: hhmm(f.ini), 'Espais 1': AULA_REPTES }, null, null, null);   // per defecte, blocs de 2 h a l'A104
           });
           buida.appendChild(bt);
         }
@@ -769,7 +769,7 @@
       safata.forEach(function (b) { s.appendChild(pastillaBloc(ctx, g, CODI_REPTES, b, editable, numeroDe(ctx, b))); });
       if (editable) {
         var nou = el('button', { type: 'button', class: 'bloc-nou', text: '+ bloc sense dia' });
-        nou.addEventListener('click', function () { obreEditor(ctx, g, CODI_REPTES, null, 2, null, null); });
+        nou.addEventListener('click', function () { obreEditor(ctx, g, CODI_REPTES, { Grup: g, 'Mòdul': CODI_REPTES, Durada: 2, Modalitat: 'Sol', 'Espais 1': AULA_REPTES }, null, null, null); });
         s.appendChild(nou);
       }
       cont.appendChild(s);
@@ -1260,7 +1260,9 @@
       bt.addEventListener('click', function () { estatEd.modalitat = mo; actualitza(); });
       mods.appendChild(bt);
     });
-    form.appendChild(camp('Modalitat', mods));
+    var campMods = camp('Modalitat', mods);
+    form.appendChild(campMods);
+    if (String(codi) === CODI_REPTES && (b.Modalitat || 'Sol') === 'Sol') campMods.hidden = true;   // reptes: només docent i aula
     var selDQ = el('select', {}, [['', 'Tot el curs'], ['1r', 'Només el 1r quadrimestre'], ['2n', 'Només el 2n quadrimestre']].map(function (x) { return el('option', { value: x[0], text: x[1] }); }));
     selDQ.value = String(b['Desdoblament quadrimestral'] || '');
     var campDQ = camp('El 2n docent hi és', selDQ);
