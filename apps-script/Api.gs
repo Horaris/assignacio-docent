@@ -254,6 +254,7 @@ var ACCIONS = {
       var sh = full_('Blocs');
       if (p.bloc && 'Número' in p.bloc) asseguraColumna_(sh, 'Número', 'General');
       if (p.bloc && p.bloc['Desdoblament quadrimestral']) asseguraColumna_(sh, 'Desdoblament quadrimestral', '@');
+      if (p.bloc && p.bloc['Va després de']) asseguraColumna_(sh, 'Va després de', '@');
       var valors = sh.getDataRange().getValues(), cap = capcalera_(valors), iId = cap.indexOf('ID');
       var r = -1, actual = null;
       if (p.id) {
@@ -266,6 +267,7 @@ var ACCIONS = {
           throw conflicte_(actual, 'aquest bloc');
       }
       var b = validaBloc_(p.bloc || {});
+      if (b['Va després de']) comprovaSeguit_(valors, cap, p.id || '', b);
       comprovaEdicioBloc_(u, b.Grup, b['Mòdul']);
       var fila = {};
       Object.keys(b).forEach(function (k) { fila[k] = b[k]; });
@@ -1052,7 +1054,7 @@ var ACCIONS = {
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
 /** Versió del codi del servidor: l'app l'ensenya per saber si l'Apps Script publicat és l'últim. */
-var VERSIO_API = '2026-12-15c';
+var VERSIO_API = '2026-12-15d';
 
 var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-' };
 
@@ -1354,6 +1356,21 @@ function comprovaEdicioBloc_(u, grup, modul) {
   return dep;
 }
 
+/** «Va després de»: el bloc anterior ha d'existir, ser del mateix grup i no fer cap cercle. */
+function comprovaSeguit_(valors, cap, id, b) {
+  var iId = cap.indexOf('ID'), iG = cap.indexOf('Grup'), iS = cap.indexOf('Va després de'), per = {};
+  for (var i = 1; i < valors.length; i++) per[String(valors[i][iId])] = valors[i];
+  var ant = per[String(b['Va després de'])];
+  if (!ant) throw errorPublic_('El bloc ' + b['Va després de'] + ' (el que ha d\'anar abans) no existeix.', 'valor');
+  if (String(ant[iG]) !== String(b.Grup)) throw errorPublic_('El bloc que va abans ha de ser del mateix grup (' + b.Grup + ').', 'valor');
+  if (id && String(b['Va després de']) === String(id)) throw errorPublic_('Un bloc no pot anar després d\'ell mateix.', 'valor');
+  var x = String(b['Va després de']), vist = {};
+  while (x && iS >= 0 && per[x] && !vist[x]) {
+    if (id && x === String(id)) throw errorPublic_('Aquest encadenament faria un cercle (A després de B i B després de A).', 'valor');
+    vist[x] = true; x = String(per[x][iS] || '');
+  }
+}
+
 /** Crea una columna (abans de les de control) si encara no hi és. */
 function asseguraColumna_(sh, nom, format) {
   var cap = capcalera_(sh.getRange(1, 1, 1, sh.getLastColumn()).getValues());
@@ -1415,6 +1432,7 @@ function validaBloc_(b) {
     if (dq && LLISTES['Quadrimestre'].indexOf(dq) < 0) throw errorPublic_('Quadrimestre de desdoblament no vàlid: ' + dq, 'valor');
     out['Desdoblament quadrimestral'] = modalitat === 'Desdoblament' || modalitat === 'Codocència' ? dq : '';
   }
+  if ('Va després de' in b) out['Va després de'] = net(b['Va després de']);
   if ('Número' in b) {
     var nb = b['Número'] === '' || b['Número'] == null ? '' : Number(b['Número']);
     if (nb !== '' && !(nb >= 1 && nb <= 99 && Math.round(nb) === nb)) throw errorPublic_('Número de bloc no vàlid: ' + b['Número'], 'valor');

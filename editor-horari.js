@@ -218,6 +218,19 @@
       res.push({ tipus: 'pedagogia', gravetat: 'baixa', text: seguit ? b['Mòdul'] + ' queda enganxat a una altra sessió del mateix mòdul (es podrien unir en un sol bloc)'
         : b['Mòdul'] + ' ja té una altra sessió amb ' + b.Grup + ' el mateix dia' });
     }
+    // Blocs encadenats («Va després de»): han d'anar seguits, en aquest ordre (el pati, ≤ 30 min, no trenca)
+    function seguits(primer, pIni, pFi, segon, sIni) {      // segon comença just després de primer?
+      var buit = sIni - pFi;
+      return buit >= 0 && buit <= 30 && (pIni >= 15 * 60) === (sIni >= 15 * 60);
+    }
+    var ant = b['Va després de'] ? bloc(b['Va després de']) : null;
+    if (ant && teHora(ant) && !(ant.Dia === pos.Dia && seguits(ant, minuts(ant.Inici), minuts(ant.Final), b, pos.ini)))
+      res.push({ tipus: 'seguit', gravetat: 'mitjana', bloc: ant, text: b['Mòdul'] + ' ha d\'anar just després de ' + descBloc(ant) });
+    blocs().forEach(function (o) {
+      if (String(o['Va després de'] || '') !== String(b.ID) || !teHora(o)) return;
+      if (!(o.Dia === pos.Dia && seguits(b, pos.ini, pos.fi, o, minuts(o.Inici))))
+        res.push({ tipus: 'seguit', gravetat: 'mitjana', bloc: o, text: descBloc(o) + ' ha d\'anar just després d\'aquest bloc (' + b['Mòdul'] + ')' });
+    });
     docB.forEach(function (a) {
       var h = 0;
       blocs().forEach(function (o) { if (String(o.ID) !== String(b.ID) && teHora(o) && o.Dia === pos.Dia && docents(o).indexOf(a) >= 0) h += num(o.Durada); });
@@ -478,7 +491,7 @@
   /** Pitjor gravetat per dimensió: D = docent(s), G = grup (alumnat), A = aula. */
   function perDimensio(cf) {
     var r = { D: 'ok', G: 'ok', A: 'ok' };
-    var dim = { docent: 'D', sessio: 'D', carrega: 'D', 'des-D': 'D', grup: 'G', torn: 'G', pedagogia: 'G', 'des-G': 'G', aula: 'A', 'des-A': 'A' };
+    var dim = { docent: 'D', sessio: 'D', carrega: 'D', 'des-D': 'D', grup: 'G', torn: 'G', pedagogia: 'G', seguit: 'G', 'des-G': 'G', aula: 'A', 'des-A': 'A' };
     cf.forEach(function (z) { var d = dim[z.tipus]; if (d && ORDRE_G[z.gravetat] > ORDRE_G[r[d]]) r[d] = z.gravetat; });
     return r;
   }

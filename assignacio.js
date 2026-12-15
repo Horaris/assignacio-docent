@@ -729,6 +729,15 @@
     return { caselles: caselles, aliens: aliens };
   }
 
+  /** Número de casella (Bloc 1, Bloc 2…) d'un bloc dins del seu mòdul. */
+  function numeroDe(ctx, b) {
+    var c = casellesBlocs(blocsDelModul(ctx, b.Grup, b['Mòdul']), b['Mòdul']).caselles;
+    for (var i = 0; i < c.length; i++) if (c[i] && String(c[i].ID) === String(b.ID)) return i + 1;
+    return null;
+  }
+  function nomBlocCurt(ctx, b) { var n = numeroDe(ctx, b); return b['Mòdul'] + (n ? ' · B' + n : ''); }
+  function blocPerId(ctx, id) { return id ? ctx.blocs.filter(function (x) { return String(x.ID) === String(id); })[0] || null : null; }
+
   /** Etiqueta «1r Q ⇄ 0xxx» d'un mòdul quadrimestral i, si es pot editar, botó per marcar-lo o canviar-lo. */
   function etiquetaQuad(ctx, g, codi, editable) {
     var q = quadDe(ctx, g, codi);
@@ -839,6 +848,12 @@
         if (b['Espais 2']) parts.push(el('span', { class: 'bloc-espai', text: b['Espais 2'] }));
       }
     }
+    // Blocs encadenats (han d'anar seguits a l'horari, en aquest ordre)
+    var ant = blocPerId(ctx, b['Va després de']);
+    if (ant) parts.push(el('span', { class: 'bloc-seguit', title: 'Ha d\'anar just després de ' + nomBlocCurt(ctx, ant) + ' (el pati no trenca)', text: '↳ després de ' + nomBlocCurt(ctx, ant) }));
+    ctx.blocs.forEach(function (x) {
+      if (String(x['Va després de'] || '') === String(b.ID)) parts.push(el('span', { class: 'bloc-seguit', title: nomBlocCurt(ctx, x) + ' ha d\'anar just després d\'aquest bloc', text: '→ ' + nomBlocCurt(ctx, x) }));
+    });
     // Un bloc quadrimestral es pot modificar des de qualsevol dels dos mòduls (el servidor comprova el permís)
     var pot = editable && (!aliena || quad);
     var p = el(pot ? 'button' : 'span', { class: 'bloc' + (aliena ? ' alie' : ''), type: pot ? 'button' : null,
@@ -935,6 +950,19 @@
     selDQ.value = String(b['Desdoblament quadrimestral'] || '');
     var campDQ = camp('El 2n docent hi és', selDQ);
     form.appendChild(campDQ);
+    // Va just després d'un altre bloc del grup (encadenats: l'editor d'horaris avisa si no queden seguits)
+    var selSeg = el('select', {}, [el('option', { value: '', text: '— cap (no va lligat a cap altre bloc) —' })]);
+    ctx.blocs.filter(function (x) { return String(x.Grup) === String(g) && (nou || String(x.ID) !== String(b.ID)); })
+      .map(function (x) { return { x: x, n: numeroDe(ctx, x) || 99 }; })
+      .sort(function (p1, p2) { return String(p1.x['Mòdul']).localeCompare(String(p2.x['Mòdul'])) || p1.n - p2.n; })
+      .forEach(function (o) {
+        var x = o.x, mm = modulDe(ctx, g, x['Mòdul']);
+        selSeg.appendChild(el('option', { value: x.ID, text: nomBlocCurt(ctx, x) + ' · ' + fmt(num(x.Durada)) + ' h · ' + [x['Docent 1'], x['Docent 2']].filter(Boolean).join(' + ')
+          + (mm ? ' · ' + mm.Nom : '') }));
+      });
+    selSeg.value = String(b['Va després de'] || '');
+    if (b['Va després de'] && selSeg.value !== String(b['Va després de'])) selSeg.value = '';
+    form.appendChild(camp('Va just després de', selSeg));
 
     var d1 = campDocent(ctx, g, function () { return codi; }, b['Docent 1']);
     var e1 = campEspais(estatEd, 'espais1');
@@ -1006,6 +1034,7 @@
         'Mòdul 2': estatEd.modalitat === 'Desdoblament' ? selMod2.value : estatEd.modalitat === 'Quadrimestral' && quad ? quad.lligat : ''
       };
       if (numero) bloc['Número'] = numero;
+      if (selSeg.value || b['Va després de']) bloc['Va després de'] = selSeg.value;
       if (estatEd.modalitat === 'Desdoblament' || estatEd.modalitat === 'Codocència') bloc['Desdoblament quadrimestral'] = selDQ.value;
       else if (b['Desdoblament quadrimestral']) bloc['Desdoblament quadrimestral'] = '';                 // la casella (Bloc 1, Bloc 2…) queda guardada al bloc
       envia('desaBloc', { id: nou ? '' : b.ID, versio: nou ? '' : b['Versió'], bloc: bloc }, nou ? 'Bloc afegit' : 'Bloc desat');
