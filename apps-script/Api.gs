@@ -317,6 +317,72 @@ var ACCIONS = {
   },
 
   /**
+   * Mòdul quadrimestral: marca el quadrimestre (1r / 2n) d'un mòdul d'un grup i el mòdul amb què va lligat
+   * (que fa l'altre quadrimestre a la mateixa franja). La parella es manté sempre simètrica.
+   * params: { grup, modul, quadrimestre: '1r' | '2n' | '' (anual), lligat: codi del mòdul | '' }
+   */
+  desaQuadrimestral: function (u, p) {
+    if (teMestre_() && estatCurs_() === 'Productiu' && !esDireccio_(u))
+      throw errorPublic_('En un curs productiu només direcció pot canviar si un mòdul és quadrimestral.', 'curs_estat');
+    var grup = net(p.grup), modul = net(p.modul), q = net(p.quadrimestre), lligat = net(p.lligat);
+    if (q && LLISTES['Quadrimestre'].indexOf(q) < 0) throw errorPublic_('Quadrimestre no vàlid: ' + q, 'valor');
+    if (!q) lligat = '';
+    if (q && !lligat) throw errorPublic_('Tria amb quin mòdul va lligat (el que fa l\'altre quadrimestre).', 'valor');
+    if (lligat && lligat === modul) throw errorPublic_('Un mòdul no pot anar lligat amb ell mateix.', 'valor');
+    comprovaEdicioBloc_(u, grup, modul);
+    var registres = [];
+    var lock = LockService.getDocumentLock();
+    lock.waitLock(20000);
+    try {
+      var sh = full_('Mòduls per grup');
+      var cap = capcalera_(sh.getRange(1, 1, 1, sh.getLastColumn()).getValues());
+      ['Quadrimestre', 'Lligat amb'].forEach(function (nom) {
+        if (cap.indexOf(nom) >= 0) return;
+        var abans = cap.indexOf('Darrera modificació'), j;
+        if (abans >= 0) { sh.insertColumnBefore(abans + 1); j = abans; } else j = cap.length;
+        sh.getRange(1, j + 1).setValue(nom).setFontWeight('bold');
+        if (sh.getMaxRows() > 1) sh.getRange(2, j + 1, sh.getMaxRows() - 1, 1).setNumberFormat('@').clearDataValidations();
+        cap = capcalera_(sh.getRange(1, 1, 1, sh.getLastColumn()).getValues());
+      });
+      var valors = sh.getDataRange().getValues(), jG = cap.indexOf('Grup'), jM = cap.indexOf('Mòdul'), jA = cap.indexOf('Actiu');
+      var jQ = cap.indexOf('Quadrimestre'), jL = cap.indexOf('Lligat amb'), fila = {};
+      for (var i = 1; i < valors.length; i++) {
+        if (String(valors[i][jG]) !== grup || valors[i][jA] === false) continue;
+        fila[String(valors[i][jM])] = i;
+      }
+      if (fila[modul] === undefined) throw errorPublic_('El mòdul ' + modul + ' no és del grup ' + grup + '.', 'valor');
+      if (lligat && fila[lligat] === undefined) throw errorPublic_('El mòdul ' + lligat + ' no és del grup ' + grup + '.', 'valor');
+      var canvis = {};                                              // mòdul → [quadrimestre, lligat]
+      function posa(m, qq, ll) { canvis[m] = [qq, ll]; }
+      function vellLligat(m) { var r = fila[m]; return r === undefined ? '' : String(valors[r][jL] || ''); }
+      // Desfer els lligams antics que ja no valen
+      var antic = vellLligat(modul);
+      if (antic && antic !== lligat && fila[antic] !== undefined && vellLligat(antic) === modul) posa(antic, '', '');
+      if (lligat) {
+        var anticParella = vellLligat(lligat);
+        if (anticParella && anticParella !== modul && fila[anticParella] !== undefined && vellLligat(anticParella) === lligat) posa(anticParella, '', '');
+        posa(lligat, q === '1r' ? '2n' : '1r', modul);
+      }
+      posa(modul, q, lligat);
+      Object.keys(canvis).forEach(function (m) {
+        var r = fila[m], c = canvis[m], dif = {};
+        if (String(valors[r][jQ] || '') !== c[0]) { sh.getRange(r + 1, jQ + 1).setValue(c[0]); dif['Quadrimestre'] = [valors[r][jQ], c[0]]; }
+        if (String(valors[r][jL] || '') !== c[1]) { sh.getRange(r + 1, jL + 1).setValue(c[1]); dif['Lligat amb'] = [valors[r][jL], c[1]]; }
+        if (!Object.keys(dif).length) return;
+        var obj = filaObjecte_(cap, valors[r]);
+        marcaControl_(sh, cap, r + 1, u, (Number(obj['Versió']) || 0) + 1);
+        registres.push([u, 'Mòdul quadrimestral', 'Mòduls per grup', obj.ID, grup + ' ' + m + ': ' + (valors[r][jQ] || 'anual') + (valors[r][jL] ? ' amb ' + valors[r][jL] : ''),
+          grup + ' ' + m + ': ' + (c[0] || 'anual') + (c[1] ? ' amb ' + c[1] : ''), desferCel_('Mòduls per grup', obj.ID, dif)]);
+      });
+      SpreadsheetApp.flush();
+    } finally {
+      lock.releaseLock();
+      registres.forEach(function (x) { registrar_.apply(null, x); });
+    }
+    return { pestanya: dadesPestanya_(u, 'Mòduls per grup', false) };
+  },
+
+  /**
    * Fusiona blocs seguits del mateix dia (mateix grup, mòdul, modalitat i docents, encara que en ordre invers).
    * Es queda el primer bloc (el que comença abans): durada = suma, Final = el del darrer, aules de cada docent unides;
    * els altres s'esborren. Tot queda al registre i es pot desfer.
@@ -351,7 +417,7 @@ var ACCIONS = {
         bl.sort(function (a, b) { return hm(a.Inici) - hm(b.Inici); });
         var b0 = bl[0];
         comprovaEdicioBloc_(u, b0.Grup, b0['Mòdul']);
-        var clau = function (b) { return [b.Grup, b['Mòdul'], b.Modalitat || 'Sol', b.Dia, b.Modalitat === 'Desdoblament' ? (b['Mòdul 2'] || b['Mòdul']) : '',
+        var clau = function (b) { return [b.Grup, b['Mòdul'], b.Modalitat || 'Sol', b.Dia, b.Modalitat === 'Desdoblament' || b.Modalitat === 'Quadrimestral' ? (b['Mòdul 2'] || b['Mòdul']) : '',
           [String(b['Docent 1'] || ''), String(b['Docent 2'] || '')].sort().join('+'), b['Franja compartida'] === true].join('|'); };
         var durada = 0, ini = hm(b0.Inici), fi = null, perDocent = {};
         bl.forEach(function (b, k) {
@@ -364,12 +430,13 @@ var ACCIONS = {
           fi = hm(b.Final);
           durada += Number(String(b.Durada).replace(',', '.')) || 0;
           [['Docent 1', 'Espais 1'], ['Docent 2', 'Espais 2']].forEach(function (x) {
-            var d = String(b[x[0]] || ''), l = perDocent[d] = perDocent[d] || [];
+            var d = String(b[x[0]] || '') + (b.Modalitat === 'Quadrimestral' ? '|' + x[0] : ''), l = perDocent[d] = perDocent[d] || [];
             espais(b[x[1]]).forEach(function (e) { if (l.indexOf(e) < 0) l.push(e); });
           });
         });
-        var nou = { Durada: durada, Final: txtHora(fi), 'Espais 1': (perDocent[String(b0['Docent 1'] || '')] || []).join('; ') };
-        if ((b0.Modalitat || 'Sol') === 'Desdoblament') nou['Espais 2'] = (perDocent[String(b0['Docent 2'] || '')] || []).join('; ');
+        var sufix = function (k) { return b0.Modalitat === 'Quadrimestral' ? '|' + k : ''; };
+        var nou = { Durada: durada, Final: txtHora(fi), 'Espais 1': (perDocent[String(b0['Docent 1'] || '') + sufix('Docent 1')] || []).join('; ') };
+        if (b0.Modalitat === 'Desdoblament' || b0.Modalitat === 'Quadrimestral') nou['Espais 2'] = (perDocent[String(b0['Docent 2'] || '') + sufix('Docent 2')] || []).join('; ');
         if (bl.some(function (b) { return b.Fix === true; })) nou.Fix = true;
         plans.push({ b0: b0, nou: nou, resta: bl.slice(1) });
         bl.slice(1).forEach(function (b) { esborrar.push(b); });
@@ -982,7 +1049,7 @@ var ACCIONS = {
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
 /** Versió del codi del servidor: l'app l'ensenya per saber si l'Apps Script publicat és l'últim. */
-var VERSIO_API = '2026-12-15';
+var VERSIO_API = '2026-12-15b';
 
 var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-' };
 
@@ -1294,7 +1361,12 @@ function validaBloc_(b) {
   if (!(durada > 0) || durada > 30) throw errorPublic_('La durada ha de ser un número d\'hores més gran que 0.', 'valor');
   var modalitat = net(b.Modalitat) || 'Sol';
   if (LLISTES['Modalitat'].indexOf(modalitat) < 0) throw errorPublic_('Modalitat no vàlida: ' + modalitat, 'valor');
-  if (modalitat !== 'Sol') {
+  var mpgModul = null;
+  if (modalitat === 'Quadrimestral') {
+    mpgModul = llegirPestanya_('Mòduls per grup').files.filter(function (f) { return String(f.Grup) === grup && String(f['Mòdul']) === modul && f.Actiu !== false; })[0];
+    if (!mpgModul || !net(mpgModul['Lligat amb']))
+      throw errorPublic_('El mòdul ' + modul + ' no està marcat com a quadrimestral (amb un mòdul lligat) a ' + grup + '.', 'valor');
+  } else if (modalitat !== 'Sol') {
     var g = llegirPestanya_('Grups').files.filter(function (f) { return String(f.ID) === grup; })[0];
     var fm = g && materiaDe_(g.Cicle, modul);
     var hd = fm ? Number(String(fm['Hores desdoblament assignades'] == null ? '' : fm['Hores desdoblament assignades']).replace(',', '.')) || 0 : 0;
@@ -1326,14 +1398,15 @@ function validaBloc_(b) {
   if ('Franja compartida' in b) out['Franja compartida'] = b['Franja compartida'] === true;
   if (modalitat !== 'Sol') {
     out['Docent 2'] = docent(b['Docent 2'], 'Docent 2');
-    out['Espais 2'] = modalitat === 'Desdoblament' ? llistaEspais(b['Espais 2'], 'Espais 2') : '';
-    if (out['Docent 1'] && out['Docent 1'] === out['Docent 2']) throw errorPublic_('Els dos docents del bloc no poden ser el mateix.', 'valor');
+    out['Espais 2'] = modalitat === 'Desdoblament' || modalitat === 'Quadrimestral' ? llistaEspais(b['Espais 2'], 'Espais 2') : '';
+    if (modalitat !== 'Quadrimestral' && out['Docent 1'] && out['Docent 1'] === out['Docent 2']) throw errorPublic_('Els dos docents del bloc no poden ser el mateix.', 'valor');
   }
   if (modalitat === 'Desdoblament') {
     var m2 = net(b['Mòdul 2']);
     if (m2 && modulsGrup.indexOf(m2) < 0) throw errorPublic_('Mòdul 2: ' + m2 + ' no és del grup ' + grup + '.', 'valor');
     out['Mòdul 2'] = m2 || modul;
   }
+  if (modalitat === 'Quadrimestral') out['Mòdul 2'] = net(mpgModul['Lligat amb']);   // l'altre quadrimestre: sempre el mòdul lligat
   return out;
 }
 

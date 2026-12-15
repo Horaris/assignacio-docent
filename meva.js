@@ -54,7 +54,8 @@
       var cos = el('tbody');
       blocs.forEach(function (b) {
         var soc2 = String(b['Docent 2']) === acr;
-        var codi = soc2 && b.Modalitat === 'Desdoblament' ? (b['Mòdul 2'] || b['Mòdul']) : b['Mòdul'];
+        var dues = b.Modalitat === 'Desdoblament' || b.Modalitat === 'Quadrimestral';
+        var codi = soc2 && dues ? (b['Mòdul 2'] || b['Mòdul']) : b['Mòdul'];
         var g = grups[b.Grup], m = g ? moduls[g.Cicle + '-' + codi] : null;
         var company = soc2 ? b['Docent 1'] : b['Docent 2'];
         cos.appendChild(el('tr', {}, [
@@ -62,7 +63,7 @@
           el('td', { text: b.Grup }), el('td', {}, [el('span', { class: 'id-petit', text: codi + ' ' }), m ? m.Nom : '']),
           el('td', { class: 'n', text: fmt(num(b.Durada)) }), el('td', { class: 'suau', text: b.Modalitat }),
           el('td', { text: b.Modalitat === 'Sol' ? '' : (company || '—') }),
-          el('td', { class: 'suau', text: (soc2 && b.Modalitat === 'Desdoblament' ? b['Espais 2'] : b['Espais 1']) || '' })
+          el('td', { class: 'suau', text: (soc2 && dues ? b['Espais 2'] : b['Espais 1']) || '' })
         ]));
       });
       if (!blocs.length) cos.appendChild(el('tr', {}, [el('td', { colspan: '7', class: 'buit', text: 'Encara no tens cap bloc de classe assignat (o el departament encara no l\'ha publicat).' })]));

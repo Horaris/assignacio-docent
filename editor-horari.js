@@ -32,8 +32,9 @@
   function blocs() { return files('Blocs').map(ef); }
   function bloc(id) { var o = original(id); return o ? ef(o) : null; }
   function teHora(b) { return DIES.indexOf(b.Dia) >= 0 && minuts(b.Inici) != null && minuts(b.Final) != null; }
-  function docents(b) { return [b['Docent 1'], b['Docent 2']].map(function (x) { return String(x || ''); }).filter(Boolean); }
-  function espaisDe(b) { return llista(b['Espais 1']).concat(b.Modalitat === 'Desdoblament' ? llista(b['Espais 2']) : []); }
+  function docents(b) { return [b['Docent 1'], b['Docent 2']].map(function (x) { return String(x || ''); }).filter(function (x, i, v) { return x && v.indexOf(x) === i; }); }
+  function duesParts(b) { return b.Modalitat === 'Desdoblament' || b.Modalitat === 'Quadrimestral'; }
+  function espaisDe(b) { return llista(b['Espais 1']).concat(duesParts(b) ? llista(b['Espais 2']) : []).filter(function (x, i, v) { return v.indexOf(x) === i; }); }
   function nCanvis() { return Object.keys(E.esborrany).length + Object.keys(E.ses).length + Object.keys(E.dis).length; }
   function esFix(b) { return b && b.Fix === true; }
   /* Caps de departament amb «Edició d'horaris»: només poden tocar el que és del seu departament */
@@ -672,7 +673,7 @@
     d.appendChild(el('span', { class: 'ed-h-fi', text: hora(fi) + 'h' }));
     var aules = espaisDe(b).join(' · ');
     d.appendChild(el('div', { class: 'ed-bloc-cos' }, [
-      el('strong', { class: 'ed-bloc-codi', text: b['Mòdul'] + (b.Modalitat === 'Desdoblament' && b['Mòdul 2'] && b['Mòdul 2'] !== b['Mòdul'] ? ' / ' + b['Mòdul 2'] : '') }),
+      el('strong', { class: 'ed-bloc-codi', text: b['Mòdul'] + (duesParts(b) && b['Mòdul 2'] && b['Mòdul 2'] !== b['Mòdul'] ? (b.Modalitat === 'Quadrimestral' ? ' ◐ ' : ' / ') + b['Mòdul 2'] : '') }),
       el('span', { class: 'ed-bloc-sub', text: sub }),
       aules ? el('span', { class: 'ed-bloc-aula', text: '🚪 ' + aules }) : null]));
     if (niv !== 'ok' && !nTros) d.appendChild(el('span', { class: 'ed-bloc-avis', text: GRAVETAT[niv].icona }));
@@ -797,7 +798,7 @@
         el('span', { class: 'ed-h-fi', text: 'XX:XXh' }),
         el('span', { class: 'ed-bloc-durada', text: fmt(durS) + ' h' }),
         el('div', { class: 'ed-bloc-cos' }, [
-          el('strong', { class: 'ed-bloc-codi', text: sb['Mòdul'] + (sb.Modalitat === 'Desdoblament' && sb['Mòdul 2'] && sb['Mòdul 2'] !== sb['Mòdul'] ? ' / ' + sb['Mòdul 2'] : '') }),
+          el('strong', { class: 'ed-bloc-codi', text: sb['Mòdul'] + (duesParts(sb) && sb['Mòdul 2'] && sb['Mòdul 2'] !== sb['Mòdul'] ? (sb.Modalitat === 'Quadrimestral' ? ' ◐ ' : ' / ') + sb['Mòdul 2'] : '') }),
           el('span', { class: 'ed-bloc-sub', text: subBloc(sb, sel) }),
           aulesS ? el('span', { class: 'ed-bloc-aula', text: '🚪 ' + aulesS }) : null])]);
       it.style.background = c.fons; it.style.borderColor = c.vora; it.style.color = c.text;
@@ -1136,7 +1137,7 @@
         if (!nova) return;
         ['Espais 1', 'Espais 2'].forEach(function (k) {
           var l = llista(b[k]);
-          if (k === 'Espais 2' && b.Modalitat !== 'Desdoblament') return;
+          if (k === 'Espais 2' && !duesParts(b)) return;
           if (!vella && k === 'Espais 1') { l.push(nova); c2[k] = l.filter(function (a, i, v) { return v.indexOf(a) === i; }).join('; '); return; }
           if (l.indexOf(vella) >= 0) c2[k] = l.map(function (a) { return a === vella ? nova : a; }).filter(function (a, i, v) { return v.indexOf(a) === i; }).join('; ');
         });

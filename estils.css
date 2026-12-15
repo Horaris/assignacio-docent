@@ -243,6 +243,15 @@ kbd { font-family: inherit; font-size: 11px; border: 1px solid var(--vora); bord
 .comptador:has(.intro.falta) { border-color: #ecd2a6; }
 .comptador:has(.intro.no) { border-color: #f2b8b5; }
 .bloc-nou.bloc-fusiona { border-style: solid; border-color: #ecd2a6; background: var(--taronja-fons); color: var(--taronja); }
+.quad-etiqueta { font: inherit; font-size: 11px; border: 1px dashed var(--vora); background: transparent; color: var(--molt-suau); border-radius: 999px; padding: 0 8px; cursor: pointer; white-space: nowrap; }
+.quad-etiqueta:hover { color: var(--accent); border-color: #9bb3cf; }
+.quad-etiqueta.actiu { border: 1px solid #c9b8e8; background: #f1ecfa; color: #5b3f99; font-weight: 600; }
+span.quad-etiqueta { cursor: default; }
+.modul .quad-etiqueta:not(.actiu) { opacity: 0; transition: opacity .15s; }
+.modul:hover .quad-etiqueta:not(.actiu), .quad-etiqueta:focus { opacity: 1; }
+.bloc-modalitat.quad { color: #5b3f99; font-weight: 600; }
+.bloc-quad { font-size: 10.5px; font-weight: 600; color: #5b3f99; }
+.bloc-quad.propi { text-decoration: underline; }
 .modul-codi { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; color: var(--suau); }
 .modul-nom { font-weight: 500; font-size: 13px; }
 .blocs { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }

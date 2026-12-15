@@ -32,7 +32,8 @@ var COLS_COMUNES = COLS_INICI.concat(COLS_FINAL);
 var LLISTES = {
   'Jornada': [1, 0.75, 0.5, 0],
   'Situació': ['D', 'CS', 'I', 'L', 'PP'],
-  'Modalitat': ['Sol', 'Desdoblament', 'Codocència'],
+  'Modalitat': ['Sol', 'Desdoblament', 'Codocència', 'Quadrimestral'],
+  'Quadrimestre': ['1r', '2n'],
   'Tipus d\'espai': ['Taller', 'Aula de teoria', 'Laboratori', 'Altres'],
   'Rol': ['Administrador', 'Equip directiu', 'Coordinació', 'Cap de departament'],
   'Torn': ['Matí', 'Tarda'],
@@ -108,7 +109,9 @@ var ESQUEMA = {
   'Mòduls per grup': { comunes: true, cols: [
     { nom: 'Grup', tipus: 'text', ref: 'Grups' },
     { nom: 'Mòdul', tipus: 'text', ref: 'Mòduls', refCol: 'Mòdul', refAlt: ['Matèries ESO', 'Matèries Batxillerat'] },
-    { nom: 'Departament', tipus: 'text', ref: 'Departaments' }
+    { nom: 'Departament', tipus: 'text', ref: 'Departaments' },
+    { nom: 'Quadrimestre', tipus: 'text', llista: 'Quadrimestre' },      // mòdul quadrimestral: 1r o 2n (buit = anual)
+    { nom: 'Lligat amb', tipus: 'text' }                                  // mòdul del mateix grup que fa l'altre quadrimestre
   ]},
   'Professorat': { comunes: true, cols: [
     { nom: 'Acrònim', tipus: 'text' },

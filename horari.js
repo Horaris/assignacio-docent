@@ -82,14 +82,16 @@
     ctx.blocs.forEach(function (b) {
       var es1 = String(b['Docent 1']) === acr, es2 = String(b['Docent 2']) === acr;
       if (!es1 && !es2) return;
-      var desd = b.Modalitat === 'Desdoblament';
+      var desd = b.Modalitat === 'Desdoblament' || b.Modalitat === 'Quadrimestral', quad = b.Modalitat === 'Quadrimestral';
       var codi = es2 && desd ? (b['Mòdul 2'] || b['Mòdul']) : (es1 ? (b['Mòdul 1'] || b['Mòdul']) : b['Mòdul']);
+      if (quad && es1 && es2) codi = String(b['Mòdul']) + ' / ' + String(b['Mòdul 2'] || '');   // fa els dos quadrimestres
       var g = ctx.grups[b.Grup], m = g ? ctx.moduls[g.Cicle + '-' + codi] : null;
-      var espais = es2 && desd ? b['Espais 2'] : b['Espais 1'];
+      var espais = quad && es1 && es2 ? [b['Espais 1'], b['Espais 2']].filter(Boolean).join('; ') : es2 && desd ? b['Espais 2'] : b['Espais 1'];
       llista.push({
         tipus: 'Classe', id: b.ID, dia: b.Dia, ini: minuts(b.Inici), fi: minuts(b.Final),
         codi: String(codi || ''), nom: m ? m.Nom : '', grup: String(b.Grup || ''), espais: String(espais || ''),
-        modalitat: b.Modalitat || 'Sol', amb: b.Modalitat === 'Sol' ? '' : String((es2 ? b['Docent 1'] : b['Docent 2']) || ''),
+        modalitat: b.Modalitat || 'Sol', amb: b.Modalitat === 'Sol' ? '' : quad ? (es1 && es2 ? '' : String((es2 ? b['Mòdul'] : b['Mòdul 2']) || '') + ' (' + String((es2 ? b['Docent 1'] : b['Docent 2']) || '—') + ')')
+          : String((es2 ? b['Docent 1'] : b['Docent 2']) || ''),
         durada: window.Assignacio.horesDocent(b, acr), clauColor: String(b.Grup) + '|' + codi, compartida: b['Franja compartida'] === true
       });
     });
@@ -236,7 +238,7 @@
       });
       files('Altres sessions').forEach(function (s) { String(s.Espai || '').split(/[;,]/).forEach(function (a) { a = a.trim(); if (a) espais[a] = true; }); });
       ctx.blocs.forEach(function (b) {
-        [b['Espais 1'], b.Modalitat === 'Desdoblament' ? b['Espais 2'] : ''].forEach(function (x) {
+        [b['Espais 1'], b.Modalitat === 'Desdoblament' || b.Modalitat === 'Quadrimestral' ? b['Espais 2'] : ''].forEach(function (x) {
           String(x || '').split(/[;,]/).forEach(function (a) { a = a.trim(); if (a) espais[a] = true; });
         });
       });
@@ -351,6 +353,11 @@
         llista.push(Object.assign({}, base, { codi: m2, nom: nomDe(b.Grup, m2), grup: d2 || '—', espais: e2, modalitat: 'Sol', desd: true }));
         return;
       }
+      if (b.Modalitat === 'Quadrimestral') {
+        llista.push(Object.assign({}, base, { codi: m1 + ' ◐ ' + m2, nom: 'Quadrimestral: ' + nomDe(b.Grup, m1) + ' / ' + nomDe(b.Grup, m2),
+          grup: (d1 || '—') + (d2 && d2 !== d1 ? ' / ' + d2 : ''), espais: [e1, e2].filter(function (x, i, v) { return x && v.indexOf(x) === i; }).join('; '), modalitat: 'Quadrimestral', amb: '' }));
+        return;
+      }
       var sub = b.Modalitat === 'Desdoblament' ? (d1 || '—') + ' / ' + (d2 || '—') : b.Modalitat === 'Codocència' ? (d1 || '—') + ' + ' + (d2 || '—') : (d1 || '—');
       var esp = b.Modalitat === 'Desdoblament' ? [e1, e2].filter(Boolean).join('; ') : e1;
       llista.push(Object.assign({}, base, { codi: m1, nom: nomDe(b.Grup, m1), grup: sub, espais: esp, modalitat: b.Modalitat || 'Sol', amb: '' }));
@@ -418,7 +425,7 @@
   function sessionsAula(ctx, a) {
     var llista = [];
     ctx.blocs.forEach(function (b) {
-      var desd = b.Modalitat === 'Desdoblament', g = ctx.grups[b.Grup];
+      var desd = b.Modalitat === 'Desdoblament' || b.Modalitat === 'Quadrimestral', g = ctx.grups[b.Grup];
       var parts = desd
         ? [[b['Docent 1'], b['Mòdul'], b['Espais 1']], [b['Docent 2'], b['Mòdul 2'] || b['Mòdul'], b['Espais 2']]]
         : [[[b['Docent 1'], b['Docent 2']].filter(Boolean).join(' / '), b['Mòdul'], b['Espais 1']]];
@@ -1160,7 +1167,8 @@
     if (s.agrupat) linies.push(el('span', { class: 'hb-extra', text: '🔗 grups junts' }));
     if (s.alterna) linies.push(el('span', { class: 'hb-extra', text: vista.tipus === 'grup' && !s.compartida ? '⇆ en paral·lel' : '⇆ s\'alternen' }));
     if (s.tipus === 'Classe' && s.modalitat !== 'Sol' && vista.tipus !== 'grup') {
-      linies.push(el('span', { class: 'hb-extra', text: (s.modalitat === 'Codocència' ? '👥 amb ' : '⇄ desdobla amb ') + (s.amb || '—') }));
+      linies.push(el('span', { class: 'hb-extra', text: s.modalitat === 'Quadrimestral' ? '◐ quadrimestral' + (s.amb ? ', l\'altre: ' + s.amb : ' (els dos)')
+        : (s.modalitat === 'Codocència' ? '👥 amb ' : '⇄ desdobla amb ') + (s.amb || '—') }));
     }
     b.appendChild(el('span', { class: 'hb-ini', text: hora(s.ini) + 'h' }));
     if (s.xips) linies.push(el('div', { class: 'hb-xips' }, s.xips.map(function (x) {
@@ -1170,7 +1178,7 @@
     })));
     b.appendChild(el('div', { class: 'hb-centre' }, linies));
     b.appendChild(el('span', { class: 'hb-fi', text: hora(s.fi) + 'h' }));
-    if (s.tipus === 'Classe' && s.modalitat !== 'Sol') b.appendChild(el('span', { class: 'hb-mod', text: s.modalitat === 'Codocència' ? 'CO' : 'DS', title: s.modalitat }));
+    if (s.tipus === 'Classe' && s.modalitat !== 'Sol') b.appendChild(el('span', { class: 'hb-mod', text: s.modalitat === 'Codocència' ? 'CO' : s.modalitat === 'Quadrimestral' ? 'QD' : 'DS', title: s.modalitat }));
 
     b.title = [hora(s.ini) + '–' + hora(s.fi) + ' · ' + s.dia,
       (s.titolLlarg || s.codi ? (s.titolLlarg || s.codi) + ' · ' : '') + (s.nom || (TIPUS[s.tipus] || {}).etiqueta || ''),
@@ -1199,7 +1207,7 @@
       return ordre.indexOf(a.tipus) - ordre.indexOf(b.tipus) || a.codi.localeCompare(b.codi, 'ca');
     });
     var sec = el('section', { class: 'horari-llegenda' }, [el('h3', { text: 'Llegenda' }),
-      el('p', { class: 'llegenda-claus', text: 'CO = codocència (dos docents a la mateixa aula) · DS = desdoblament (el grup es parteix) · ⇆ = blocs que comparteixen franja (s\'alternen o van junts); compten una sola vegada · 🚪 = aula · Les sessions ratllades no són classes.' })]);
+      el('p', { class: 'llegenda-claus', text: 'CO = codocència (dos docents a la mateixa aula) · DS = desdoblament (el grup es parteix) · QD = quadrimestral (cada mòdul la fa mig curs) · ⇆ = blocs que comparteixen franja (s\'alternen o van junts); compten una sola vegada · 🚪 = aula · Les sessions ratllades no són classes.' })]);
     var tipusActual = null, llistaEl = null;
     items.forEach(function (o) {
       if (o.tipus !== tipusActual) {
