@@ -716,6 +716,24 @@
     return targeta;
   }
 
+  function hhmm(m) { return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2); }
+  /** Franges de classe del grup (com a l'editor d'horaris): FP de matí o de tarda segons el torn del grup. */
+  function frangesGrup(ctx, g) {
+    var tarda = String((ctx.grups[g] || {}).Torn || '') === 'Tarda', v = [], vist = {};
+    files('Franges horàries').forEach(function (f) {
+      var i = minutsDe(f.Inici), fi = minutsDe(f.Final);
+      if (i == null || fi == null || fi - i < 50) return;                 // patis i similars no són franges de classe
+      if (tarda ? i < 15 * 60 : (i >= 15 * 60 || i % 30 !== 0 || fi % 30 !== 0)) return;
+      if (vist[i + '-' + fi]) return; vist[i + '-' + fi] = true;
+      v.push({ ini: i, fi: fi });
+    });
+    if (!v.length) v = (tarda ? [[900, 955], [955, 1010], [1010, 1065], [1095, 1150], [1150, 1205], [1205, 1260]] : [[480, 540], [540, 600], [600, 660], [690, 750], [750, 810], [810, 870]])
+      .map(function (x) { return { ini: x[0], fi: x[1] }; });
+    v.sort(function (a, b) { return a.ini - b.ini; });
+    var out = []; v.forEach(function (f) { if (!out.length || f.ini >= out[out.length - 1].fi) out.push(f); });
+    return out;
+  }
+
   /** Interruptor «Per reptes» del grup (metodologia per reptes: blocs sense mòdul). */
   function botoReptes(ctx, g, editable) {
     var actiu = perReptes(ctx, g);
@@ -1144,6 +1162,32 @@
     if (actual !== Math.round(actual)) durada.appendChild(el('option', { value: String(actual), text: fmt(actual) + ' hores' }));
     durada.value = String(actual);
     form.appendChild(camp('Durada (h)', durada, 'camp-curt'));
+    // Reptes: el dia i la franja d'inici es posen aquí mateix (el final surt de la graella i de la durada)
+    var esReptes = String(codi) === CODI_REPTES, selDia = null, selIni = null, infoFi = null, franges = esReptes ? frangesGrup(ctx, g) : [];
+    function posicioReptes() {
+      if (!selDia || !selDia.value) return { Dia: '', Inici: '', Final: '' };
+      var k = franges.map(function (f) { return f.ini; }).indexOf(minutsDe(selIni.value)), n = Math.max(1, Math.ceil(num(durada.value) - 1e-9));
+      if (k < 0 || k + n > franges.length) return null;
+      return { Dia: selDia.value, Inici: hhmm(franges[k].ini), Final: hhmm(franges[k + n - 1].fi) };
+    }
+    function pintaFi() {
+      if (!infoFi) return;
+      var p = posicioReptes();
+      infoFi.textContent = !selDia.value ? 'Sense dia: el bloc queda a la safata de l\'editor d\'horaris.' : p ? 'De ' + p.Inici + ' a ' + p.Final + ' (els patis no compten).' : '⚠ El bloc no hi cap: passaria de l\'última franja.';
+    }
+    if (esReptes) {
+      selDia = el('select', {}, [['', '— sense dia —'], ['Dilluns', 'Dilluns'], ['Dimarts', 'Dimarts'], ['Dimecres', 'Dimecres'], ['Dijous', 'Dijous'], ['Divendres', 'Divendres']]
+        .map(function (x) { return el('option', { value: x[0], text: x[1] }); }));
+      selDia.value = b.Dia || '';
+      selIni = el('select', {}, franges.map(function (f) { return el('option', { value: hhmm(f.ini), text: hhmm(f.ini) + ' – ' + hhmm(f.fi) }); }));
+      if (b.Inici && minutsDe(b.Inici) != null) selIni.value = hhmm(minutsDe(b.Inici));
+      infoFi = el('p', { class: 'ajuda' });
+      form.appendChild(el('div', { class: 'meitats' }, [camp('Dia', selDia), camp('Comença a la franja', selIni)]));
+      form.appendChild(infoFi);
+      [selDia, selIni, durada].forEach(function (x) { x.addEventListener('change', function () { selIni.disabled = !selDia.value; pintaFi(); }); });
+      selIni.disabled = !selDia.value;
+      pintaFi();
+    }
 
     var potDesd = num(m && m['Hores desdoblament assignades']) > 0 || String(codi) === CODI_REPTES;   // reptes: es pot fer codocència
     var mods = el('div', { class: 'segmentat' });
@@ -1230,6 +1274,11 @@
         'Mòdul 2': estatEd.modalitat === 'Desdoblament' ? (String(codi) === CODI_REPTES ? codi : selMod2.value) : estatEd.modalitat === 'Quadrimestral' && quad ? quad.lligat : ''
       };
       if (numero) bloc['Número'] = numero;
+      if (esReptes) {
+        var pos = posicioReptes();
+        if (!pos) { A.toast('El bloc no hi cap: tria una franja d\'inici més aviat o menys durada.', 'error'); return; }
+        bloc.Dia = pos.Dia; bloc.Inici = pos.Inici; bloc.Final = pos.Final;
+      }
       if (estatEd.modalitat === 'Desdoblament' || estatEd.modalitat === 'Codocència') bloc['Desdoblament quadrimestral'] = selDQ.value;
       else if (b['Desdoblament quadrimestral']) bloc['Desdoblament quadrimestral'] = '';                 // la casella (Bloc 1, Bloc 2…) queda guardada al bloc
       envia('desaBloc', { id: nou ? '' : b.ID, versio: nou ? '' : b['Versió'], bloc: bloc }, nou ? 'Bloc afegit' : 'Bloc desat');

@@ -1095,7 +1095,7 @@ var ACCIONS = {
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
 /** Versió del codi del servidor: l'app l'ensenya per saber si l'Apps Script publicat és l'últim. */
-var VERSIO_API = '2026-12-15f';
+var VERSIO_API = '2026-12-15g';
 
 var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-' };
 
@@ -1134,6 +1134,7 @@ function limitHoraris_(u) {
     depDe[f.Grup + '|' + f['Mòdul']] = f.Departament;
     if (deps.indexOf(f.Departament) >= 0) grupsDep[String(f.Grup)] = true;
   });
+  llegirPestanya_('Grups').files.forEach(function (g) { if (g['Per reptes'] === true) depDe[g.ID + '|' + CODI_REPTES] = departamentDelGrup_(g.ID); });
   llegirPestanya_('Professorat').files.forEach(function (f) { if (f['Acrònim']) depDocent[String(f['Acrònim'])] = String(f.Departament || ''); });
   var nomDeps = deps.join(', ') || 'cap';
   return {
@@ -1493,6 +1494,13 @@ function validaBloc_(b) {
     out['Desdoblament quadrimestral'] = modalitat === 'Desdoblament' || modalitat === 'Codocència' ? dq : '';
   }
   if ('Va després de' in b) out['Va després de'] = net(b['Va després de']);
+  // Blocs de reptes: el dia i les franges es posen des del mateix bloc (buit = a la safata)
+  if (reptes && 'Dia' in b) {
+    var dia = net(b.Dia), ini = net(b.Inici), fi = net(b.Final);
+    if (dia && LLISTES['Dia'].indexOf(dia) < 0) throw errorPublic_('Dia no vàlid: ' + dia, 'valor');
+    if (dia && (!/^\d{1,2}:\d{2}$/.test(ini) || !/^\d{1,2}:\d{2}$/.test(fi))) throw errorPublic_('Tria la franja d\'inici del bloc.', 'valor');
+    out.Dia = dia; out.Inici = dia ? ini : ''; out.Final = dia ? fi : '';
+  }
   if ('Número' in b) {
     var nb = b['Número'] === '' || b['Número'] == null ? '' : Number(b['Número']);
     if (nb !== '' && !(nb >= 1 && nb <= 99 && Math.round(nb) === nb)) throw errorPublic_('Número de bloc no vàlid: ' + b['Número'], 'valor');
