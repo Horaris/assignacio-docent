@@ -323,8 +323,11 @@
     var total = 0, desd = 0, senseDocent = 0, noIdoni = 0;
     bl.forEach(function (b) {
       // Quadrimestral: la franja és de tot el curs però cada mòdul la fa mig curs → compta la meitat (hores anuals)
-      total += b.Modalitat === 'Quadrimestral' ? num(b.Durada) / 2 : num(b.Durada);
-      if (b.Modalitat !== 'Sol' && b.Modalitat !== 'Quadrimestral') desd += num(b.Durada);
+      // Desdoblament quadrimestral: el 2n docent només hi és mig curs → les hores de desdoblament compten la meitat
+      var dq = b['Desdoblament quadrimestral'] && b.Modalitat !== 'Sol' && b.Modalitat !== 'Quadrimestral';
+      var alie = String(b['Mòdul']) !== String(codi);
+      total += b.Modalitat === 'Quadrimestral' || (dq && alie) ? num(b.Durada) / 2 : num(b.Durada);
+      if (b.Modalitat !== 'Sol' && b.Modalitat !== 'Quadrimestral') desd += dq ? num(b.Durada) / 2 : num(b.Durada);
       var propi = String(b['Mòdul']) === String(codi);
       if (propi && !b['Docent 1']) senseDocent++;
       if (b.Modalitat !== 'Sol' && !b['Docent 2']) senseDocent++;
@@ -345,7 +348,7 @@
       var i = minutsDe(b.Inici), f = minutsDe(b.Final);
       if (!b.Dia || i == null || f == null) return;
       var k = [b.Dia, b.Modalitat || 'Sol', duesParts(b) ? (b['Mòdul 2'] || b['Mòdul']) : '',
-        [String(b['Docent 1'] || ''), String(b['Docent 2'] || '')].sort().join('+'), b['Franja compartida'] === true].join('|');
+        [String(b['Docent 1'] || ''), String(b['Docent 2'] || '')].sort().join('+'), b['Franja compartida'] === true, String(b['Desdoblament quadrimestral'] || '')].join('|');
       (perClau[k] = perClau[k] || []).push({ b: b, i: i, f: f });
     });
     var res = [];
@@ -820,7 +823,9 @@
         if (x.e) parts.push(el('span', { class: 'bloc-espai', text: x.e }));
       });
     } else {
-      if (b.Modalitat !== 'Sol') parts.push(el('span', { class: 'bloc-modalitat', text: b.Modalitat === 'Desdoblament' ? 'Desd.' : 'Codoc.' }));
+      if (b.Modalitat !== 'Sol') parts.push(el('span', { class: 'bloc-modalitat' + (b['Desdoblament quadrimestral'] ? ' quad' : ''),
+        title: b['Desdoblament quadrimestral'] ? 'El 2n docent només hi és el ' + b['Desdoblament quadrimestral'] + ' quadrimestre (té la franja reservada tot el curs); compta ' + fmt(num(b.Durada) / 2) + ' h de desdoblament' : null,
+        text: (b.Modalitat === 'Desdoblament' ? 'Desd.' : 'Codoc.') + (b['Desdoblament quadrimestral'] ? ' ' + b['Desdoblament quadrimestral'] + ' Q' : '') }));
       parts.push(docentXip(ctx, b['Docent 1'], g, b['Mòdul']));
       if (b['Espais 1']) parts.push(el('span', { class: 'bloc-espai', text: b['Espais 1'] }));
       if (b.Modalitat !== 'Sol') {
@@ -923,6 +928,10 @@
       mods.appendChild(bt);
     });
     form.appendChild(camp('Modalitat', mods));
+    var selDQ = el('select', {}, [['', 'Tot el curs'], ['1r', 'Només el 1r quadrimestre'], ['2n', 'Només el 2n quadrimestre']].map(function (x) { return el('option', { value: x[0], text: x[1] }); }));
+    selDQ.value = String(b['Desdoblament quadrimestral'] || '');
+    var campDQ = camp('El 2n docent hi és', selDQ);
+    form.appendChild(campDQ);
 
     var d1 = campDocent(ctx, g, function () { return codi; }, b['Docent 1']);
     var e1 = campEspais(estatEd, 'espais1');
@@ -968,6 +977,7 @@
       Array.prototype.forEach.call(mods.childNodes, function (bt) { bt.classList.toggle('actiu', bt.textContent === estatEd.modalitat); });
       grup2.hidden = estatEd.modalitat === 'Sol';
       var esQ = estatEd.modalitat === 'Quadrimestral' && quad;
+      campDQ.hidden = estatEd.modalitat !== 'Desdoblament' && estatEd.modalitat !== 'Codocència';
       campMod2.hidden = estatEd.modalitat !== 'Desdoblament';
       e2.hidden = estatEd.modalitat !== 'Desdoblament' && !esQ;
       llegenda1.textContent = esQ ? quad.q + ' quadrimestre · ' + codi : 'Docent 1';
@@ -975,6 +985,7 @@
       explicacio.textContent = esQ ? 'La mateixa franja tot el curs: un quadrimestre ' + codi + ' i l\'altre ' + quad.lligat + '. Compta la meitat de les hores per a cada mòdul; els docents la tenen reservada tot el curs (pot ser el mateix docent).'
         : estatEd.modalitat === 'Sol' ? 'Un docent amb tot el grup.' + (potDesd ? '' : ' (Aquest mòdul no té hores de desdoblament ni codocència.)')
         : estatEd.modalitat === 'Desdoblament' ? 'El grup es parteix en dues meitats, cadascuna amb un docent (el mateix mòdul o un altre). Les hores compten senceres per a cada docent.'
+          + ' Si el 2n docent només hi és un quadrimestre, compta la meitat de les hores de desdoblament però té la franja reservada tot el curs (no s\'hi pot posar cap altra classe).'
         : 'Dos docents alhora amb tot el grup. Les hores compten senceres per a cada docent.';
       d2.refresca();
     }
@@ -991,7 +1002,9 @@
         'Docent 2': v2.valor, 'Espais 2': estatEd.modalitat === 'Desdoblament' || estatEd.modalitat === 'Quadrimestral' ? estatEd.espais2.join('; ') : '',
         'Mòdul 2': estatEd.modalitat === 'Desdoblament' ? selMod2.value : estatEd.modalitat === 'Quadrimestral' && quad ? quad.lligat : ''
       };
-      if (numero) bloc['Número'] = numero;                 // la casella (Bloc 1, Bloc 2…) queda guardada al bloc
+      if (numero) bloc['Número'] = numero;
+      if (estatEd.modalitat === 'Desdoblament' || estatEd.modalitat === 'Codocència') bloc['Desdoblament quadrimestral'] = selDQ.value;
+      else if (b['Desdoblament quadrimestral']) bloc['Desdoblament quadrimestral'] = '';                 // la casella (Bloc 1, Bloc 2…) queda guardada al bloc
       envia('desaBloc', { id: nou ? '' : b.ID, versio: nou ? '' : b['Versió'], bloc: bloc }, nou ? 'Bloc afegit' : 'Bloc desat');
     });
 

@@ -186,7 +186,8 @@ var ESQUEMA = {
     { nom: 'Final', tipus: 'text' },
     { nom: 'Franja compartida', tipus: 'bool' },
     { nom: 'Fix', tipus: 'bool' },
-    { nom: 'Número', tipus: 'num', min: 0 }                               // posició del bloc dins del mòdul (Bloc 1, Bloc 2…)
+    { nom: 'Número', tipus: 'num', min: 0 },                              // posició del bloc dins del mòdul (Bloc 1, Bloc 2…)
+    { nom: 'Desdoblament quadrimestral', tipus: 'text', llista: 'Quadrimestre' }  // el 2n docent només hi és el 1r o el 2n quadrimestre (buit = tot el curs)
   ]},
   // Substitucions per baixa: el substitut fa les classes / sessions / càrrecs / tutoria del titular mentre dura.
   // "Traspassos" guarda quines cel·les es van canviar (per tornar-les al titular en tancar-la).

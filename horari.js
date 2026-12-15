@@ -92,7 +92,8 @@
         codi: String(codi || ''), nom: m ? m.Nom : '', grup: String(b.Grup || ''), espais: String(espais || ''),
         modalitat: b.Modalitat || 'Sol', amb: b.Modalitat === 'Sol' ? '' : quad ? (es1 && es2 ? '' : String((es2 ? b['Mòdul'] : b['Mòdul 2']) || '') + ' (' + String((es2 ? b['Docent 1'] : b['Docent 2']) || '—') + ')')
           : String((es2 ? b['Docent 1'] : b['Docent 2']) || ''),
-        durada: window.Assignacio.horesDocent(b, acr), clauColor: String(b.Grup) + '|' + codi, compartida: b['Franja compartida'] === true
+        durada: window.Assignacio.horesDocent(b, acr), clauColor: String(b.Grup) + '|' + codi, compartida: b['Franja compartida'] === true,
+        dq: b.Modalitat !== 'Quadrimestral' && b.Modalitat !== 'Sol' ? String(b['Desdoblament quadrimestral'] || '') : ''
       });
     });
     files('Altres sessions').forEach(function (s) {
@@ -1168,7 +1169,7 @@
     if (s.alterna) linies.push(el('span', { class: 'hb-extra', text: vista.tipus === 'grup' && !s.compartida ? '⇆ en paral·lel' : '⇆ s\'alternen' }));
     if (s.tipus === 'Classe' && s.modalitat !== 'Sol' && vista.tipus !== 'grup') {
       linies.push(el('span', { class: 'hb-extra', text: s.modalitat === 'Quadrimestral' ? '◐ quadrimestral' + (s.amb ? ', l\'altre: ' + s.amb : ' (els dos)')
-        : (s.modalitat === 'Codocència' ? '👥 amb ' : '⇄ desdobla amb ') + (s.amb || '—') }));
+        : (s.modalitat === 'Codocència' ? '👥 amb ' : '⇄ desdobla amb ') + (s.amb || '—') + (s.dq ? ' · 2n docent només ' + s.dq + ' Q' : '') }));
     }
     b.appendChild(el('span', { class: 'hb-ini', text: hora(s.ini) + 'h' }));
     if (s.xips) linies.push(el('div', { class: 'hb-xips' }, s.xips.map(function (x) {

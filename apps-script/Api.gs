@@ -253,6 +253,7 @@ var ACCIONS = {
     try {
       var sh = full_('Blocs');
       if (p.bloc && 'Número' in p.bloc) asseguraColumna_(sh, 'Número', 'General');
+      if (p.bloc && p.bloc['Desdoblament quadrimestral']) asseguraColumna_(sh, 'Desdoblament quadrimestral', '@');
       var valors = sh.getDataRange().getValues(), cap = capcalera_(valors), iId = cap.indexOf('ID');
       var r = -1, actual = null;
       if (p.id) {
@@ -420,7 +421,7 @@ var ACCIONS = {
         var b0 = bl[0];
         comprovaEdicioBloc_(u, b0.Grup, b0['Mòdul']);
         var clau = function (b) { return [b.Grup, b['Mòdul'], b.Modalitat || 'Sol', b.Dia, b.Modalitat === 'Desdoblament' || b.Modalitat === 'Quadrimestral' ? (b['Mòdul 2'] || b['Mòdul']) : '',
-          [String(b['Docent 1'] || ''), String(b['Docent 2'] || '')].sort().join('+'), b['Franja compartida'] === true].join('|'); };
+          [String(b['Docent 1'] || ''), String(b['Docent 2'] || '')].sort().join('+'), b['Franja compartida'] === true, String(b['Desdoblament quadrimestral'] || '')].join('|'); };
         var durada = 0, ini = hm(b0.Inici), fi = null, perDocent = {};
         bl.forEach(function (b, k) {
           if (clau(b) !== clau(b0)) throw errorPublic_('Els blocs ' + ids.join(', ') + ' no són iguals (grup, mòdul, modalitat, dia o docents): no es poden fusionar.', 'valor');
@@ -1051,7 +1052,7 @@ var ACCIONS = {
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
 /** Versió del codi del servidor: l'app l'ensenya per saber si l'Apps Script publicat és l'últim. */
-var VERSIO_API = '2026-12-15b';
+var VERSIO_API = '2026-12-15c';
 
 var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-' };
 
@@ -1409,6 +1410,11 @@ function validaBloc_(b) {
     'Docent 2': '', 'Mòdul 2': '', 'Espais 2': ''
   };
   if ('Franja compartida' in b) out['Franja compartida'] = b['Franja compartida'] === true;
+  if ('Desdoblament quadrimestral' in b) {
+    var dq = net(b['Desdoblament quadrimestral']);
+    if (dq && LLISTES['Quadrimestre'].indexOf(dq) < 0) throw errorPublic_('Quadrimestre de desdoblament no vàlid: ' + dq, 'valor');
+    out['Desdoblament quadrimestral'] = modalitat === 'Desdoblament' || modalitat === 'Codocència' ? dq : '';
+  }
   if ('Número' in b) {
     var nb = b['Número'] === '' || b['Número'] == null ? '' : Number(b['Número']);
     if (nb !== '' && !(nb >= 1 && nb <= 99 && Math.round(nb) === nb)) throw errorPublic_('Número de bloc no vàlid: ' + b['Número'], 'valor');
