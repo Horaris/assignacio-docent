@@ -11,7 +11,9 @@
  */
 
 var DOMINI = 'biada.net';
-var ROLS_GESTIONATS_AL_FULL = ['Administrador', 'Equip directiu'];
+/** Úniques accions que pot fer l'administrador de sucre: només lectura. */
+var ACCIONS_SUCRE = ['sessio', 'dades', 'pestanya', 'registre', 'presencia', 'cursos', 'propostes'];
+var ROLS_GESTIONATS_AL_FULL = ['Administrador', 'Equip directiu', 'Administrador de sucre'];
 
 /* ---------------- Entrada ---------------- */
 
@@ -25,8 +27,13 @@ function doPost(e) {
     req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     preparaCurs_(req.curs);                                  // curs demanat (o el per defecte), abans de llegir rols
     var usuari = autenticar_(req.token);
+    var sucre = usuari.sucre === true;                       // es decideix amb l'usuari real, abans de cap suplantació
     if (req.suplanta) usuari = suplanta_(usuari, req.suplanta);
     usuari = comprovaCurs_(usuari, req.accio);
+    if (sucre) {
+      usuari.sucre = true;
+      if (ACCIONS_SUCRE.indexOf(req.accio) < 0) throw errorPublic_('🍬 Administrador de sucre: els canvis no es desen mai al full.', 'sucre');
+    }
     var accio = ACCIONS[req.accio];
     if (!accio) throw errorPublic_('Acció desconeguda: ' + req.accio, 'accio');
     if (calProposta_(usuari, req.accio)) return json_({ ok: true, dades: creaProposta_(usuari, req.accio, req.params || {}) });
@@ -197,6 +204,7 @@ var ACCIONS = {
         var o = {};
         cap.forEach(function (c, j) { o[c] = valors[i][j] instanceof Date ? Utilities.formatDate(valors[i][j], tz, 'yyyy-MM-dd HH:mm:ss') : valors[i][j]; });
         o._fila = ini + i;
+        if (!potVeureColumna_(u, String(o['Pestanya'] || ''), String(o['Acció'] || '').replace(/^.*?: /, ''))) { o['Valor anterior'] = '•••'; o['Valor nou'] = '•••'; }
         o._desfet = String(o['Desfet'] || '');
         o._desfer = !o._desfet && esDesfeible_(o);
         delete o['Desfer']; delete o['Desfet'];
@@ -1095,7 +1103,7 @@ var ACCIONS = {
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
 /** Versió del codi del servidor: l'app l'ensenya per saber si l'Apps Script publicat és l'últim. */
-var VERSIO_API = '2026-12-15g';
+var VERSIO_API = '2026-12-17';
 
 var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-' };
 
@@ -1664,6 +1672,12 @@ function rolsDe_(email) {
       if (u.depsBloquejats.indexOf(f.Departament) < 0) u.depsBloquejats.push(f.Departament);
     }
   });
+  // Administrador de sucre: veu l'app com l'administrador (sense dades personals) però no pot desar res
+  if (u.rols.indexOf('Administrador de sucre') >= 0) {
+    u.sucre = true;
+    u.rols = u.rols.filter(function (r) { return r !== 'Administrador de sucre' && r !== 'Equip directiu'; });
+    if (u.rols.indexOf('Administrador') < 0) u.rols.unshift('Administrador');
+  }
   var altres = u.rols.filter(function (r) { return ['Administrador', 'Equip directiu'].indexOf(r) < 0; });
   if (u.rols.length > 1 && !(u.rols.length === 2 && altres.length === 0))
     u.avisos.push('Aquest correu té més d\'un rol a Correus (' + u.rols.join(', ') + '): només es permet Administrador + Equip directiu.');
@@ -1685,7 +1699,7 @@ function nomesProfessorat_(u) { return u.rols.length === 1 && u.rols[0] === 'Pro
 
 function perfilPublic_(u) {
   return { email: u.email, nom: u.nom, rols: u.rols, departaments: u.departaments, acronims: u.acronims, avisos: u.avisos,
-    real: u.real || null, horariOcult: !veuTotsHoraris_(u) && u.horariOcult === true };
+    real: u.real || null, horariOcult: !veuTotsHoraris_(u) && u.horariOcult === true, sucre: u.sucre === true };
 }
 
 /* ---------------- Permisos de lectura ---------------- */
@@ -1703,7 +1717,7 @@ function pestanyesVisibles_(u) {
 
 function potVeureColumna_(u, nomPestanya, col) {
   var def = columnesDe(nomPestanya).filter(function (c) { return c.nom === col; })[0];
-  if (def && def.sensible) return te_(u, 'Administrador') || te_(u, 'Equip directiu');
+  if (def && def.sensible) return !u.sucre && (te_(u, 'Administrador') || te_(u, 'Equip directiu'));
   return true;
 }
 
@@ -1744,6 +1758,7 @@ function llegirPestanya_(nom) {
 /* ---------------- Registre ---------------- */
 
 function registrar_(u, accio, pestanya, idFila, abans, despres, desfer) {
+  if (u && u.sucre) return;                       // l'administrador de sucre no deixa cap rastre al full
   try {
     var lock = LockService.getDocumentLock();
     lock.waitLock(10000);

@@ -123,7 +123,8 @@
         { titol: 'Equip directiu i caps', text: [
           'L\'interruptor bloqueja tota l\'edició de la persona. Les caselles diuen què pot modificar.',
           'Als caps de departament: <b>Edició de la persona</b> bloqueja només aquell cap; <b>Departament sencer</b> bloqueja l\'assignació del departament per a tothom (menys l\'administrador); <b>Edició d\'horaris</b> li deixa moure blocs a l\'editor d\'horaris, només els del seu departament.',
-          'Els rols (equip directiu, administrador…) no es canvien aquí: només directament al full mestre, a la pestanya Correus.'],
+          'Els rols (equip directiu, administrador…) no es canvien aquí: només directament al full mestre, a la pestanya Correus.',
+          '<b>🍬 Administrador de sucre</b> (rol de la pestanya Correus): veu l\'app com l\'administrador, però sense DNI, mòbil ni data de naixement, i els seus canvis no es desen mai. Es fan només a la seva pantalla. A dalt a la dreta surt un compte enrere d\'1 minut, que torna a començar amb cada canvi nou. Quan arriba a zero, o en prémer <b>Desfés ara</b>, tot torna a com estava. Algunes accions (crear cursos, copiar l\'assignació, desfer del Registre…) no es poden provar.'],
           imatges: [img('permisos')] },
         { titol: 'Horari visible per al professorat', text: [
           'Primer mana l\'<b>estat del curs</b> i, a «Horaris provisionals», el xec del cap a l\'Assignació (vegeu l\'Ajuda de Cursos). Aquí només pots <b>amagar</b> l\'horari a docents concrets: qui té la casella desmarcada no el veu, encara que l\'estat del curs ho permeti. Cada curs té la seva tria.',

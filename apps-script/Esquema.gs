@@ -36,7 +36,7 @@ var LLISTES = {
   'Quadrimestre': ['1r', '2n'],
   'Període': ['P1', 'P2', 'P3', 'P4', 'P5', 'P6'],
   'Tipus d\'espai': ['Taller', 'Aula de teoria', 'Laboratori', 'Altres'],
-  'Rol': ['Administrador', 'Equip directiu', 'Coordinació', 'Cap de departament'],
+  'Rol': ['Administrador', 'Equip directiu', 'Coordinació', 'Cap de departament', 'Administrador de sucre'],
   'Torn': ['Matí', 'Tarda'],
   'Dia': ['Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres'],
   'Tipus de disponibilitat': ['Docent', 'Grup', 'Aula'],

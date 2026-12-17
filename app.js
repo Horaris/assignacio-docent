@@ -145,6 +145,8 @@
   function errorSilenciós() { var e = new Error(''); e.silenci = true; return e; }
   var forcaMajorAvisat = false;
   function api(accio, params, ambProgres) {
+    // Administrador de sucre: cap canvi arriba al servidor; es fa només a la pantalla i es desfà al cap d'un minut
+    if (estat.perfil && estat.perfil.sucre && window.Sucre && !window.Sucre.esLectura(accio)) return window.Sucre.simula(accio, params);
     var r0 = (estat.perfil && estat.perfil.rols) || [];
     if (!forcaMajorAvisat && ACCIONS_PROPOSTA.indexOf(accio) >= 0 && estat.cursos && estat.cursos.mestre && estatCurs() === 'Horaris definitius'
         && r0.indexOf('Administrador') < 0) {
@@ -402,7 +404,8 @@
     var rols = $('usuari-rols'); rols.innerHTML = '';
     p.rols.forEach(function (r) {
       var t = r === 'Cap de departament' && p.departaments.length ? r + ' (' + p.departaments.join(', ') + ')' : r;
-      rols.appendChild(el('span', { class: 'etiqueta', text: t }));
+      if (p.sucre && r === 'Administrador') t = '🍬 Administrador de sucre';
+      rols.appendChild(el('span', { class: 'etiqueta' + (p.sucre && r === 'Administrador' ? ' etiqueta-sucre' : ''), text: t }));
     });
 
     $('avisos').innerHTML = '';
