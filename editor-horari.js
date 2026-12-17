@@ -57,10 +57,17 @@
     var depDe = {}, grups = {}, docs = {};
     files('Mòduls per grup').forEach(function (f) { depDe[f.Grup + '|' + f['Mòdul']] = f.Departament; if (deps.indexOf(f.Departament) >= 0) grups[String(f.Grup)] = true; });
     files('Professorat').forEach(function (f) { if (f['Acrònim'] && deps.indexOf(f.Departament) >= 0) docs[String(f['Acrònim'])] = true; });
-    LIM = { clau: deps.join('|'), mpg: A.estat.pestanyes['Mòduls per grup'], deps: deps, depDe: depDe, grups: grups, docs: docs };
+    // Coordinació: els grups del seu nivell (i el professorat que hi fa classe)
+    var gc = (A.estat.permisos || {}).horarisGrups || [], grupsCoord = {};
+    gc.forEach(function (g) { grupsCoord[String(g)] = true; grups[String(g)] = true; });
+    if (gc.length) files('Blocs').forEach(function (b) {
+      if (!grupsCoord[String(b.Grup)]) return;
+      [b['Docent 1'], b['Docent 2']].forEach(function (d) { if (d) docs[String(d)] = true; });
+    });
+    LIM = { clau: deps.join('|'), mpg: A.estat.pestanyes['Mòduls per grup'], deps: deps, depDe: depDe, grups: grups, docs: docs, grupsCoord: grupsCoord };
     return LIM;
   }
-  function delMeu(b) { var l = limits(); return !l || l.deps.indexOf(l.depDe[b.Grup + '|' + b['Mòdul']]) >= 0; }
+  function delMeu(b) { var l = limits(); return !l || !!l.grupsCoord[String(b.Grup)] || l.deps.indexOf(l.depDe[b.Grup + '|' + b['Mòdul']]) >= 0; }
   function sessioMeva(s) { var l = limits(); return !l || (s.Docent ? !!l.docs[String(s.Docent)] : !!l.grups[String(s.Grup)]); }
   function disMeva(tipus, element) { var l = limits(); return !l || (tipus === 'Docent' ? !!l.docs[String(element)] : tipus === 'Grup' ? !!l.grups[String(element)] : false); }
   /** No es pot moure: fixat, o d'un altre departament (per a un cap). */

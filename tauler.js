@@ -217,6 +217,7 @@
   window.Tauler = {
     disponible: function () {
       A = window.App;
+      if (A.estat.permisos && A.estat.permisos.tauler === false) return false;      // l'administrador li ha tret el Tauler
       return !!window.Assignacio && !!A.estat.pestanyes.Blocs && (te('Administrador') || te('Equip directiu') || te('Coordinació'));
     },
     pinta: pinta

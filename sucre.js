@@ -120,6 +120,8 @@
   /** Crida des de App.api quan l'usuari és administrador de sucre. Retorna una promesa com la del servidor. */
   function simula(accio, params) {
     A = window.App;
+    var mode = (A.estat.permisos && A.estat.permisos.sucreMode) || 'Edita';
+    if (mode !== 'Edita') return Promise.reject(new Error('🍬 Només pots consultar: l\'administrador t\'ha posat en mode «' + mode + '».'));
     var fn = SIMULA[accio];
     if (!fn) {
       var e = new Error('🍬 Mode sucre: «' + accio + '» no es pot provar (treballa directament al servidor).');

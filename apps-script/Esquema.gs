@@ -139,7 +139,9 @@ var ESQUEMA = {
     // Curs nou: el cap de departament confirma qui continua (els definitius continuen per defecte)
     { nom: 'Continuïtat', tipus: 'text', llista: 'Continuïtat' },
     // L'administrador decideix (a Permisos) qui del professorat pot veure el seu horari. Buit = el pot veure.
-    { nom: 'Horari visible', tipus: 'bool' }
+    { nom: 'Horari visible', tipus: 'bool' },
+    { nom: 'Visualització', tipus: 'bool' },
+    { nom: 'Excepcions', tipus: 'text' }
   ]},
   'Professorat no actiu': { comunes: true, colsDe: 'Professorat', colsExtra: [
     { nom: 'Data de baixa', tipus: 'data' },
@@ -171,7 +173,10 @@ var ESQUEMA = {
     { nom: 'Càrrec', tipus: 'text' },
     { nom: 'Departament', tipus: 'text', ref: 'Departaments' },
     { nom: 'Edició bloquejada', tipus: 'bool' },
-    { nom: 'Permisos d\'edició', tipus: 'text' }
+    { nom: 'Permisos d\'edició', tipus: 'text' },
+    { nom: 'Visualització', tipus: 'bool' },
+    { nom: 'Nivell', tipus: 'text' },
+    { nom: 'Excepcions', tipus: 'text' }
   ]},
   'Blocs': { comunes: true, cols: [
     { nom: 'Grup', tipus: 'text', ref: 'Grups' },

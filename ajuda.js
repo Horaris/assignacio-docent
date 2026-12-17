@@ -118,20 +118,22 @@
           imatges: [img('carrecs-fitxa')] }
       ] },
     { mode: 'permisos', titol: 'Permisos', icona: '🔐',
-      intro: 'Només l\'administrador: qui pot modificar dades a l\'app.',
+      intro: 'Només l\'administrador. Per defecte, cadascú fa el que diu l\'estat del curs; aquí s\'hi poden afegir o treure permisos persona per persona.',
       seccions: [
-        { titol: 'Equip directiu i caps', text: [
-          'L\'interruptor bloqueja tota l\'edició de la persona. Les caselles diuen què pot modificar.',
-          'Als caps de departament: <b>Edició de la persona</b> bloqueja només aquell cap; <b>Departament sencer</b> bloqueja l\'assignació del departament per a tothom (menys l\'administrador); <b>Edició d\'horaris</b> li deixa moure blocs a l\'editor d\'horaris, només els del seu departament.',
-          'Els rols (equip directiu, administrador…) no es canvien aquí: només directament al full mestre, a la pestanya Correus.',
-          '<b>🍬 Administrador de sucre</b> (rol de la pestanya Correus): veu l\'app com l\'administrador, però sense DNI, mòbil ni data de naixement, i els seus canvis no es desen mai. Es fan només a la seva pantalla. A dalt a la dreta surt un compte enrere d\'1 minut, que torna a començar amb cada canvi nou. Quan arriba a zero, o en prémer <b>Desfés ara</b>, tot torna a com estava. Algunes accions (crear cursos, copiar l\'assignació, desfer del Registre…) no es poden provar.'],
-          imatges: [img('permisos')] },
-        { titol: 'Horari visible per al professorat', text: [
-          'Primer mana l\'<b>estat del curs</b> i, a «Horaris provisionals», el xec del cap a l\'Assignació (vegeu l\'Ajuda de Cursos). Aquí només pots <b>amagar</b> l\'horari a docents concrets: qui té la casella desmarcada no el veu, encara que l\'estat del curs ho permeti. Cada curs té la seva tria.',
-          'A sota de tot, tries qui del professorat pot veure el seu horari (a Horari i a Les meves hores).',
-          '<b>✓ Tots</b> i <b>✕ Ningú</b> ho canvien per a tothom. La casella de cada departament el canvia sencer, i amb la fletxa ▸ es desplega per triar docent per docent.',
-          'Qui no el pot veure no rep cap dada de l\'horari. La coordinació també segueix aquesta tria; l\'administrador, l\'equip directiu i els caps de departament els veuen sempre.'],
-          imatges: [img('permisos-horari')] }
+        { titol: 'Els sis grups', text: [
+          '<b>Administradors</b> (ho poden fer tot), <b>Administradors de sucre</b>, <b>Equip directiu</b>, <b>Caps de departament</b> (i de seminari), <b>Coordinació</b> i <b>Professorat</b> (per departaments, com a la pestanya Professorat).',
+          'Cada grup i cada departament es plega i es desplega clicant-ne el títol. A dalt, <b>Plega-ho tot / Desplega-ho tot</b> ho fa amb tots alhora.'] },
+        { titol: 'Botons generals i interruptors', text: [
+          '<b>Visualització</b> ON/OFF: amb OFF la persona pot entrar però no veu res. <b>Edició</b> ON/OFF: amb OFF pot mirar però no pot canviar res (el professorat no té botó d\'Edició).',
+          'Equip directiu: Professorat, Càrrecs, Assignació de blocs, Edició d\'horaris, Propostes (validar-les) i Tauler (veure\'l). Caps i coordinació: Horaris (professor, grup i aula), Assignació de mòduls i menú Propostes. Professorat: veure l\'Horari i l\'Assignació de mòduls.',
+          '<b>Verd</b> i <b>vermell</b>: el que diu l\'estat del curs. <b>Blau</b>: una excepció feta a mà; el botó <b>↺</b> la treu i torna a l\'estat del curs.',
+          '<b>⚠</b>: l\'excepció dona un permís amb el botó general en OFF (se salta la norma general). Abans de fer-ho, l\'app ho pregunta.',
+          'La coordinació té els mateixos interruptors que els caps, però per defecte en vermell. Si en poses algun en verd, ho pot fer als grups del seu <b>nivell</b> (CFGB, CFGM, CFGS, IFE, PFI…), que es tria amb les etiquetes sota el nom.',
+          'Als curs productiu, un cap amb «Horaris» en verd continua fent propostes: l\'interruptor no salta la validació.'] },
+        { titol: 'Afegir i treure càrrecs', text: [
+          '<b>+ Afegeix un càrrec</b>: caps de departament (o de seminari), coordinació i administradors de sucre. El botó <b>✕</b> de cada fila el treu.',
+          'Administradors i equip directiu només es posen i es treuen directament al full (pestanya Correus). Ningú no es pot treure a si mateix.',
+          '<b>Administrador de sucre</b>: <b>Edita</b> (fa canvis de prova que es desfan al cap d\'un minut), <b>Visualitza</b> (només mira) o <b>No visualitza</b>.'] }
       ] },
     { mode: 'dades', titol: 'Dades del full', icona: '📋',
       intro: 'Només l\'administrador: totes les pestanyes del full de càlcul.',

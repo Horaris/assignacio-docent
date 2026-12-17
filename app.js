@@ -410,6 +410,7 @@
 
     $('avisos').innerHTML = '';
     (p.avisos || []).forEach(function (a) { avis('alerta', a); });
+    if (estat.permisos && estat.permisos.visual === false) avis('alerta', 'L\'administrador t\'ha desactivat la visualització: pots entrar, però no veuràs cap dada.');
 
     var noms = Object.keys(d.pestanyes);
     estat.aDemanda = d.pestanyesADemanda || [];

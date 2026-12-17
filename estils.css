@@ -1061,3 +1061,46 @@ body.ample main { max-width: none; padding-left: 14px; padding-right: 14px; }
 .sucre-boto:hover { background: #7a1446; }
 @keyframes sucre-batec { 50% { transform: scale(1.04); } }
 @media print { .sucre-caixa { display: none !important; } }
+
+/* Permisos per persona */
+.perm-eines { align-items: center; flex-wrap: wrap; gap: 8px; }
+.perm-llegenda { font-size: 12px; color: var(--suau); display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-left: 8px; }
+.perm-mostra { display: inline-block; width: 22px; height: 12px; border-radius: 8px; margin-left: 6px; }
+.perm-mostra.verd { background: #2e8b57; } .perm-mostra.vermell { background: #c0392b; } .perm-mostra.blau { background: #2563eb; }
+.perm-grup { background: #fff; border: 1px solid var(--vora); border-radius: 12px; padding: 8px 14px; margin: 10px 0; }
+.perm-grup.plegat { padding-bottom: 8px; }
+.perm-grup-barra { display: flex; align-items: center; gap: 8px; }
+.perm-grup-cap { display: inline-flex; align-items: center; gap: 8px; background: none; border: 0; font: inherit; font-size: 17px; font-weight: 700; color: var(--text, #1d2733); cursor: pointer; padding: 4px 0; }
+.perm-fletxa { display: inline-block; width: 16px; color: var(--suau); }
+.perm-compte { font-size: 12px; font-weight: 600; background: #eef2f7; color: var(--suau); border-radius: 10px; padding: 1px 8px; }
+.taula-permisos th.c, .taula-permisos td.c { text-align: center; }
+.taula-permisos th { font-size: 11.5px; white-space: normal; max-width: 130px; vertical-align: bottom; }
+.taula-permisos .perm-persona { min-width: 260px; }
+.taula-permisos tr.perm-dep { cursor: pointer; }
+.taula-permisos tr.perm-dep td { background: #f4f6f9; padding: 6px 10px; }
+.perm-general { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 3px 4px 3px 10px; font: inherit; font-size: 11.5px; cursor: pointer; border: 1px solid; }
+.perm-general .pg-valor { border-radius: 999px; padding: 1px 8px; font-weight: 700; color: #fff; }
+.perm-general.on { background: #e6f4ea; border-color: #9fd3ae; color: #1e6b35; } .perm-general.on .pg-valor { background: #2e8b57; }
+.perm-general.off { background: #fdecea; border-color: #f1c3c0; color: #b3261e; } .perm-general.off .pg-valor { background: #c0392b; }
+.perm-cont { display: inline-flex; align-items: center; gap: 4px; }
+.perm-int { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 11.5px; user-select: none; }
+.perm-int input { position: absolute; opacity: 0; pointer-events: none; }
+.perm-pista { position: relative; width: 34px; height: 18px; border-radius: 999px; background: #c0392b; transition: background .15s; flex: none; }
+.perm-pista::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: left .15s; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+.perm-int.encès .perm-pista::after { left: 18px; }
+.perm-int.verd .perm-pista { background: #2e8b57; } .perm-int.verd .perm-text { color: #1e6b35; }
+.perm-int.vermell .perm-pista { background: #c0392b; } .perm-int.vermell .perm-text { color: #b3261e; }
+.perm-int.blau .perm-pista { background: #2563eb; } .perm-int.blau:not(.encès) .perm-pista { background: #93b4f5; } .perm-int.blau .perm-text { color: #1d4ed8; font-weight: 600; }
+.perm-int input:focus-visible + .perm-pista { outline: 2px solid #2563eb; outline-offset: 2px; }
+.perm-perill { color: #b45309; font-size: 15px; cursor: help; }
+.perm-reset { border: 1px solid #bfd0f5; background: #eef3fe; color: #1d4ed8; border-radius: 6px; font-size: 12px; padding: 0 5px; cursor: pointer; line-height: 18px; }
+.perm-treu { border: 1px solid #f1c3c0; background: #fff; color: #b3261e; border-radius: 6px; cursor: pointer; padding: 1px 7px; }
+.perm-treu:disabled { opacity: .35; cursor: default; }
+.perm-nivells { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
+.xip-nivell { font: inherit; font-size: 10.5px; border: 1px solid var(--vora); background: #fff; color: var(--suau); border-radius: 8px; padding: 0 6px; cursor: pointer; }
+.xip-nivell.on { background: #1d3b5c; color: #fff; border-color: #1d3b5c; }
+.perm-tres button.mode-edita.actiu { background: #9b1c5a; color: #fff; }
+.perm-tres button.mode-visualitza.actiu { background: #2e8b57; color: #fff; }
+.perm-tres button.mode-no-visualitza.actiu { background: #c0392b; color: #fff; }
+.modal-botons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+.taula-permisos { table-layout: fixed; width: 100%; }

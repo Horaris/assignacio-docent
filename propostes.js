@@ -116,6 +116,8 @@
     disponible: function () {
       A = window.App;
       if (!(A.estat.cursos && A.estat.cursos.mestre)) return false;
+      var pm = A.estat.permisos || {};
+      if ('propostes' in pm) return !!pm.propostes;
       var r = rols();
       return r.indexOf('Administrador') >= 0 || r.indexOf('Equip directiu') >= 0 || r.indexOf('Cap de departament') >= 0;
     },

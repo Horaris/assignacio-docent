@@ -1,266 +1,285 @@
-/* Assignació docent · Permisos d'edició per persona (només administrador) */
+/* Gestió d'Horaris · Permisos (només administrador)
+ * Sis grups plegables: Administradors, Administradors de sucre, Equip directiu, Caps de departament, Coordinació i Professorat.
+ * Cada persona té dos botons generals (Visualització i Edició; el professorat només Visualització) i uns interruptors per àrea.
+ *   Verd / vermell: el que diu l'estat del curs.  Blau: excepció feta a mà (amb ↺ per tornar a l'estat).
+ *   ⚠: l'excepció dona un permís amb el botó general apagat (se salta la norma general).
+ * El càlcul el fa el servidor (acció permisosPersones), així la pantalla diu exactament el que l'app aplica. */
 (function () {
   'use strict';
 
-  var A = null;
+  var A = null, dades = null, carregant = false;
+  var plegat = {};                        // grup o departament → true si està plegat
   var $ = function (id) { return document.getElementById(id); };
   function el(t, a, f) { return A.el(t, a, f); }
-  function files(nom) { var t = A.estat.pestanyes[nom]; return t ? t.files.filter(function (f) { return f.Actiu !== false; }) : []; }
-  function rols() { return (A.estat.perfil && A.estat.perfil.rols) || []; }
-  function esAdmin() { return rols().indexOf('Administrador') >= 0; }
 
-  var AREES = [
-    { id: 'Professorat', text: 'Professorat', ajuda: 'Fitxes del professorat, altes i baixes' },
-    { id: 'Càrrecs', text: 'Càrrecs', ajuda: 'Places de càrrec i qui les ocupa' },
-    { id: 'Blocs', text: 'Assignació de blocs', ajuda: 'Assignar docents i aules als mòduls de tots els departaments, i publicar' },
-    { id: 'Horaris', text: 'Edició d\'horaris', ajuda: 'Moure blocs de dia i hora a l\'editor d\'horaris (Horari › Edita professorat / grup)' }
+  var GRUPS = [
+    ['Administrador', 'Administradors', 'Sempre ho poden fer tot. Només es posen i es treuen directament al full (pestanya Correus).'],
+    ['Administrador de sucre', 'Administradors de sucre', 'Veuen l\'app com l\'administrador (sense dades personals). «Edita»: fan canvis de prova que es desfan al cap d\'un minut; mai es desa res.'],
+    ['Equip directiu', 'Equip directiu', 'Per defecte ho poden fer tot. Només es posen i es treuen directament al full (pestanya Correus).'],
+    ['Cap de departament', 'Caps de departament', 'Per defecte fan el que diu l\'estat del curs per al seu departament.'],
+    ['Coordinació', 'Coordinació', 'Els mateixos interruptors que els caps, però per defecte en vermell. Si en poses algun en verd, ho poden fer als grups del seu nivell.'],
+    ['Professorat', 'Professorat', 'Per defecte veuen el que diu l\'estat del curs i el que ha fet visible el cap del seu departament.']
   ];
-  var COL_AREES = 'Permisos d\'edició';
 
-  function areesDe(f) {
-    var t = String(f[COL_AREES] == null ? '' : f[COL_AREES]).trim();
-    if (!t) return AREES.map(function (a) { return a.id; });
-    return t.split(/[;,]/).map(function (x) { return x.trim(); }).filter(function (x) { return x && x !== '-'; });
+  function carrega() {
+    if (carregant) return;
+    carregant = true;
+    A.carregant(true, 'Llegint els permisos…');
+    A.api('permisosPersones', {}).then(function (r) {
+      carregant = false; A.carregant(false); dades = r; pinta();
+    }).catch(function (e) {
+      carregant = false; A.carregant(false);
+      if (!A.errorSessio(e)) A.toast(e.message, 'error');
+      var arrel = $('vista-permisos');
+      arrel.innerHTML = '';
+      arrel.appendChild(el('p', { class: 'avis avis-alerta', text: 'No s\'han pogut llegir els permisos: ' + e.message + ' (cal la versió nova de l\'Apps Script).' }));
+    });
   }
-  function nomDe(correu) {
-    var p = files('Professorat').filter(function (f) { return String(f['Correu biada'] || '').toLowerCase() === String(correu).toLowerCase(); })[0];
-    return p ? [p.Nom, p['Cognom 1'], p['Cognom 2']].filter(Boolean).join(' ') : '';
+
+  function desa(params, ok) {
+    A.carregant(true, 'Desant…');
+    return A.api('desaPermisos', params).then(function (r) {
+      A.carregant(false); dades = r; A.toast(ok || 'Permís desat', 'ok'); pinta();
+    }).catch(function (e) {
+      A.carregant(false);
+      if (!A.errorSessio(e)) A.toast(e.message, 'error');
+      pinta();
+    });
   }
-  function interruptor(actiu, onChange, titol) {
+  function pestanyaDe(p) { return p.rol === 'Professorat' ? 'Professorat' : 'Correus'; }
+
+  /* ---------- Controls ---------- */
+  function botoGeneral(text, actiu, fn, titol) {
+    var b = el('button', { type: 'button', class: 'perm-general ' + (actiu ? 'on' : 'off'), title: titol || '' }, [
+      el('span', { class: 'pg-nom', text: text }), el('span', { class: 'pg-valor', text: actiu ? 'ON' : 'OFF' })]);
+    b.addEventListener('click', function () { fn(!actiu); });
+    return b;
+  }
+  /** Interruptor d'àrea: verd/vermell (estat del curs) o blau (excepció), amb ⚠ si se salta la norma general. */
+  function interruptor(p, a) {
+    var exc = a.origen === 'excepcio';
+    var classe = 'perm-int ' + (exc ? 'blau' : a.valor ? 'verd' : 'vermell') + (a.valor ? ' encès' : '');
+    var textOn = a.tipus === 'veu' ? 'Veu' : 'Pot editar', textOff = a.tipus === 'veu' ? 'No veu' : 'Bloquejat';
+    var titol = a.nom + ': ' + (a.valor ? textOn : textOff) + (exc ? ' (excepció feta a mà)' : a.origen === 'general' ? ' (pel botó general)' : ' (segons l\'estat del curs)');
     var chk = el('input', { type: 'checkbox' });
-    chk.checked = actiu;
-    var l = el('label', { class: 'commutador', title: titol || '' }, [chk, el('span', { class: 'commutador-pista' }), el('span', { class: 'commutador-text', text: actiu ? 'Pot editar' : 'Bloquejat' })]);
-    chk.addEventListener('change', function () { onChange(chk.checked, chk); });
-    return l;
+    chk.checked = !!a.valor;
+    var l = el('label', { class: classe, title: titol }, [chk, el('span', { class: 'perm-pista' }), el('span', { class: 'perm-text', text: a.valor ? textOn : textOff })]);
+    chk.addEventListener('change', function () {
+      var nou = chk.checked;
+      var valor = nou === a.defecte ? null : nou;            // si torna a ser el de l'estat, no cal excepció
+      if (valor !== null && nou && !a.general && !window.confirm('El botó general de ' + (a.tipus === 'veu' ? 'Visualització' : 'Edició') + ' és OFF.\n\nSi actives «' + a.nom + '», aquesta persona ho podrà fer igualment i se saltarà la norma general (sortirà ⚠). Continuar?')) { chk.checked = !nou; return; }
+      desa(paramsPersona(p, { excepcio: { area: a.id, valor: valor } }), a.nom + ': ' + (nou ? textOn : textOff));
+    });
+    var cel = [l];
+    if (a.salta) cel.push(el('span', { class: 'perm-perill', text: '⚠', title: 'Aquest permís se salta la norma general (el botó general és OFF)' }));
+    if (exc) {
+      var r = el('button', { type: 'button', class: 'perm-reset', text: '↺', title: 'Torna al que diu l\'estat del curs' });
+      r.addEventListener('click', function () { desa(paramsPersona(p, { excepcio: { area: a.id, valor: null } }), a.nom + ': torna a l\'estat del curs'); });
+      cel.push(r);
+    }
+    return el('td', { class: 'c perm-cel' }, [el('div', { class: 'perm-cont' }, cel)]);
+  }
+  function paramsPersona(p, extra) {
+    var o = { pestanya: pestanyaDe(p) };
+    if (p.ids) o.ids = p.ids; else o.id = p.id;
+    return Object.assign(o, extra);
+  }
+  function persona(p) {
+    if (p.rol === 'Professorat') return el('td', { class: 'perm-persona' }, [el('strong', { text: p.nom || p.acronim }), el('div', { class: 'suau', text: p.acronim })]);
+    var cos = [el('strong', { text: p.carrec || p.correu }), el('div', { class: 'suau', text: p.correu })];
+    if (p.rol === 'Coordinació') cos.push(selectorNivells(p));
+    return el('td', { class: 'perm-persona' }, cos);
+  }
+  function selectorNivells(p) {
+    var cont = el('div', { class: 'perm-nivells', title: 'Nivells (ensenyaments) dels grups que pot editar' });
+    (dades.nivells || []).forEach(function (n) {
+      var on = (p.nivells || []).indexOf(n.id) >= 0;
+      var b = el('button', { type: 'button', class: 'xip-nivell' + (on ? ' on' : ''), text: n.id, title: n.nom });
+      b.addEventListener('click', function () {
+        var nou = (p.nivells || []).filter(function (x) { return x !== n.id; });
+        if (!on) nou.push(n.id);
+        desa({ pestanya: 'Correus', id: p.id, nivells: nou }, 'Nivell desat');
+      });
+      cont.appendChild(b);
+    });
+    return cont;
+  }
+  function botoTreu(p) {
+    var b = el('button', { type: 'button', class: 'perm-treu', text: '✕', title: 'Treu aquest càrrec' });
+    if (String(p.correu || '').toLowerCase() === dades.jo) { b.disabled = true; b.title = 'No et pots treure a tu mateix'; }
+    b.addEventListener('click', function () {
+      if (!window.confirm('Treure ' + (p.carrec || p.correu) + ' (' + p.rol + ')?\n\nDeixarà de tenir aquest càrrec a l\'app.')) return;
+      A.carregant(true, 'Traient…');
+      A.api('esborraFila', { pestanya: 'Correus', id: p.id }).then(function () {
+        A.carregant(false); A.toast('Càrrec tret', 'ok'); dades = null; carrega();
+      }).catch(function (e) { A.carregant(false); if (!A.errorSessio(e)) A.toast(e.message, 'error'); });
+    });
+    return el('td', { class: 'c' }, [b]);
   }
 
-  function desa(f, params, ok) {
-    A.carregant(true, 'Desant…');
-    var p = Object.assign({ id: f.ID, versio: f['Versió'] }, params);
-    return A.api('desaPermis', p).then(function (r) {
-      A.carregant(false);
-      A.substitueixFila('Correus', f, r.fila);
-      A.toast(ok, 'ok');
-      pinta();
-    }).catch(function (e) {
-      A.carregant(false);
-      if (!A.errorSessio(e)) A.toast(e.message, 'error');
-      pinta();
-    });
+  /* ---------- Grups ---------- */
+  function seccio(clau, titol, ajuda, n, cos, eines) {
+    var obert = !plegat[clau];
+    var cap = el('button', { type: 'button', class: 'perm-grup-cap', 'aria-expanded': String(obert) }, [
+      el('span', { class: 'perm-fletxa', text: obert ? '▾' : '▸' }), el('span', { class: 'perm-grup-nom', text: titol }), el('span', { class: 'perm-compte', text: String(n) })]);
+    cap.addEventListener('click', function () { plegat[clau] = obert; pinta(); });
+    var s = el('section', { class: 'perm-grup' + (obert ? '' : ' plegat') }, [el('div', { class: 'perm-grup-barra' }, [cap].concat(eines || []))]);
+    if (obert) { s.appendChild(el('p', { class: 'ajuda', text: ajuda })); s.appendChild(cos); }
+    return s;
   }
-  function desaDep(dep, bloquejat) {
-    A.carregant(true, 'Desant…');
-    return A.api('estatDepartament', { departament: dep.ID, bloquejat: bloquejat }).then(function (r) {
-      A.carregant(false);
-      A.substitueixFila('Departaments', dep, r.departament);
-      A.toast(bloquejat ? 'Departament ' + dep.ID + ' bloquejat' : 'Departament ' + dep.ID + ' desbloquejat', 'ok');
-      pinta();
-    }).catch(function (e) {
-      A.carregant(false);
-      if (!A.errorSessio(e)) A.toast(e.message, 'error');
-      pinta();
+  /** Amplades fixes perquè totes les taules quedin alineades: persona, botons generals i interruptors. */
+  function colgroup(nGenerals, nArees, treure) {
+    var c = [el('col', { style: 'width:300px' })];
+    for (var i = 0; i < nGenerals; i++) c.push(el('col', { style: 'width:150px' }));
+    for (var j = 0; j < nArees; j++) c.push(el('col', {}));
+    if (treure) c.push(el('col', { style: 'width:46px' }));
+    return el('colgroup', {}, c);
+  }
+  function capcalera(cols) {
+    return el('thead', {}, [el('tr', {}, cols.map(function (c) { return el('th', { class: c[1] || '', text: c[0], title: c[2] || '' }); }))]);
+  }
+
+  function taulaCarrec(rol, llista) {
+    var arees = dades.arees[rol] || [];
+    var cols = [['Persona'], ['Visualització', 'c'], ['Edició', 'c']].concat(arees.map(function (a) { return [a[2], 'c']; }));
+    var treure = rol === 'Cap de departament' || rol === 'Coordinació';
+    if (treure) cols.push(['', 'c']);
+    var t = el('table', { class: 'taula-gestio taula-permisos' }, [colgroup(2, arees.length, treure), capcalera(cols)]);
+    var cos = el('tbody');
+    llista.forEach(function (p) {
+      var tr = el('tr', { class: !p.visual ? 'fila-bloquejada' : '' }, [persona(p),
+        el('td', { class: 'c' }, [botoGeneral('Visualització', p.visual, function (v) { desa(paramsPersona(p, { visual: v }), 'Visualització ' + (v ? 'ON' : 'OFF')); })]),
+        el('td', { class: 'c' }, [botoGeneral('Edició', p.edicio, function (v) { desa(paramsPersona(p, { edicio: v }), 'Edició ' + (v ? 'ON' : 'OFF')); })])
+      ]);
+      p.arees.forEach(function (a) { tr.appendChild(interruptor(p, a)); });
+      if (treure) tr.appendChild(botoTreu(p));
+      cos.appendChild(tr);
+    });
+    if (!llista.length) cos.appendChild(el('tr', {}, [el('td', { colspan: String(cols.length), class: 'buit', text: 'No n\'hi ha cap.' })]));
+    t.appendChild(cos);
+    return el('div', { class: 'gestio-taula' }, [t]);
+  }
+  function taulaAdmins(llista) {
+    var t = el('table', { class: 'taula-gestio taula-permisos' }, [colgroup(0, 1, false), capcalera([['Persona'], ['Permisos']])]);
+    var cos = el('tbody');
+    llista.forEach(function (p) { cos.appendChild(el('tr', {}, [persona(p), el('td', { class: 'suau', text: 'Ho pot fer tot, sempre.' })])); });
+    t.appendChild(cos);
+    return el('div', { class: 'gestio-taula' }, [t]);
+  }
+  function taulaSucre(llista) {
+    var t = el('table', { class: 'taula-gestio taula-permisos' }, [colgroup(0, 1, true), capcalera([['Persona'], ['Mode', 'c'], ['', 'c']])]);
+    var cos = el('tbody');
+    llista.forEach(function (p) {
+      var seg = el('div', { class: 'segmentat perm-tres' });
+      (dades.modesSucre || []).forEach(function (m) {
+        var b = el('button', { type: 'button', class: (p.mode === m ? 'actiu ' : '') + 'mode-' + m.replace(/\s+/g, '-').toLowerCase(), text: m });
+        b.addEventListener('click', function () { if (p.mode !== m) desa({ pestanya: 'Correus', id: p.id, mode: m }, 'Mode: ' + m); });
+        seg.appendChild(b);
+      });
+      cos.appendChild(el('tr', {}, [persona(p), el('td', { class: 'c' }, [seg]), botoTreu(p)]));
+    });
+    if (!llista.length) cos.appendChild(el('tr', {}, [el('td', { colspan: '3', class: 'buit', text: 'No n\'hi ha cap.' })]));
+    t.appendChild(cos);
+    return el('div', { class: 'gestio-taula' }, [t]);
+  }
+  function taulaProfessorat(llista) {
+    var arees = dades.arees.Professorat || [];
+    var perDep = {}, nomsDep = {};
+    ((A.estat.pestanyes.Departaments || {}).files || []).forEach(function (d) { nomsDep[d.ID] = d.Nom || ''; });
+    llista.forEach(function (p) { var d = String(p.departament || '(sense departament)'); (perDep[d] = perDep[d] || []).push(p); });
+    var cols = [['Docent'], ['Visualització', 'c']].concat(arees.map(function (a) { return [a[2], 'c']; }));
+    var t = el('table', { class: 'taula-gestio taula-permisos' }, [colgroup(1, arees.length, false), capcalera(cols)]);
+    Object.keys(perDep).sort(function (a, b) { return a.localeCompare(b, 'ca'); }).forEach(function (d) {
+      var clau = 'dep:' + d, obert = !plegat[clau], fs = perDep[d].sort(function (a, b) { return String(a.nom).localeCompare(String(b.nom), 'ca'); });
+      var nExc = fs.filter(function (p) { return !p.visual || p.arees.some(function (a) { return a.origen === 'excepcio'; }); }).length;
+      var capDep = el('tr', { class: 'fila-grup perm-dep' }, [el('td', { colspan: String(cols.length) }, [
+        el('span', { class: 'perm-fletxa', text: obert ? '▾' : '▸' }), el('strong', { text: d }), ' ', el('span', { class: 'suau', text: (nomsDep[d] || '') + ' · ' + fs.length + ' docents' + (nExc ? ' · ' + nExc + ' amb excepcions' : '') })])]);
+      capDep.addEventListener('click', function () { plegat[clau] = obert; pinta(); });
+      var tb = el('tbody', {}, [capDep]);
+      if (obert) fs.forEach(function (p) {
+        var tr = el('tr', { class: !p.visual ? 'fila-bloquejada' : '' }, [persona(p),
+          el('td', { class: 'c' }, [botoGeneral('Visualització', p.visual, function (v) { desa(paramsPersona(p, { visual: v }), 'Visualització ' + (v ? 'ON' : 'OFF')); })])]);
+        p.arees.forEach(function (a) { tr.appendChild(interruptor(p, a)); });
+        tb.appendChild(tr);
+      });
+      t.appendChild(tb);
+    });
+    return el('div', { class: 'gestio-taula' }, [t]);
+  }
+
+  /* ---------- Afegir un càrrec ---------- */
+  function afegeixCarrec() {
+    var rol = el('select', {}, ['Cap de departament', 'Coordinació', 'Administrador de sucre'].map(function (r) { return el('option', { value: r, text: r }); }));
+    var correu = el('input', { type: 'email', placeholder: 'nom.cognom@biada.net' });
+    var carrec = el('input', { type: 'text', placeholder: 'p. ex. Cap de seminari de Química' });
+    var dep = el('select', {}, [el('option', { value: '', text: '— Tria el departament —' })].concat(((A.estat.pestanyes.Departaments || {}).files || [])
+      .filter(function (d) { return d.Actiu !== false; }).map(function (d) { return el('option', { value: d.ID, text: d.ID + ' · ' + (d.Nom || '') }); })));
+    var filaDep = el('label', { class: 'camp' }, ['Departament', dep]);
+    function mostra() { filaDep.hidden = rol.value !== 'Cap de departament'; }
+    rol.addEventListener('change', mostra); mostra();
+    var fons = el('div', { class: 'modal-fons' });
+    var ok = el('button', { type: 'button', class: 'boto', text: 'Afegeix' });
+    var no = el('button', { type: 'button', class: 'boto boto-secundari', text: 'Cancel·la' });
+    fons.appendChild(el('div', { class: 'modal' }, [
+      el('h2', { text: 'Afegeix un càrrec' }),
+      el('p', { class: 'ajuda', text: 'Administradors i equip directiu només es poden afegir directament al full (pestanya Correus).' }),
+      el('label', { class: 'camp' }, ['Rol', rol]), el('label', { class: 'camp' }, ['Correu', correu]),
+      el('label', { class: 'camp' }, ['Càrrec (el nom que es veu)', carrec]), filaDep,
+      el('div', { class: 'modal-botons' }, [no, ok])]));
+    document.body.appendChild(fons);
+    correu.focus();
+    no.addEventListener('click', function () { fons.remove(); });
+    ok.addEventListener('click', function () {
+      var c = correu.value.trim().toLowerCase();
+      if (!/@biada\.net$/.test(c)) { A.toast('El correu ha de ser @biada.net', 'error'); return; }
+      if (rol.value === 'Cap de departament' && !dep.value) { A.toast('Tria el departament', 'error'); return; }
+      var valors = { Correu: c, Rol: rol.value, 'Càrrec': carrec.value.trim() || rol.value, Actiu: true };
+      if (rol.value === 'Cap de departament') valors.Departament = dep.value;
+      A.carregant(true, 'Afegint…');
+      A.api('afegeix', { pestanya: 'Correus', valors: valors }).then(function () {
+        A.carregant(false); fons.remove(); A.toast('Càrrec afegit', 'ok'); dades = null; carrega();
+      }).catch(function (e) { A.carregant(false); if (!A.errorSessio(e)) A.toast(e.message, 'error'); });
     });
   }
 
+  /* ---------- Pantalla ---------- */
   function pinta() {
     A = window.App;
     var arrel = $('vista-permisos');
+    if (!dades) { arrel.innerHTML = ''; carrega(); return; }
     arrel.innerHTML = '';
-    var correus = files('Correus');
-    var admins = {};
-    correus.forEach(function (f) { if (f.Rol === 'Administrador') admins[String(f.Correu).toLowerCase()] = true; });
-
+    var totPlegat = GRUPS.every(function (g) { return plegat[g[0]]; });
+    var plega = el('button', { type: 'button', class: 'boto boto-secundari boto-petit', text: totPlegat ? '▾ Desplega-ho tot' : '▸ Plega-ho tot' });
+    plega.addEventListener('click', function () {
+      var p = !totPlegat;
+      GRUPS.forEach(function (g) { plegat[g[0]] = p; });
+      dades.grups.Professorat.forEach(function (x) { plegat['dep:' + String(x.departament || '(sense departament)')] = p; });
+      pinta();
+    });
+    var afegeix = el('button', { type: 'button', class: 'boto boto-petit', text: '+ Afegeix un càrrec' });
+    afegeix.addEventListener('click', afegeixCarrec);
+    var recarrega = el('button', { type: 'button', class: 'boto boto-secundari boto-petit', text: '↻ Actualitza' });
+    recarrega.addEventListener('click', function () { dades = null; carrega(); });
     arrel.appendChild(el('div', { class: 'capcalera-seccio' }, [
-      el('div', {}, [el('h1', { text: 'Permisos d\'edició' }),
-        el('p', { class: 'subtitol', text: 'Només l\'administrador. Decideix qui pot modificar dades a l\'app. Els rols (qui és equip directiu o cap) es continuen canviant directament al full, a la pestanya Correus.' })])
+      el('div', {}, [el('h1', { text: 'Permisos' }),
+        el('p', { class: 'subtitol', text: 'Curs ' + ((A.estat.cursos && A.estat.cursos.curs && A.estat.cursos.curs.Curs) || '') + ' · estat «' + dades.estat + '». Per defecte, cadascú fa el que diu l\'estat del curs; aquí pots afegir-hi o treure-hi permisos persona per persona.' })])
     ]));
-    if (!A.estat.pestanyes.Correus || !A.estat.pestanyes.Correus.columnes || A.estat.pestanyes.Correus.columnes.indexOf('Edició bloquejada') < 0) {
-      arrel.appendChild(el('p', { class: 'avis avis-alerta', text: 'A la pestanya Correus hi falten les columnes "Edició bloquejada" i "Permisos d\'edició". Actualitza l\'Apps Script (Esquema.gs i Api.gs).' }));
-      return;
-    }
-
-    // Equip directiu
-    var ed = correus.filter(function (f) { return f.Rol === 'Equip directiu'; });
-    var t1 = el('table', { class: 'taula-gestio taula-permisos' }, [el('thead', {}, [el('tr', {}, [
-      el('th', { text: 'Membre de l\'equip directiu' }), el('th', { text: 'Edició' })
-    ].concat(AREES.map(function (a) { return el('th', { text: a.text, title: a.ajuda, class: 'c' }); }))
-    )])]);
-    var c1 = el('tbody');
-    ed.forEach(function (f) {
-      var correu = String(f.Correu || ''), esAdm = admins[correu.toLowerCase()], bloq = f['Edició bloquejada'] === true, ar = areesDe(f);
-      var fila = el('tr', { class: bloq ? 'fila-bloquejada' : '' });
-      fila.appendChild(el('td', {}, [el('strong', { text: f['Càrrec'] || correu }), el('div', { class: 'suau', text: [nomDe(correu), correu].filter(Boolean).join(' · ') })]));
-      if (esAdm) {
-        fila.appendChild(el('td', { colspan: String(1 + AREES.length), class: 'suau', text: 'També és administrador/a: sempre pot editar-ho tot.' }));
-      } else {
-        fila.appendChild(el('td', {}, [interruptor(!bloq, function (v) { desa(f, { bloquejat: !v }, v ? 'Edició desbloquejada' : 'Edició bloquejada'); })]));
-        AREES.forEach(function (a) {
-          var chk = el('input', { type: 'checkbox', title: a.ajuda });
-          chk.checked = ar.indexOf(a.id) >= 0;
-          chk.disabled = bloq;
-          chk.addEventListener('change', function () {
-            var nou = ar.filter(function (y) { return y !== a.id; });
-            if (chk.checked) nou.push(a.id);
-            desa(f, { arees: nou }, 'Permisos desats');
-          });
-          fila.appendChild(el('td', { class: 'c' }, [chk]));
-        });
-
-      }
-      c1.appendChild(fila);
+    arrel.appendChild(el('div', { class: 'eines-gestio perm-eines' }, [plega, afegeix, recarrega,
+      el('span', { class: 'perm-llegenda' }, [
+        el('span', { class: 'perm-mostra verd' }), 'segons l\'estat: pot ', el('span', { class: 'perm-mostra vermell' }), 'segons l\'estat: bloquejat ',
+        el('span', { class: 'perm-mostra blau' }), 'excepció (↺ la treu) ', el('span', { class: 'perm-perill', text: '⚠' }), ' se salta el botó general'])]));
+    GRUPS.forEach(function (g) {
+      var llista = dades.grups[g[0]] || [], cos;
+      if (g[0] === 'Administrador') cos = taulaAdmins(llista);
+      else if (g[0] === 'Administrador de sucre') cos = taulaSucre(llista);
+      else if (g[0] === 'Professorat') cos = taulaProfessorat(llista);
+      else cos = taulaCarrec(g[0], llista);
+      arrel.appendChild(seccio(g[0], g[1], g[2], llista.length, cos));
     });
-    if (!ed.length) c1.appendChild(el('tr', {}, [el('td', { colspan: String(2 + AREES.length), class: 'buit', text: 'No hi ha cap membre de l\'equip directiu a Correus.' })]));
-    t1.appendChild(c1);
-    arrel.appendChild(el('section', { class: 'seccio-meva' }, [
-      el('h2', { text: 'Equip directiu' }),
-      el('p', { class: 'ajuda', text: 'L\'interruptor bloqueja tota l\'edició de la persona. Les caselles indiquen què pot modificar quan està desbloquejada. Sempre pot consultar-ho tot (excepte «Dades del full», que és només de l\'administrador).' }),
-      el('div', { class: 'gestio-taula' }, [t1])
-    ]));
-
-    // Caps de departament
-    var deps = {};
-    files('Departaments').forEach(function (d) { deps[d.ID] = d; });
-    var caps = correus.filter(function (f) { return f.Rol === 'Cap de departament'; })
-      .sort(function (a, b) { return String(a.Departament).localeCompare(String(b.Departament), 'ca') || String(a.Correu).localeCompare(String(b.Correu), 'ca'); });
-    var t2 = el('table', { class: 'taula-gestio taula-permisos' }, [el('thead', {}, [el('tr', {}, [
-      el('th', { text: 'Departament' }), el('th', { text: 'Cap de departament' }), el('th', { text: 'Edició de la persona', title: 'Bloqueja només aquesta persona' }),
-      el('th', { text: 'Departament sencer', title: 'Bloqueja tots els caps del departament (el mateix que la columna Bloquejat del tauler)' }),
-      el('th', { text: 'Edició d\'horaris', class: 'c', title: 'Li deixes moure blocs de dia i hora a l\'editor d\'horaris' })
-    ])])]);
-    var c2 = el('tbody'), vist = {};
-    caps.forEach(function (f) {
-      var dep = deps[f.Departament], bloq = f['Edició bloquejada'] === true, correu = String(f.Correu || '');
-      var primer = !vist[f.Departament]; vist[f.Departament] = true;
-      var depBloq = dep && dep['Edició bloquejada'] === true;
-      var cDep = el('td');
-      if (primer && dep) cDep.appendChild(interruptor(!depBloq, function (v) { desaDep(dep, !v); }, 'Bloqueja o desbloqueja tot el departament'));
-      else if (!dep) cDep.appendChild(el('span', { class: 'suau', text: 'Departament desconegut' }));
-      c2.appendChild(el('tr', { class: bloq || depBloq ? 'fila-bloquejada' : '' }, [
-        el('td', {}, primer ? [el('strong', { text: f.Departament || '—' }), el('div', { class: 'suau', text: dep ? dep.Nom : '' })] : []),
-        el('td', {}, [el('strong', { text: f['Càrrec'] || correu }), el('div', { class: 'suau', text: [nomDe(correu), correu].filter(Boolean).join(' · ') })]),
-        el('td', {}, [interruptor(!bloq, function (v) { desa(f, { bloquejat: !v }, v ? 'Edició desbloquejada' : 'Edició bloquejada'); })]),
-        cDep,
-        el('td', { class: 'c' }, [casellaHoraris(f, bloq)])
-      ]));
-    });
-    if (!caps.length) c2.appendChild(el('tr', {}, [el('td', { colspan: '5', class: 'buit', text: 'No hi ha cap cap de departament a Correus.' })]));
-    t2.appendChild(c2);
-    arrel.appendChild(el('section', { class: 'seccio-meva' }, [
-      el('h2', { text: 'Caps de departament' }),
-      el('p', { class: 'ajuda', text: 'Pots bloquejar una persona concreta (per exemple, el cap de seminari) o el departament sencer. Si està bloquejat, pot consultar l\'assignació però no modificar-la ni publicar-la.' }),
-      el('div', { class: 'gestio-taula' }, [t2])
-    ]));
-    seccioCoordinacio(arrel, correus);
-    seccioHorariVisible(arrel);
-  }
-
-  function teHoraris(f) { return String(f[COL_AREES] || '').split(/[;,]/).map(function (x) { return x.trim(); }).indexOf('Horaris') >= 0; }
-  function casellaHoraris(f, bloq) {
-    var c = el('input', { type: 'checkbox', title: 'Pot moure blocs de dia i hora a l\'editor d\'horaris (un cap de departament, només els del seu departament)' });
-    c.checked = teHoraris(f); c.disabled = bloq;
-    c.addEventListener('change', function () { desa(f, { arees: c.checked ? ['Horaris'] : [] }, c.checked ? 'Pot editar horaris' : 'Ja no pot editar horaris'); });
-    return c;
-  }
-  function seccioCoordinacio(arrel, correus) {
-    var co = correus.filter(function (f) { return f.Rol === 'Coordinació'; });
-    if (!co.length) return;
-    var t = el('table', { class: 'taula-gestio taula-permisos' }, [el('thead', {}, [el('tr', {}, [
-      el('th', { text: 'Coordinació' }), el('th', { text: 'Edició', title: 'Bloqueja tota l\'edició de la persona' }),
-      el('th', { text: 'Edició d\'horaris', class: 'c' })])])]);
-    var cos = el('tbody');
-    co.forEach(function (f) {
-      var bloq = f['Edició bloquejada'] === true, correu = String(f.Correu || '');
-      cos.appendChild(el('tr', { class: bloq ? 'fila-bloquejada' : '' }, [
-        el('td', {}, [el('strong', { text: f['Càrrec'] || correu }), el('div', { class: 'suau', text: [nomDe(correu), correu].filter(Boolean).join(' · ') })]),
-        el('td', {}, [interruptor(!bloq, function (v) { desa(f, { bloquejat: !v }, v ? 'Edició desbloquejada' : 'Edició bloquejada'); })]),
-        el('td', { class: 'c' }, [casellaHoraris(f, bloq)])
-      ]));
-    });
-    t.appendChild(cos);
-    arrel.appendChild(el('section', { class: 'seccio-meva' }, [
-      el('h2', { text: 'Coordinació' }),
-      el('p', { class: 'ajuda', text: 'La coordinació només consulta. Si vols, li pots deixar editar els horaris.' }),
-      el('div', { class: 'gestio-taula' }, [t])
-    ]));
-  }
-
-  /* ----- Qui del professorat pot veure el seu horari ----- */
-  var obertsDep = {};
-  function horariVisible(f) { return f['Horari visible'] !== false; }
-  function desaVisible(acrs, visible, text) {
-    if (!acrs.length) return;
-    A.carregant(true, 'Desant…');
-    A.api('desaHorariVisible', { acronims: acrs, visible: visible }).then(function () {
-      A.carregant(false);
-      var t = A.estat.pestanyes.Professorat, set = {};
-      acrs.forEach(function (a) { set[a] = true; });
-      if (t.columnes.indexOf('Horari visible') < 0) t.columnes.push('Horari visible');
-      t.files.forEach(function (f) {
-        if (set[String(f['Acrònim'])]) f['Horari visible'] = visible;
-        else if (f['Horari visible'] === undefined || f['Horari visible'] === '') f['Horari visible'] = true;
-      });
-      A.toast(text, 'ok');
-      pinta();
-    }).catch(function (e) { A.carregant(false); if (!A.errorSessio(e)) A.toast(e.message, 'error'); pinta(); });
-  }
-  function seccioHorariVisible(arrel) {
-    var prof = files('Professorat').filter(function (f) { return f['Acrònim']; });
-    var deps = {}, nomsDep = {};
-    files('Departaments').forEach(function (d) { nomsDep[d.ID] = d.Nom || ''; });
-    prof.forEach(function (f) { var d = String(f.Departament || '(sense departament)'); (deps[d] = deps[d] || []).push(f); });
-    var totsAcr = prof.map(function (f) { return String(f['Acrònim']); });
-    var nVis = prof.filter(horariVisible).length;
-    var cap = el('div', { class: 'eines-gestio' }, [
-      el('span', { class: 'vis-compte', text: nVis + ' de ' + prof.length + ' docents ' + (A.estat.cursos && A.estat.cursos.mestre
-        ? 'el poden veure quan l\'estat del curs ho permeti' + (prof.length - nVis ? ' · ' + (prof.length - nVis) + ' amb l\'horari amagat' : '')
-        : 'poden veure el seu horari') }),
-      el('button', { type: 'button', class: 'boto boto-petit', text: '✓ Tots', title: 'Tot el professorat pot veure el seu horari' }),
-      el('button', { type: 'button', class: 'boto boto-secundari boto-petit', text: '✕ Ningú', title: 'Ningú del professorat pot veure el seu horari' }),
-      el('button', { type: 'button', class: 'boto boto-secundari boto-petit', text: obertsAlgun() ? '▸ Plega els departaments' : '▾ Desplega els departaments' })
-    ]);
-    function obertsAlgun() { return Object.keys(obertsDep).some(function (k) { return obertsDep[k]; }); }
-    cap.children[1].addEventListener('click', function () { desaVisible(totsAcr, true, 'Tot el professorat pot veure el seu horari'); });
-    cap.children[2].addEventListener('click', function () { desaVisible(totsAcr, false, 'Ningú del professorat pot veure el seu horari'); });
-    cap.children[3].addEventListener('click', function () {
-      var obrir = !obertsAlgun();
-      Object.keys(deps).forEach(function (d) { obertsDep[d] = obrir; });
-      pinta();
-    });
-    var llista = el('div', { class: 'vis-deps' });
-    Object.keys(deps).sort(function (a, b) { return a.localeCompare(b, 'ca'); }).forEach(function (d) {
-      var fs = deps[d].sort(function (a, b) { return String(a['Acrònim']).localeCompare(String(b['Acrònim']), 'ca'); });
-      var nv = fs.filter(horariVisible).length;
-      var chk = el('input', { type: 'checkbox', title: 'Tot el departament' });
-      chk.checked = nv === fs.length; chk.indeterminate = nv > 0 && nv < fs.length;
-      chk.addEventListener('change', function () {
-        desaVisible(fs.map(function (f) { return String(f['Acrònim']); }), chk.checked, d + ': ' + (chk.checked ? 'tothom pot veure el seu horari' : 'ningú pot veure el seu horari'));
-      });
-      var obert = !!obertsDep[d];
-      var fletxa = el('button', { type: 'button', class: 'vis-fletxa', text: obert ? '▾' : '▸', title: obert ? 'Plega' : 'Mostra el professorat' });
-      fletxa.addEventListener('click', function () { obertsDep[d] = !obert; pinta(); });
-      var capDep = el('div', { class: 'vis-dep-cap' }, [fletxa, el('label', {}, [chk, el('span', { class: 'xip', text: d }), ' ', el('span', { text: nomsDep[d] || '' })]),
-        el('span', { class: 'suau', text: nv + '/' + fs.length })]);
-      var bloc = el('div', { class: 'vis-dep' + (obert ? ' obert' : '') }, [capDep]);
-      if (obert) bloc.appendChild(el('div', { class: 'vis-docents' }, fs.map(function (f) {
-        var c = el('input', { type: 'checkbox' });
-        c.checked = horariVisible(f);
-        c.addEventListener('change', function () { desaVisible([String(f['Acrònim'])], c.checked, f['Acrònim'] + (c.checked ? ' pot veure el seu horari' : ' ja no pot veure el seu horari')); });
-        return el('label', { class: 'vis-docent' }, [c, el('strong', { text: f['Acrònim'] }), ' ' + [f.Nom, f['Cognom 1']].filter(Boolean).join(' ')]);
-      })));
-      llista.appendChild(bloc);
-    });
-    arrel.appendChild(el('section', { class: 'seccio-meva' }, [
-      el('h2', { text: 'Horari visible per al professorat' }),
-      el('p', { class: 'ajuda', text: (A.estat.cursos && A.estat.cursos.mestre
-        ? 'Primer mana l\'estat del curs (i, a «Horaris provisionals», el xec del cap a l\'Assignació): aquí només pots AMAGAR l\'horari a qui el veuria. Qui té la casella desmarcada no veu cap horari (ni el seu, ni el dels companys, grups o aules). '
-        : 'Tria qui del professorat pot veure els horaris (el seu, el dels companys, els grups i les aules): tothom, ningú, per departament o un a un. ')
-        + 'La coordinació també segueix aquesta tria. L\'administrador, l\'equip directiu i els caps de departament els veuen sempre.' }),
-      cap, llista
-    ]));
   }
 
   window.Permisos = {
-    disponible: function () { A = window.App; return esAdmin() && !!A.estat.pestanyes.Correus; },
-    pinta: pinta
+    disponible: function () { A = window.App; var r = (A.estat.perfil && A.estat.perfil.rols) || []; return r.indexOf('Administrador') >= 0; },
+    pinta: function () { A = window.App; dades = null; pinta(); }
   };
 })();

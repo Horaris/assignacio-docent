@@ -13,7 +13,7 @@
 var DOMINI = 'biada.net';
 /** Úniques accions que pot fer l'administrador de sucre: només lectura. */
 var ACCIONS_SUCRE = ['sessio', 'dades', 'pestanya', 'registre', 'presencia', 'cursos', 'propostes'];
-var ROLS_GESTIONATS_AL_FULL = ['Administrador', 'Equip directiu', 'Administrador de sucre'];
+var ROLS_GESTIONATS_AL_FULL = ['Administrador', 'Equip directiu'];
 
 /* ---------------- Entrada ---------------- */
 
@@ -61,6 +61,9 @@ var ACCIONS = {
   buidaDepartament: function (u, p) { return buidaDepartament_(u, p); },
   desaContinuitat: function (u, p) { return desaContinuitat_(u, p); },
   reiniciaContinuitat: function (u) { return reiniciaContinuitat_(u); },
+  /** Permisos per persona (pantalla Permisos, només administrador). */
+  permisosPersones: function (u) { return permisosPersones_(u); },
+  desaPermisos: function (u, p) { return desaPermisos_(u, p); },
   /** Estats del curs: horari publicat per departament i propostes de canvi (curs productiu). */
   publicaHorari: function (u, p) { return publicaHorari_(u, p); },
   propostes: function (u) { return propostes_(u); },
@@ -124,6 +127,8 @@ var ACCIONS = {
       if (r < 0) throw errorPublic_('No trobo la fila ' + p.id + ' a ' + nom + '. Torna a carregar les dades.', 'no_trobat');
       var actual = filaObjecte_(cap, valors[r]);
       if (filaProtegida_(nom, actual)) throw errorPublic_('Les files amb rol Administrador o Equip directiu només es poden esborrar directament al full.', 'protegida');
+      if (nom === 'Correus' && String(actual.Correu || '').toLowerCase() === String(u.real || u.email).toLowerCase())
+        throw errorPublic_('No et pots treure a tu mateix.', 'protegida');
       if (p.versio !== undefined && p.versio !== null && p.versio !== '' && Number(p.versio) !== (Number(actual['Versió']) || 0))
         throw conflicte_(actual, 'aquesta fila');
       if (nom === 'Càrrecs') {
@@ -1103,7 +1108,7 @@ var ACCIONS = {
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
 /** Versió del codi del servidor: l'app l'ensenya per saber si l'Apps Script publicat és l'últim. */
-var VERSIO_API = '2026-12-17';
+var VERSIO_API = '2026-12-17b';
 
 var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-' };
 
@@ -1120,23 +1125,26 @@ var PESTANYES_NOMES_ADMIN = ['Correus', 'Configuració', 'Registre', 'Llistes', 
 function areesPermeses_() { return AREES_EDICIO.slice(); }
 function areaDePestanya_(nom) { return nom === 'Professorat no actiu' ? 'Professorat' : nom; }
 /** L'usuari pot editar aquesta àrea? (l'administrador sempre; l'equip directiu segons els seus permisos) */
+var CLAU_AREA = { 'Professorat': 'professorat', 'Càrrecs': 'carrecs', 'Blocs': 'blocs', 'Horaris': 'horaris' };
 function potArea_(u, area) {
   if (te_(u, 'Administrador')) return true;
-  if (!te_(u, 'Equip directiu')) return false;
-  var ed = u.ed || { bloquejat: false, arees: null };
-  return !ed.bloquejat && (ed.arees || AREES_EDICIO).indexOf(area) >= 0;
+  if (!te_(u, 'Equip directiu') || !CLAU_AREA[area]) return false;
+  return permis_(u, 'Equip directiu', CLAU_AREA[area]);
 }
 /** Edició d'horaris (moure blocs de dia i hora): equip directiu amb el permís marcat, o qui l'administrador hagi marcat. */
-function potHoraris_(u) { return potArea_(u, 'Horaris') || u.horarisExtra === true; }
+function potHoraris_(u) { return potArea_(u, 'Horaris') || permis_(u, 'Cap de departament', 'horaris') || permis_(u, 'Coordinació', 'horaris'); }
 /** Departaments on pot moure horaris: null = tots. Un cap de departament amb «Edició d'horaris» només els seus (no bloquejats). */
 function horarisDeps_(u) {
-  if (potArea_(u, 'Horaris') || !te_(u, 'Cap de departament')) return null;
-  return u.departaments.filter(function (d) { return !depBloquejatPerPersona_(u, d); });
+  if (potArea_(u, 'Horaris')) return null;
+  return permis_(u, 'Cap de departament', 'horaris') ? u.departaments.slice() : [];
 }
+/** Grups on pot moure horaris un coordinador (els del seu nivell). */
+function horarisGrups_(u) { return permis_(u, 'Coordinació', 'horaris') && !potArea_(u, 'Horaris') ? grupsNivell_(u) : []; }
 /** Comprovador per a un cap: és del seu departament el bloc / el docent / el grup? (null si no cal comprovar) */
 function limitHoraris_(u) {
   var deps = horarisDeps_(u);
   if (!deps) return null;
+  var grupsCoord = horarisGrups_(u);
   var depDe = {}, depDocent = {}, grupsDep = {};
   llegirPestanya_('Mòduls per grup').files.forEach(function (f) {
     depDe[f.Grup + '|' + f['Mòdul']] = f.Departament;
@@ -1146,23 +1154,38 @@ function limitHoraris_(u) {
   llegirPestanya_('Professorat').files.forEach(function (f) { if (f['Acrònim']) depDocent[String(f['Acrònim'])] = String(f.Departament || ''); });
   var nomDeps = deps.join(', ') || 'cap';
   return {
-    bloc: function (b) { if (deps.indexOf(depDe[b.Grup + '|' + b['Mòdul']]) < 0) throw errorPublic_('El bloc ' + b.ID + ' (' + b.Grup + ' · ' + b['Mòdul'] + ') no és del teu departament (' + nomDeps + ').', 'permis'); },
-    docent: function (a) { if (deps.indexOf(depDocent[String(a)]) < 0) throw errorPublic_(a + ' no és del teu departament (' + nomDeps + ').', 'permis'); },
-    grup: function (g) { if (!grupsDep[String(g)]) throw errorPublic_('El grup ' + g + ' no té mòduls del teu departament (' + nomDeps + ').', 'permis'); }
+    bloc: function (b) {
+      if (grupsCoord.indexOf(String(b.Grup)) >= 0) return;
+      if (deps.indexOf(depDe[b.Grup + '|' + b['Mòdul']]) < 0) throw errorPublic_('El bloc ' + b.ID + ' (' + b.Grup + ' · ' + b['Mòdul'] + ') no és ' + (grupsCoord.length ? 'dels grups del teu nivell.' : 'del teu departament (' + nomDeps + ').'), 'permis');
+    },
+    docent: function (a) {
+      if (grupsCoord.length) return;                          // coordinació: es comprova bloc a bloc
+      if (deps.indexOf(depDocent[String(a)]) < 0) throw errorPublic_(a + ' no és del teu departament (' + nomDeps + ').', 'permis');
+    },
+    grup: function (g) {
+      if (grupsCoord.indexOf(String(g)) >= 0) return;
+      if (!grupsDep[String(g)]) throw errorPublic_('El grup ' + g + ' no ' + (grupsCoord.length ? 'és del teu nivell.' : 'té mòduls del teu departament (' + nomDeps + ').'), 'permis');
+    }
   };
 }
-function depBloquejatPerPersona_(u, dep) { return (u.depsBloquejats || []).indexOf(dep) >= 0; }
+/** Ara el bloqueig per persona és el botó general d'Edició (amb excepcions): ho resol permis_. */
+function depBloquejatPerPersona_(u, dep) { return te_(u, 'Cap de departament') && !permis_(u, 'Cap de departament', 'blocs'); }
 /** Resum de permisos per a la interfície. */
 function permisos_(u) {
   return {
     professorat: potArea_(u, 'Professorat'), carrecs: potArea_(u, 'Càrrecs'), blocs: potArea_(u, 'Blocs'), horaris: potHoraris_(u),
     horarisDeps: potHoraris_(u) ? horarisDeps_(u) : null,
+    horarisGrups: potHoraris_(u) ? horarisGrups_(u) : [],
+    tauler: te_(u, 'Administrador') || permis_(u, 'Equip directiu', 'tauler'),
+    propostes: te_(u, 'Administrador') || permis_(u, 'Equip directiu', 'propostes') || permis_(u, 'Cap de departament', 'propostes') || permis_(u, 'Coordinació', 'propostes'),
+    validaPropostes: (te_(u, 'Administrador') && !u.sucre) || permis_(u, 'Equip directiu', 'propostes'),
+    visual: !senseVisualitzacio_(u), sucreMode: u.sucre ? (u.sucreMode || 'Edita') : null,
     pestanyes: te_(u, 'Administrador') ? ['*'] : areesPermeses_().filter(function (a) { return a !== 'Blocs' && potArea_(u, a); })
       .filter(function (a) { return a !== 'Horaris'; })
       .concat(potArea_(u, 'Professorat') ? ['Professorat no actiu'] : []),
     areesPermeses: areesPermeses_(),
-    bloquejatED: te_(u, 'Equip directiu') && !te_(u, 'Administrador') && !!(u.ed && u.ed.bloquejat),
-    depsBloquejats: (u.depsBloquejats || []).slice()
+    bloquejatED: te_(u, 'Equip directiu') && !te_(u, 'Administrador') && !!(u.perm && u.perm['Equip directiu'] && !u.perm['Equip directiu'].edicio),
+    depsBloquejats: te_(u, 'Cap de departament') && !permis_(u, 'Cap de departament', 'blocs') ? u.departaments.slice() : []
   };
 }
 
@@ -1224,7 +1247,9 @@ function directori_() {
 function filtraPerProfessorat_(u, nom, files) {
   if (!nomesProfessorat_(u)) return files;
   // Horari no visible per a aquest docent (Permisos): no se li envia cap bloc ni sessió
-  if (u.horariOcult && (nom === 'Blocs' || nom === 'Altres sessions' || nom === 'Disponibilitat' || nom === 'Substitucions')) return [];
+  var vd = veuDocent_(u);
+  if (vd.horari === false && vd.assignacio === false && (nom === 'Blocs' || nom === 'Altres sessions' || nom === 'Disponibilitat' || nom === 'Substitucions')) return [];
+  if (vd.horari === false && (nom === 'Altres sessions' || nom === 'Disponibilitat' || nom === 'Substitucions')) return [];
   // Professorat: la seva fitxa sencera; dels companys, només l'acrònim, el nom i el departament (per als horaris)
   if (nom === 'Professorat') return files.map(function (f) {
     if (String(f['Correu biada']).toLowerCase() === u.email) return f;
@@ -1382,8 +1407,9 @@ function preparaCarrecs_(valors, cap, r, actual, nous, nova) {
 /** Departaments on l'usuari pot assignar blocs ('*' = tots). */
 function departamentsEditables_(u) {
   if (potArea_(u, 'Blocs')) return ['*'];
-  if (te_(u, 'Cap de departament')) return u.departaments.filter(function (d) { return !depBloquejatPerPersona_(u, d); });
-  return [];
+  var deps = permis_(u, 'Cap de departament', 'blocs') ? u.departaments.slice() : [];
+  if (permis_(u, 'Coordinació', 'blocs')) depsNivell_(u).forEach(function (d) { if (deps.indexOf(d) < 0) deps.push(d); });
+  return deps;
 }
 
 /** Comprova que l'usuari pot editar els blocs del mòdul (segons el departament que l'imparteix al grup). */
@@ -1410,12 +1436,15 @@ function comprovaEdicioBloc_(u, grup, modul) {
   if (!mpg) throw errorPublic_('El mòdul ' + modul + ' no és del grup ' + grup + '.', 'valor');
   var dep = mpg.Departament;
   if (potArea_(u, 'Blocs')) return dep;
-  if (te_(u, 'Equip directiu') && !te_(u, 'Cap de departament'))
-    throw errorPublic_('L\'administrador t\'ha bloquejat l\'edició de l\'assignació de blocs.', 'bloquejat');
-  if (!te_(u, 'Cap de departament') || u.departaments.indexOf(dep) < 0)
-    throw errorPublic_('Només pots assignar els mòduls del teu departament (' + modul + ' és de ' + dep + ').', 'permis');
-  if (depBloquejatPerPersona_(u, dep))
-    throw errorPublic_('L\'administrador t\'ha bloquejat l\'edició del departament ' + dep + '.', 'bloquejat');
+  var coord = permis_(u, 'Coordinació', 'blocs') && grupsNivell_(u).indexOf(String(grup)) >= 0;
+  if (!coord) {
+    if (te_(u, 'Equip directiu') && !te_(u, 'Cap de departament'))
+      throw errorPublic_('L\'administrador t\'ha bloquejat l\'edició de l\'assignació de blocs.', 'bloquejat');
+    if (!te_(u, 'Cap de departament') || u.departaments.indexOf(dep) < 0)
+      throw errorPublic_('Només pots assignar els mòduls del teu ' + (te_(u, 'Coordinació') ? 'nivell' : 'departament') + ' (' + grup + ' · ' + modul + ' és de ' + dep + ').', 'permis');
+    if (depBloquejatPerPersona_(u, dep))
+      throw errorPublic_('L\'administrador t\'ha bloquejat l\'edició de l\'assignació de mòduls.', 'bloquejat');
+  }
   var d = llegirPestanya_('Departaments').files.filter(function (f) { return f.ID === dep; })[0];
   if (d && d['Edició bloquejada'] === true)
     throw errorPublic_('L\'administrador ha bloquejat l\'edició del departament ' + dep + '.', 'bloquejat');
@@ -1660,6 +1689,7 @@ function rolsDe_(email) {
     if (f.Actiu === false || String(f.Correu).toLowerCase() !== email) return;
     if (u.rols.indexOf(f.Rol) < 0) u.rols.push(f.Rol);
     if (f.Rol === 'Cap de departament' && f.Departament && u.departaments.indexOf(f.Departament) < 0) u.departaments.push(f.Departament);
+    permisosDeCorreu_(u, f);
     // Permisos d'edició que l'administrador pot restringir per persona
     if (f.Rol === 'Equip directiu') {
       var arees = String(f['Permisos d\'edició'] == null ? '' : f['Permisos d\'edició']).split(/[;,]/).map(net).filter(Boolean);
@@ -1686,15 +1716,18 @@ function rolsDe_(email) {
     if (f.Actiu === false || String(f['Correu biada']).toLowerCase() !== email) return;
     if (u.rols.indexOf('Professorat') < 0) u.rols.push('Professorat');
     if (u.acronims.indexOf(f['Acrònim']) < 0) u.acronims.push(f['Acrònim']);
-    if (f['Horari visible'] !== false) visible = true; else if (visible === null) visible = false;
+    permisosDeDocent_(u, f);
   });
-  u.horariOcult = visible === false;
+  u.horariOcult = veuDocent_(u).horari === false;
   return u;
 }
 
 function te_(u, rol) { return u.rols.indexOf(rol) >= 0; }
 /** L'administrador, l'equip directiu i els caps de departament veuen sempre els horaris; la resta, segons Permisos. */
-function veuTotsHoraris_(u) { return te_(u, 'Administrador') || te_(u, 'Equip directiu') || te_(u, 'Cap de departament'); }
+function veuTotsHoraris_(u) {
+  return te_(u, 'Administrador') || te_(u, 'Equip directiu') || te_(u, 'Cap de departament')
+    || permis_(u, 'Coordinació', 'horaris') || permis_(u, 'Coordinació', 'blocs');
+}
 function nomesProfessorat_(u) { return u.rols.length === 1 && u.rols[0] === 'Professorat'; }
 
 function perfilPublic_(u) {
@@ -1706,6 +1739,7 @@ function perfilPublic_(u) {
 
 function pestanyesVisibles_(u) {
   var totes = Object.keys(ESQUEMA);
+  if (senseVisualitzacio_(u)) return ['Configuració', 'Franges horàries'];     // pot entrar, però no veu res
   if (te_(u, 'Administrador')) return totes;
   if (te_(u, 'Equip directiu')) return totes.filter(function (n) { return n !== 'Registre'; });
   if (te_(u, 'Coordinació') || te_(u, 'Cap de departament'))
