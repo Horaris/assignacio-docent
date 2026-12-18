@@ -321,6 +321,8 @@
   function plantillaReptes(g, extra) {
     return Object.assign({ Grup: g, 'Mòdul': CODI_REPTES, Durada: 2, Modalitat: 'Codocència', 'Docent 1': DOCENTS_REPTES[0], 'Docent 2': DOCENTS_REPTES[1], 'Espais 1': AULA_REPTES }, extra || {});
   }
+  /** Reptes amb franja: només al CEFA es tria la franja a l'assignació (graella). Als altres, dia sense hora (la franja es posa a l'editor d'horaris). */
+  function reptesAmbFranja(ctx, grup) { return String((ctx.grups[grup] || {}).Cicle) === 'CEFA'; }
   function perReptes(ctx, grup) { var g = ctx.grups[grup]; return !!(g && g['Per reptes'] === true); }
   function modulDe(ctx, grup, codi) {
     var g = ctx.grups[grup];
@@ -811,6 +813,23 @@
     return cont;
   }
 
+  /** Grups per reptes (excepte CEFA): llista de blocs amb hores, dia, docents i aules, sense franja. */
+  function llistaReptes(ctx, g, e, editable) {
+    var DIES = ['Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres'];
+    var propis = e.blocs.filter(function (b) { return String(b['Mòdul']) === CODI_REPTES; })
+      .sort(function (a, b) { var x = DIES.indexOf(a.Dia), y = DIES.indexOf(b.Dia); return (x < 0 ? 9 : x) - (y < 0 ? 9 : y); });
+    var cont = el('div', { class: 'blocs llista-blocs' });
+    propis.forEach(function (b, k) {
+      cont.appendChild(el('div', { class: 'fila-bloc' }, [el('span', { class: 'bloc-num', text: b.Dia || 'Sense dia' }), pastillaBloc(ctx, g, CODI_REPTES, b, editable, numeroDe(ctx, b))]));
+    });
+    if (editable) {
+      var nou = el('button', { type: 'button', class: 'bloc-nou', text: '+ bloc' });
+      nou.addEventListener('click', function () { obreEditor(ctx, g, CODI_REPTES, plantillaReptes(g), null, null, null); });
+      cont.appendChild(el('div', { class: 'fila-bloc buida' }, [el('span', { class: 'bloc-num', text: '' }), nou]));
+    } else if (!propis.length) cont.appendChild(el('span', { class: 'buit', text: 'Encara sense blocs' }));
+    return cont;
+  }
+
   function hhmm(m) { return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2); }
   /** Franges de classe del grup (com a l'editor d'horaris): FP de matí o de tarda segons el torn del grup. */
   function frangesGrup(ctx, g) {
@@ -901,7 +920,8 @@
         'Hores en desdoblament o codocència: previstes / introduïdes')
         : el('div', { class: 'comptador buit', 'aria-hidden': 'true' })   // manté l'alineació entre mòduls
     ]);
-    if (codi === CODI_REPTES) return el('div', { class: 'modul reptes ' + (e.ok ? 'complet' : 'incomplet') }, [titol, graellaReptes(ctx, g, e, editable)]);
+    if (codi === CODI_REPTES) return el('div', { class: 'modul reptes ' + (e.ok ? 'complet' : 'incomplet') }, [titol,
+      reptesAmbFranja(ctx, g) ? graellaReptes(ctx, g, e, editable) : llistaReptes(ctx, g, e, editable)]);
     var blocs = el('div', { class: 'blocs llista-blocs' });
     // Cada mòdul té 4 caselles fixes (Bloc 1 … Bloc 4); el cap omple les que vol. El número es guarda al bloc
     // (columna Número), així no canvia encara que s'esborri un altre bloc o se li posi dia i hora.
@@ -1280,9 +1300,10 @@
     durada.value = String(actual);
     form.appendChild(camp('Durada (h)', durada, 'camp-curt'));
     // Reptes: el dia i la franja d'inici es posen aquí mateix (el final surt de la graella i de la durada)
-    var esReptes = String(codi) === CODI_REPTES, selDia = null, selIni = null, infoFi = null, franges = esReptes ? frangesGrup(ctx, g) : [];
+    var esReptes = String(codi) === CODI_REPTES, ambFranja = esReptes && reptesAmbFranja(ctx, g), selDia = null, selIni = null, infoFi = null, franges = esReptes ? frangesGrup(ctx, g) : [];
     function posicioReptes() {
       if (!selDia || !selDia.value) return { Dia: '', Inici: '', Final: '' };
+      if (!ambFranja) return { Dia: selDia.value, Inici: '', Final: '' };   // només el dia: la franja es posa a l'editor d'horaris
       var k = franges.map(function (f) { return f.ini; }).indexOf(minutsDe(selIni.value)), n = Math.max(1, Math.ceil(num(durada.value) - 1e-9));
       if (k < 0 || k + n > franges.length) return null;
       return { Dia: selDia.value, Inici: hhmm(franges[k].ini), Final: hhmm(franges[k + n - 1].fi) };
@@ -1290,6 +1311,7 @@
     function pintaFi() {
       if (!infoFi) return;
       var p = posicioReptes();
+      if (!ambFranja) { infoFi.textContent = selDia.value ? 'L\'hora es posa després, a l\'editor d\'horaris.' : 'Sense dia: el bloc queda a la safata de l\'editor d\'horaris.'; return; }
       infoFi.textContent = !selDia.value ? 'Sense dia: el bloc queda a la safata de l\'editor d\'horaris.' : p ? 'De ' + p.Inici + ' a ' + p.Final + ' (els patis no compten).' : '⚠ El bloc no hi cap: passaria de l\'última franja.';
     }
     if (esReptes) {
@@ -1299,7 +1321,7 @@
       selIni = el('select', {}, franges.map(function (f) { return el('option', { value: hhmm(f.ini), text: hhmm(f.ini) + ' – ' + hhmm(f.fi) }); }));
       if (b.Inici && minutsDe(b.Inici) != null) selIni.value = hhmm(minutsDe(b.Inici));
       infoFi = el('p', { class: 'ajuda' });
-      form.appendChild(el('div', { class: 'meitats' }, [camp('Dia', selDia), camp('Comença a la franja', selIni)]));
+      form.appendChild(el('div', { class: 'meitats' }, [camp('Dia', selDia), ambFranja ? camp('Comença a la franja', selIni) : null]));
       form.appendChild(infoFi);
       [selDia, selIni, durada].forEach(function (x) { x.addEventListener('change', function () { selIni.disabled = !selDia.value; pintaFi(); }); });
       selIni.disabled = !selDia.value;

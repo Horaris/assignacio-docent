@@ -1639,7 +1639,8 @@ function validaBloc_(b) {
   if (reptes && 'Dia' in b) {
     var dia = net(b.Dia), ini = net(b.Inici), fi = net(b.Final);
     if (dia && LLISTES['Dia'].indexOf(dia) < 0) throw errorPublic_('Dia no vàlid: ' + dia, 'valor');
-    if (dia && (!/^\d{1,2}:\d{2}$/.test(ini) || !/^\d{1,2}:\d{2}$/.test(fi))) throw errorPublic_('Tria la franja d\'inici del bloc.', 'valor');
+    // Només al CEFA es tria la franja; als altres grups per reptes el bloc pot tenir dia sense hora (es posa a l'editor d'horaris)
+    if (dia && (ini || fi) && (!/^\d{1,2}:\d{2}$/.test(ini) || !/^\d{1,2}:\d{2}$/.test(fi))) throw errorPublic_('Tria la franja d\'inici del bloc.', 'valor');
     out.Dia = dia; out.Inici = dia ? ini : ''; out.Final = dia ? fi : '';
   }
   if ('Número' in b) {
