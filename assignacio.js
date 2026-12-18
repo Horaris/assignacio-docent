@@ -3,7 +3,7 @@
   'use strict';
 
   var A = null;                                   // window.App (app.js)
-  var vista = { dep: null, plegats: {}, editor: null, nomesProblemes: false, sub: 'assignacio' };
+  var vista = { dep: null, plegats: {}, editor: null, nomesProblemes: false, mostraAltres: true, sub: 'assignacio' };
   var $ = function (id) { return document.getElementById(id); };
 
   /* ================= Dades ================= */
@@ -512,6 +512,14 @@
     var perGrup = {}, ordre = [];
     mpg.forEach(function (f) { if (!perGrup[f.Grup]) { perGrup[f.Grup] = []; ordre.push(f.Grup); } perGrup[f.Grup].push(f['Mòdul']); });
     ordre.sort(function (a, b) { return a.localeCompare(b, 'ca'); });
+    // Grups del cicle del departament (n'és el titular: el que fa més mòduls del grup): s'hi veuen tots els mòduls,
+    // també els d'altres departaments (FOL, anglès…), però no es poden tocar. Als grups d'altres cicles, només els propis.
+    var totsGrup = {};
+    ordre.forEach(function (g) {
+      if (ctx.depDe[g + '|REPTES'] !== dep) return;
+      totsGrup[g] = ctx.mpg.filter(function (f) { return String(f.Grup) === String(g) && f.Actiu !== false; }).map(function (f) { return f['Mòdul']; });
+      perGrup[g].forEach(function (c) { if (totsGrup[g].indexOf(c) < 0) totsGrup[g].push(c); });
+    });
 
     // Resum del departament
     var tot = 0, ass = 0, errors = 0, noIdonis = 0;
@@ -553,6 +561,9 @@
     var filtre = el('label', { class: 'interruptor' }, [el('input', { type: 'checkbox' }), ' Mostra només els mòduls per completar']);
     filtre.firstChild.checked = vista.nomesProblemes;
     filtre.firstChild.addEventListener('change', function () { vista.nomesProblemes = this.checked; pinta(); });
+    var filtreAltres = el('label', { class: 'interruptor' }, [el('input', { type: 'checkbox' }), ' Mostra els mòduls d\'altres departaments']);
+    filtreAltres.firstChild.checked = vista.mostraAltres;
+    filtreAltres.firstChild.addEventListener('change', function () { vista.mostraAltres = this.checked; pinta(); });
 
     var cos = el('div', { class: 'assignacio' });
     var algunObert = ordre.some(function (g) { return !vista.plegats[g]; });
@@ -572,8 +583,8 @@
         einesFusio.addEventListener('click', function () { fusiona(totsFus); });
       }
     }
-    var esquerra = el('div', { class: 'grups' }, [el('div', { class: 'eines-grups' }, [plega, einesFusio, el('span', { class: 'espai' }), filtre])]);
-    ordre.forEach(function (g) { esquerra.appendChild(targetaGrup(ctx, g, perGrup[g], editable)); });
+    var esquerra = el('div', { class: 'grups' }, [el('div', { class: 'eines-grups' }, [plega, einesFusio, el('span', { class: 'espai' }), Object.keys(totsGrup).length ? filtreAltres : null, filtre])]);
+    ordre.forEach(function (g) { esquerra.appendChild(targetaGrup(ctx, g, perGrup[g], editable, vista.mostraAltres ? totsGrup[g] || null : null, dep)); });
     cos.appendChild(esquerra);
     cos.appendChild(resumDocents(ctx, dep));
     arrel.appendChild(cos);
@@ -691,14 +702,23 @@
   }
 
   /* ----- Grups i mòduls ----- */
-  function targetaGrup(ctx, g, codis, editable) {
+  function targetaGrup(ctx, g, codis, editable, tots, dep) {
     var info = ctx.grups[g] || {}, plegat = !!vista.plegats[g];
     var reptes = perReptes(ctx, g);
+    var propis = codis.slice();
     if (reptes) codis = [CODI_REPTES].concat(codis);
     var estats = codis.map(function (c) { return estatModul(ctx, g, c); });
     var hores = 0, total = 0, mal = 0;
     // Per reptes: el que compta és el bloc REPTES (els mòduls hi estan inclosos)
     estats.forEach(function (e, i) { if (reptes && i > 0) return; hores += e.hores; total += e.total; if (!e.ok) mal++; });
+    // Mòduls d'altres departaments (només lectura): es mostren en l'ordre del grup, barrejats amb els propis
+    var altres = [], hG = hores, tG = total;
+    if (tots && !reptes) {
+      codis = tots.slice(); estats = codis.map(function (c) { return estatModul(ctx, g, c); });
+      altres = codis.filter(function (c) { return propis.indexOf(c) < 0; });
+      hG = 0; tG = 0;
+      estats.forEach(function (e) { hG += e.hores; tG += e.total; });
+    }
     var cap = el('div', { class: 'grup-cap' }, [
       el('span', { class: 'fletxa', text: plegat ? '▸' : '▾' }),
       xip(g, info.Cicle),
@@ -706,7 +726,8 @@
       el('span', { class: 'espai' }),
       botoReptes(ctx, g, editable),
       xipsPeriodes(ctx, g),
-      el('span', { class: 'estat-hores ' + (total === hores && !mal ? 'ok' : 'no'), text: fmt(total) + ' / ' + fmt(hores) + ' h' })
+      el('span', { class: 'estat-hores ' + (total === hores && !mal ? 'ok' : 'no'), title: 'Mòduls del departament ' + (dep || '') + ': hores introduïdes / curriculars', text: fmt(total) + ' / ' + fmt(hores) + ' h' }),
+      altres.length ? el('span', { class: 'estat-hores grup-total ' + (tG === hG ? 'ok' : 'no'), title: 'Tot el grup (tots els departaments): hores introduïdes / curriculars', text: 'grup ' + fmt(tG) + ' / ' + fmt(hG) + ' h' }) : null
     ]);
     cap.addEventListener('click', function () { vista.plegats[g] = !plegat; pinta(); });
     var targeta = el('section', { class: 'grup' + (plegat ? ' plegat' : '') }, [cap]);
@@ -714,7 +735,8 @@
     var llista = el('div', { class: 'moduls' });
     codis.forEach(function (c, i) {
       if (vista.nomesProblemes && estats[i].ok) return;
-      llista.appendChild(filaModul(ctx, g, c, estats[i], editable));
+      var alie = altres.indexOf(c) >= 0;
+      llista.appendChild(filaModul(ctx, g, c, estats[i], editable && !alie, alie ? (ctx.depDe[g + '|' + c] || '?') : null));
     });
     if (!llista.childNodes.length) llista.appendChild(el('p', { class: 'buit', text: 'Tots els mòduls d\'aquest grup estan complets.' }));
     targeta.appendChild(llista);
@@ -848,7 +870,7 @@
     return cont;
   }
 
-  function filaModul(ctx, g, codi, e, editable) {
+  function filaModul(ctx, g, codi, e, editable, depAlie) {
     var m = e.m;
     if (e.reptes) {
       return el('div', { class: 'modul complet dins-reptes' }, [el('div', { class: 'modul-cap' }, [
@@ -860,6 +882,8 @@
     var titol = el('div', { class: 'modul-cap' }, [
       el('span', { class: 'modul-codi', text: codi }),
       el('span', { class: 'modul-nom', text: m ? m.Nom : '(sense nom a Mòduls)' }),
+      depAlie ? xip(depAlie, null, 'xip-dep-alie') : null,
+      depAlie ? el('span', { class: 'suau', text: '🔒 només lectura', title: 'Aquest mòdul l\'imparteix ' + depAlie + ': el pots veure però no modificar' }) : null,
       codi === CODI_REPTES ? null : etiquetaQuad(ctx, g, codi, editable),
       el('span', { class: 'espai' }),
       comptador('Curriculars', 'Introduïdes', e.hores, e.total,
@@ -878,6 +902,7 @@
     var quad = quadDe(ctx, g, codi);
     slots.caselles.forEach(function (b, k) {
       var n = k + 1, cont;
+      if (!b && depAlie) return;                            // altres departaments: només els blocs que hi ha
       if (b) cont = pastillaBloc(ctx, g, codi, b, editable, n);
       else if (editable && slots.caselles.indexOf(null) < k) {
         // Només es pot omplir la primera casella buida: el Bloc 3 no es pot posar si el 1 i el 2 no estan plens
@@ -909,7 +934,8 @@
         blocs.appendChild(el('div', { class: 'fila-bloc botons' }, [bf]));
       }
     }
-    return el('div', { class: 'modul ' + (e.ok ? 'complet' : 'incomplet') }, [titol, blocs]);
+    if (depAlie && !blocs.childNodes.length) blocs.appendChild(el('span', { class: 'buit', text: 'Encara sense blocs' }));
+    return el('div', { class: 'modul ' + (e.ok ? 'complet' : 'incomplet') + (depAlie ? ' modul-altre' : '') }, [titol, blocs]);
   }
 
   var CASELLES_BLOCS = 4;
