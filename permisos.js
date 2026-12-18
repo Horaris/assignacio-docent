@@ -171,7 +171,7 @@
     return el('div', { class: 'gestio-taula' }, [t]);
   }
   function taulaSucre(llista) {
-    var t = el('table', { class: 'taula-gestio taula-permisos' }, [colgroup(0, 1, true), capcalera([['Persona'], ['Mode', 'c'], ['', 'c']])]);
+    var t = el('table', { class: 'taula-gestio taula-permisos' }, [colgroup(0, 2, true), capcalera([['Persona'], ['Mode', 'c'], ['Període actiu', 'c', 'Si poses dates, només té el càrrec entre aquestes dues dates (incloses). Sense dates: sempre.'], ['', 'c']])]);
     var cos = el('tbody');
     llista.forEach(function (p) {
       var seg = el('div', { class: 'segmentat perm-tres' });
@@ -180,9 +180,9 @@
         b.addEventListener('click', function () { if (p.mode !== m) desa({ pestanya: 'Correus', id: p.id, mode: m }, 'Mode: ' + m); });
         seg.appendChild(b);
       });
-      cos.appendChild(el('tr', {}, [persona(p), el('td', { class: 'c' }, [seg]), botoTreu(p)]));
+      cos.appendChild(el('tr', { class: p.dinsPeriode === false ? 'fila-bloquejada' : '' }, [persona(p), el('td', { class: 'c' }, [seg]), el('td', { class: 'c' }, [periode(p)]), botoTreu(p)]));
     });
-    if (!llista.length) cos.appendChild(el('tr', {}, [el('td', { colspan: '3', class: 'buit', text: 'No n\'hi ha cap.' })]));
+    if (!llista.length) cos.appendChild(el('tr', {}, [el('td', { colspan: '4', class: 'buit', text: 'No n\'hi ha cap.' })]));
     t.appendChild(cos);
     return el('div', { class: 'gestio-taula' }, [t]);
   }
@@ -211,6 +211,20 @@
     return el('div', { class: 'gestio-taula' }, [t]);
   }
 
+  /** Dates d'inici i final (opcionals) del càrrec, amb l'estat d'avui. */
+  function periode(p) {
+    var des = el('input', { type: 'date', value: p.des || '', title: 'Actiu des de' });
+    var fins = el('input', { type: 'date', value: p.fins || '', title: 'Actiu fins a (inclòs)' });
+    function canvia() {
+      if (des.value && fins.value && fins.value < des.value) { A.toast('La data final no pot ser anterior a la inicial', 'error'); return; }
+      desa({ pestanya: 'Correus', id: p.id, periode: { des: des.value, fins: fins.value } }, 'Període desat');
+    }
+    des.addEventListener('change', canvia); fins.addEventListener('change', canvia);
+    var estat = !p.des && !p.fins ? el('span', { class: 'perm-periode-estat sempre', text: 'Sempre' })
+      : el('span', { class: 'perm-periode-estat ' + (p.dinsPeriode ? 'actiu' : 'inactiu'), text: p.dinsPeriode ? 'Actiu ara' : 'Fora de període' });
+    return el('div', { class: 'perm-periode' }, [des, el('span', { class: 'suau', text: '→' }), fins, estat]);
+  }
+
   /* ---------- Afegir un càrrec ---------- */
   function afegeixCarrec() {
     var rol = el('select', {}, ['Cap de departament', 'Coordinació', 'Administrador de sucre'].map(function (r) { return el('option', { value: r, text: r }); }));
@@ -219,7 +233,9 @@
     var dep = el('select', {}, [el('option', { value: '', text: '— Tria el departament —' })].concat(((A.estat.pestanyes.Departaments || {}).files || [])
       .filter(function (d) { return d.Actiu !== false; }).map(function (d) { return el('option', { value: d.ID, text: d.ID + ' · ' + (d.Nom || '') }); })));
     var filaDep = el('label', { class: 'camp' }, ['Departament', dep]);
-    function mostra() { filaDep.hidden = rol.value !== 'Cap de departament'; }
+    var des = el('input', { type: 'date' }), fins = el('input', { type: 'date' });
+    var filaPer = el('div', { class: 'camp' }, ['Període actiu (opcional; sense dates, sempre)', el('div', { class: 'perm-periode' }, [des, el('span', { text: '→' }), fins])]);
+    function mostra() { filaDep.hidden = rol.value !== 'Cap de departament'; filaPer.hidden = rol.value !== 'Administrador de sucre'; }
     rol.addEventListener('change', mostra); mostra();
     var fons = el('div', { class: 'modal-fons' });
     var ok = el('button', { type: 'button', class: 'boto', text: 'Afegeix' });
@@ -228,7 +244,7 @@
       el('h2', { text: 'Afegeix un càrrec' }),
       el('p', { class: 'ajuda', text: 'Administradors i equip directiu només es poden afegir directament al full (pestanya Correus).' }),
       el('label', { class: 'camp' }, ['Rol', rol]), el('label', { class: 'camp' }, ['Correu', correu]),
-      el('label', { class: 'camp' }, ['Càrrec (el nom que es veu)', carrec]), filaDep,
+      el('label', { class: 'camp' }, ['Càrrec (el nom que es veu)', carrec]), filaDep, filaPer,
       el('div', { class: 'modal-botons' }, [no, ok])]));
     document.body.appendChild(fons);
     correu.focus();
@@ -240,7 +256,11 @@
       var valors = { Correu: c, Rol: rol.value, 'Càrrec': carrec.value.trim() || rol.value, Actiu: true };
       if (rol.value === 'Cap de departament') valors.Departament = dep.value;
       A.carregant(true, 'Afegint…');
-      A.api('afegeix', { pestanya: 'Correus', valors: valors }).then(function () {
+      if (des.value && fins.value && fins.value < des.value) { A.carregant(false); A.toast('La data final no pot ser anterior a la inicial', 'error'); return; }
+      A.api('afegeix', { pestanya: 'Correus', valors: valors }).then(function (r) {
+        var dates = rol.value === 'Administrador de sucre' && (des.value || fins.value) && r && r.fila;
+        return dates ? A.api('desaPermisos', { pestanya: 'Correus', id: r.fila.ID, periode: { des: des.value, fins: fins.value } }) : null;
+      }).then(function () {
         A.carregant(false); fons.remove(); A.toast('Càrrec afegit', 'ok'); dades = null; carrega();
       }).catch(function (e) { A.carregant(false); if (!A.errorSessio(e)) A.toast(e.message, 'error'); });
     });
@@ -278,7 +298,15 @@
       else if (g[0] === 'Administrador de sucre') cos = taulaSucre(llista);
       else if (g[0] === 'Professorat') cos = taulaProfessorat(llista);
       else cos = taulaCarrec(g[0], llista);
-      arrel.appendChild(seccio(g[0], g[1], g[2], llista.length, cos));
+      var eines = [];
+      if (g[0] === 'Professorat' && !plegat.Professorat) {
+        var deps = llista.map(function (x) { return 'dep:' + String(x.departament || '(sense departament)'); });
+        var tots = deps.length && deps.every(function (k) { return plegat[k]; });
+        var b = el('button', { type: 'button', class: 'boto boto-secundari boto-petit', text: tots ? '▾ Desplega tots els departaments' : '▸ Plega tots els departaments' });
+        b.addEventListener('click', function () { deps.forEach(function (k) { plegat[k] = !tots; }); pinta(); });
+        eines.push(b);
+      }
+      arrel.appendChild(seccio(g[0], g[1], g[2], llista.length, cos, eines));
     });
   }
 

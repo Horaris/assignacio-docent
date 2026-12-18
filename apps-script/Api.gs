@@ -1113,7 +1113,7 @@ var ACCIONS = {
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
 /** Versió del codi del servidor: l'app l'ensenya per saber si l'Apps Script publicat és l'últim. */
-var VERSIO_API = '2026-12-17b';
+var VERSIO_API = '2026-12-18';
 
 var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-' };
 
@@ -1797,6 +1797,7 @@ function rolsDe_(email) {
   var u = { email: email, rols: [], departaments: [], acronims: [], avisos: [] };
   llegirPestanya_('Correus').files.forEach(function (f) {
     if (f.Actiu === false || String(f.Correu).toLowerCase() !== email) return;
+    if (!dinsPeriode_(f)) return;                     // càrrec amb dates i avui fora del període
     if (u.rols.indexOf(f.Rol) < 0) u.rols.push(f.Rol);
     if (f.Rol === 'Cap de departament' && f.Departament && u.departaments.indexOf(f.Departament) < 0) u.departaments.push(f.Departament);
     permisosDeCorreu_(u, f);

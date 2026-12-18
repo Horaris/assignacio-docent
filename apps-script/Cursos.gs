@@ -905,6 +905,7 @@ function detallPersona_(u0, f, rol) {
   if (rol === 'Professorat') { o.acronim = f['Acrònim']; o.nom = [f.Nom, f['Cognom 1'], f['Cognom 2']].filter(Boolean).join(' '); o.departament = f.Departament || ''; }
   else { o.correu = f.Correu; o.carrec = f['Càrrec'] || ''; o.departament = f.Departament || ''; o.nivells = rol === 'Coordinació' ? nivellsDeFila_(f) : []; }
   if (rol === 'Administrador de sucre') o.mode = u.sucreMode || 'Edita';
+  if (rol !== 'Professorat') { o.des = isoDe_(f['Actiu des de']); o.fins = isoDe_(f['Actiu fins a']); o.dinsPeriode = dinsPeriode_(f); }
   return o;
 }
 /** Totes les persones agrupades, amb el permís efectiu de cada interruptor (per a la pantalla de Permisos). */
@@ -957,6 +958,7 @@ function desaPermisos_(u, p) {
     asseguraColumna_(sh, 'Visualització', 'General');
     asseguraColumna_(sh, 'Excepcions', '@');
     if (nom === 'Correus') asseguraColumna_(sh, 'Nivell', '@');
+    if (nom === 'Correus' && p.periode) { asseguraColumna_(sh, 'Actiu des de', 'dd/MM/yyyy'); asseguraColumna_(sh, 'Actiu fins a', 'dd/MM/yyyy'); }
     var valors = sh.getDataRange().getValues(), cap = capcalera_(valors), iId = cap.indexOf('ID');
     for (var i = 1; i < valors.length; i++) {
       var id = String(valors[i][iId]);
@@ -992,6 +994,13 @@ function desaPermisos_(u, p) {
         if (nom === 'Professorat' && cap.indexOf('Horari visible') >= 0 && valors[i][cap.indexOf('Horari visible')] === false)
           posa('Horari visible', true, 'horari visible (passa a excepcions)');
       }
+      if (p.periode && nom === 'Correus') {
+        var dd = dataDe_(p.periode.des), df = dataDe_(p.periode.fins);
+        if (p.periode.des && !dd || p.periode.fins && !df) throw errorPublic_('Data no vàlida.', 'valor');
+        if (dd && df && df < dd) throw errorPublic_('La data final no pot ser anterior a la inicial.', 'valor');
+        posa('Actiu des de', dd || '', 'actiu des de');
+        posa('Actiu fins a', df || '', 'actiu fins a');
+      }
       if ('nivells' in p && f.Rol === 'Coordinació') posa('Nivell', (p.nivells || []).map(net).filter(Boolean).join('; '), 'nivell');
       if (canvis.length) {
         marcaControl_(sh, cap, i + 1, u, (Number(f['Versió']) || 0) + 1);
@@ -1007,3 +1016,19 @@ function desaPermisos_(u, p) {
   if (!fets.length) throw errorPublic_('No he trobat cap persona per desar.', 'no_trobat');
   return permisosPersones_(u);
 }
+
+/* ---------- Període d'activitat d'un càrrec (columnes «Actiu des de» i «Actiu fins a» de Correus) ---------- */
+function dataDe_(v) {
+  if (v instanceof Date) return new Date(v.getFullYear(), v.getMonth(), v.getDate());
+  var m = String(v || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/) || null;
+  if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  m = String(v || '').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  return m ? new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1])) : null;
+}
+/** Avui és dins del període del càrrec (sense dates: sempre). La data final és inclosa. */
+function dinsPeriode_(f) {
+  var des = dataDe_(f['Actiu des de']), fins = dataDe_(f['Actiu fins a']), ara = new Date();
+  var avui = new Date(ara.getFullYear(), ara.getMonth(), ara.getDate());
+  return !(des && avui < des) && !(fins && avui > fins);
+}
+function isoDe_(v) { var d = dataDe_(v); return d ? Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd') : ''; }

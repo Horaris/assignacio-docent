@@ -176,7 +176,9 @@ var ESQUEMA = {
     { nom: 'Permisos d\'edició', tipus: 'text' },
     { nom: 'Visualització', tipus: 'bool' },
     { nom: 'Nivell', tipus: 'text' },
-    { nom: 'Excepcions', tipus: 'text' }
+    { nom: 'Excepcions', tipus: 'text' },
+    { nom: 'Actiu des de', tipus: 'data' },
+    { nom: 'Actiu fins a', tipus: 'data' }
   ]},
   'Blocs': { comunes: true, cols: [
     { nom: 'Grup', tipus: 'text', ref: 'Grups' },

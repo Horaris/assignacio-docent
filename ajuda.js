@@ -133,7 +133,8 @@
         { titol: 'Afegir i treure càrrecs', text: [
           '<b>+ Afegeix un càrrec</b>: caps de departament (o de seminari), coordinació i administradors de sucre. El botó <b>✕</b> de cada fila el treu.',
           'Administradors i equip directiu només es posen i es treuen directament al full (pestanya Correus). Ningú no es pot treure a si mateix.',
-          '<b>Administrador de sucre</b>: <b>Edita</b> (fa canvis de prova que es desfan al cap d\'un minut), <b>Visualitza</b> (només mira) o <b>No visualitza</b>.'] }
+          '<b>Administrador de sucre</b>: <b>Edita</b> (fa canvis de prova que es desfan al cap d\'un minut), <b>Visualitza</b> (només mira) o <b>No visualitza</b>.',
+          'Als administradors de sucre els pots posar un <b>període actiu</b> (data d\'inici i de final, totes dues opcionals i incloses). Fora d\'aquestes dates, entra com si no tingués el càrrec. Sense dates, és actiu sempre.'] }
       ] },
     { mode: 'dades', titol: 'Dades del full', icona: '📋',
       intro: 'Només l\'administrador: totes les pestanyes del full de càlcul.',
