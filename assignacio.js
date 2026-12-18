@@ -1175,10 +1175,15 @@
   }
 
   /** Parella de caselles: hores de referència (currículum) i hores introduïdes, amb color d'estat. */
+  /** Comptador de tres línies: etiqueta en dues línies («Hores / curriculars», «Desd. / introduïdes») i el número gran a sota. */
   function comptador(etRef, etIntro, ref, intro, estat, title) {
+    function etiqueta(t) {
+      var p = String(t).split(' '), l1 = p.length > 1 ? p[0] : 'Hores', l2 = p.length > 1 ? p.slice(1).join(' ') : t.toLowerCase();
+      return el('span', { class: 'comptador-et' }, [l1, el('br'), l2]);
+    }
     return el('div', { class: 'comptador', title: title || '' }, [
-      el('div', { class: 'comptador-casella ref' }, [el('span', { class: 'comptador-et', text: etRef }), el('span', { class: 'comptador-val', text: fmt(ref) + ' h' })]),
-      el('div', { class: 'comptador-casella intro ' + estat }, [el('span', { class: 'comptador-et', text: etIntro }), el('span', { class: 'comptador-val', text: fmt(intro) + ' h' })])
+      el('div', { class: 'comptador-casella ref' }, [etiqueta(etRef), el('span', { class: 'comptador-val', text: fmt(ref) + ' h' })]),
+      el('div', { class: 'comptador-casella intro ' + estat }, [etiqueta(etIntro), el('span', { class: 'comptador-val', text: fmt(intro) + ' h' })])
     ]);
   }
 
