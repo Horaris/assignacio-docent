@@ -1398,14 +1398,18 @@
     var dl = el('datalist', { id: id });
     var inp = el('input', { type: 'text', list: id, placeholder: 'Escriu el nom o l\'acrònim…' });
     var info = el('span', { class: 'info-docent' });
-    var dep = vista.dep;
-    function delDep(d) { return (d.deps || [d.dep]).indexOf(dep) >= 0; }
+    // Departament de la llista: el que imparteix el mòdul que fa aquest docent (p. ex. al 2n docent d'un bloc
+    // quadrimestral o d'un desdoblament amb un mòdul d'un altre departament); si no se sap, el de la vista.
+    function depActual() { return (ctx.depDe && ctx.depDe[g + '|' + codiFn()]) || vista.dep; }
+    function delDep(d) { return (d.deps || [d.dep]).indexOf(depActual()) >= 0; }
     var totsCheck = el('input', { type: 'checkbox' });
-    var interruptorTots = el('label', { class: 'tot-professorat' }, [totsCheck, ' Mostra tot el professorat (d\'altres departaments)']);
+    var textTots = document.createTextNode('');
+    var interruptorTots = el('label', { class: 'tot-professorat' }, [totsCheck, textTots]);
     function etiqueta(d) { return d.acr + ' · ' + d.nom + ' — ' + fmt(d.lectDisp) + ' h lliures' + (delDep(d) ? '' : ' · ' + d.dep); }
     function omple() {
       dl.innerHTML = '';
       var codi = codiFn();
+      textTots.textContent = ' Mostra tot el professorat (no només ' + depActual() + ')';
       var llista = Object.keys(ctx.docents).map(function (a) { return ctx.docents[a]; })
         .filter(function (d) { return totsCheck.checked || delDep(d); });
       var rang = function (d) { var i = idoneitat(ctx, d.acr, g, codi); return (delDep(d) ? 0 : 2) + (i === 'ok' ? 0 : 1); };
