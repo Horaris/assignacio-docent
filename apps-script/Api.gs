@@ -269,6 +269,7 @@ var ACCIONS = {
       if (p.bloc && p.bloc['Desdoblament quadrimestral']) asseguraColumna_(sh, 'Desdoblament quadrimestral', '@');
       if (p.bloc && p.bloc['Va després de']) asseguraColumna_(sh, 'Va després de', '@');
       if (p.bloc && p.bloc.Quadrimestre) asseguraColumna_(sh, 'Quadrimestre', '@');
+      if (p.bloc && p.bloc.Modalitat === 'Quadrimestral') asseguraLlista_('Modalitat');
       var valors = sh.getDataRange().getValues(), cap = capcalera_(valors), iId = cap.indexOf('ID');
       var r = -1, actual = null;
       if (p.id) {
@@ -1526,6 +1527,7 @@ function blocsQuadrimestrals_(u, grup, modul, q, lligat, antic, registres) {
   var h1 = hores(modul), h2 = hores(lligat);
   if (hiEs || h1 === h2 || !(Math.min(h1, h2) > 0)) return canviat;          // mateixes hores: tot el mòdul és quadrimestral
   asseguraColumna_(sh, 'Quadrimestre', '@');
+  asseguraLlista_('Modalitat');
   valors = sh.getDataRange().getValues(); cap = capcalera_(valors); iId = cap.indexOf('ID');
   var fila = { Grup: grup, 'Mòdul': modul, 'Mòdul 1': modul, 'Mòdul 2': lligat, Durada: 2 * Math.min(h1, h2), Modalitat: 'Quadrimestral',
     'Docent 1': '', 'Espais 1': '', 'Docent 2': '', 'Espais 2': '', Quadrimestre: q,
@@ -1539,6 +1541,37 @@ function blocsQuadrimestrals_(u, grup, modul, q, lligat, antic, registres) {
   if (ja >= 0) sh.getRange(n, ja + 1).insertCheckboxes().setValue(true);
   registres.push([u, 'Bloc nou (quadrimestral)', 'Blocs', fila.ID, '', resumBloc_(fila), desferNova_('Blocs', fila.ID, 1)]);
   return true;
+}
+
+/**
+ * La pestanya oculta "Llistes" és de la migració: si després s'ha afegit un valor a LLISTES (p. ex. la modalitat
+ * "Quadrimestral"), hi falta i la validació del full rebutja la cel·la. Afegeix els valors que falten i torna a
+ * aplicar la validació de les columnes que fan servir aquesta llista.
+ */
+function asseguraLlista_(nomLlista) {
+  var ss = llibre_(), ll = ss.getSheetByName('Llistes'), vals = LLISTES[nomLlista];
+  if (!ll || !vals) return;
+  var cap = ll.getRange(1, 1, 1, ll.getLastColumn()).getValues()[0].map(function (x) { return String(x).trim(); });
+  var j = cap.indexOf(nomLlista);
+  if (j < 0) return;
+  var n = Math.max(ll.getLastRow() - 1, vals.length);
+  var actuals = ll.getRange(2, j + 1, n, 1).getValues().map(function (r) { return String(r[0]); });
+  if (vals.every(function (v) { return actuals.indexOf(v) >= 0; })) return;
+  ll.getRange(2, j + 1, n, 1).clearContent();
+  ll.getRange(2, j + 1, vals.length, 1).setValues(vals.map(function (v) { return [v]; }));
+  var regla = SpreadsheetApp.newDataValidation().requireValueInRange(ll.getRange(2, j + 1, vals.length, 1), true).setAllowInvalid(false).build();
+  Object.keys(ESQUEMA).forEach(function (nom) {
+    var cols = columnesDe(nom).filter(function (c) { return c.llista === nomLlista; });
+    if (!cols.length) return;
+    var sh = ss.getSheetByName(nom);
+    if (!sh || sh.getMaxRows() < 2) return;
+    var capS = capcalera_(sh.getRange(1, 1, 1, sh.getLastColumn()).getValues());
+    cols.forEach(function (c) {
+      var k = capS.indexOf(c.nom);
+      if (k >= 0) sh.getRange(2, k + 1, sh.getMaxRows() - 1, 1).setDataValidation(regla);
+    });
+  });
+  SpreadsheetApp.flush();
 }
 
 /** Valida un bloc i el retorna normalitzat. */
