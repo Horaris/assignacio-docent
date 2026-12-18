@@ -835,7 +835,7 @@
     if (!actiu && !editable) return null;
     var b = el(editable ? 'button' : 'span', { type: editable ? 'button' : null, class: 'quad-etiqueta reptes' + (actiu ? ' actiu' : ''),
       title: actiu ? 'Grup per reptes: els blocs no van per mòduls, només dia, docents i aules. Les hores són les de tots els mòduls del grup.' + (editable ? '\nClica per tornar a fer-ho per mòduls' : '')
-        : 'Metodologia per reptes (CEFA, Ethazi…): els blocs del grup no van per mòduls',
+        : 'Metodologia per reptes: els blocs del grup no van per mòduls',
       text: actiu ? '🧩 Per reptes' : '🧩 Per reptes?' });
     if (editable) b.addEventListener('click', function (ev) {
       ev.stopPropagation();
