@@ -1065,7 +1065,11 @@
     form.appendChild(el('p', { class: 'ajuda', text: 'Un mòdul quadrimestral fa el doble d\'hores durant mig curs (p. ex. 1 h anual → 2 h a la setmana un quadrimestre). '
       + 'Va lligat amb un altre mòdul del grup que fa l\'altre quadrimestre a la mateixa franja. Als blocs, la franja compta sencera per als docents (la tenen reservada tot el curs) i la meitat per a cada mòdul.' }));
     var perActual = periodeModul(ctx, g, codi);
-    var selOrg = el('select', {}, [['anual', 'Tot el curs'], ['quad', 'Quadrimestral (lligat amb un altre mòdul)'], ['periode', 'Per períodes (un mòdul darrere l\'altre, com al CEFA)']]
+    // «Per períodes» només als grups que ja en fan servir (CEFA i semblants): als altres no surt
+    var ambPeriodes = !!perActual || String((ctx.grups[g] || {}).Cicle) === 'CEFA'
+      || ctx.mpg.some(function (f) { return String(f.Grup) === String(g) && f['Període']; });
+    var selOrg = el('select', {}, [['anual', 'Tot el curs'], ['quad', 'Quadrimestral (lligat amb un altre mòdul)']]
+      .concat(ambPeriodes ? [['periode', 'Per períodes (un mòdul darrere l\'altre, com al CEFA)']] : [])
       .map(function (x) { return el('option', { value: x[0], text: x[1] }); }));
     selOrg.value = perActual ? 'periode' : q.q ? 'quad' : 'anual';
     var selP = el('select', {}, ['P1', 'P2', 'P3', 'P4', 'P5', 'P6'].map(function (x) { return el('option', { value: x, text: x }); }));
