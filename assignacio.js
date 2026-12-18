@@ -1126,8 +1126,7 @@
     if (quad) {
       parts.push(el('span', { class: 'bloc-modalitat quad', text: 'Quad.' }));
       var p1 = { d: b['Docent 1'], m: String(b['Mòdul']), e: b['Espais 1'] }, p2 = { d: b['Docent 2'], m: String(b['Mòdul 2'] || ''), e: b['Espais 2'] };
-      var q1 = quadDe(ctx, g, p1.m);
-      var ordre = q1 && q1.q === '2n' ? [p2, p1] : [p1, p2];
+      var ordre = quadDelBloc(ctx, g, b) === '2n' ? [p2, p1] : [p1, p2];
       ordre.forEach(function (x, i) {
         if (i) parts.push(el('span', { class: 'bloc-sep', text: '→' }));
         parts.push(el('span', { class: 'bloc-quad' + (x.m === String(codi) ? ' propi' : ''), text: (i ? '2n' : '1r') + ' ' + x.m }));
@@ -1155,6 +1154,13 @@
         : aliena ? 'Bloc de desdoblament del mòdul ' + b['Mòdul'] + ' (es modifica des d\'aquell mòdul)' : (pot ? 'Clica per modificar' : '') }, parts);
     if (pot) p.addEventListener('click', function () { obreEditor(ctx, g, String(b['Mòdul']), b, null, null, aliena ? null : numero); });
     return p;
+  }
+
+  /** Quadrimestre que fa el mòdul 1 d'un bloc quadrimestral: el del bloc o, si no en té, el del mòdul marcat. */
+  function quadDelBloc(ctx, g, b) {
+    if (b.Quadrimestre) return String(b.Quadrimestre);
+    var q = quadDe(ctx, g, String(b['Mòdul']));
+    return q ? q.q : '1r';
   }
 
   function docentXip(ctx, acr, g, codi) {
@@ -1223,7 +1229,7 @@
     form.appendChild(el('p', { class: 'ajuda', text: 'Especialitats idònies: ' + (esp.length ? esp.join(', ') : 'cap definida') + ' · ' + fmt(num(m && m['Hores setmana'])) + ' h setmanals' }));
 
     if (quad) form.appendChild(el('p', { class: 'ajuda', text: '◐ Mòdul quadrimestral (' + quad.q + ' quadrimestre), lligat amb ' + quad.lligat + ' ' + ((modulDe(ctx, g, quad.lligat) || {}).Nom || '') + '.' }));
-    var actual = num(b.Durada) || 1, maxim = Math.max(Math.ceil(num(m && m['Hores setmana'])) * (quad ? 2 : 1), Math.ceil(actual), 1);
+    var actual = num(b.Durada) || 1, maxim = Math.max(Math.ceil(num(m && m['Hores setmana'])) * 2, Math.ceil(actual), 1);
     var durada = el('select');
     for (var h = 1; h <= maxim; h++) durada.appendChild(el('option', { value: String(h), text: h + (h === 1 ? ' hora' : ' hores') }));
     if (actual !== Math.round(actual)) durada.appendChild(el('option', { value: String(actual), text: fmt(actual) + ' hores' }));
@@ -1258,9 +1264,9 @@
 
     var potDesd = num(m && m['Hores desdoblament assignades']) > 0 || String(codi) === CODI_REPTES;   // reptes: es pot fer codocència
     var mods = el('div', { class: 'segmentat' });
-    ['Sol', 'Desdoblament', 'Codocència'].concat(quad || estatEd.modalitat === 'Quadrimestral' ? ['Quadrimestral'] : []).forEach(function (mo) {
+    ['Sol', 'Desdoblament', 'Codocència', 'Quadrimestral'].forEach(function (mo) {
       var bt = el('button', { type: 'button', class: mo === estatEd.modalitat ? 'actiu' : '', text: mo });
-      if (mo === 'Quadrimestral') { if (!quad) { bt.disabled = true; bt.title = 'El mòdul ja no està marcat com a quadrimestral'; } }
+      if (mo === 'Quadrimestral') bt.title = 'Aquest bloc es fa mig curs amb aquest mòdul i l\'altre mig curs amb un altre mòdul del grup, a la mateixa franja';
       else if (mo !== 'Sol' && !potDesd) { bt.disabled = true; bt.title = 'Aquest mòdul no té hores de desdoblament o codocència assignades'; }
       bt.addEventListener('click', function () { estatEd.modalitat = mo; actualitza(); });
       mods.appendChild(bt);
@@ -1273,6 +1279,18 @@
     selDQ.value = String(b['Desdoblament quadrimestral'] || '');
     var campDQ = camp('El 2n docent hi és', selDQ);
     form.appendChild(campDQ);
+    // Quadrimestral (només aquest bloc): amb quin mòdul del grup s'alterna i quin quadrimestre fa aquest mòdul
+    var selQMod = el('select', {}, [el('option', { value: '', text: '— tria el mòdul —' })].concat(modulsGrup.filter(function (mc) { return String(mc) !== String(codi); }).map(function (mc) {
+      var mm = modulDe(ctx, g, mc);
+      return el('option', { value: mc, text: mc + ' · ' + (mm ? mm.Nom : '') + ' · ' + (ctx.depDe[g + '|' + mc] || '') });
+    })));
+    selQMod.value = b.Modalitat === 'Quadrimestral' && b['Mòdul 2'] ? String(b['Mòdul 2']) : quad ? quad.lligat : '';
+    var selQQ = el('select', {}, [['1r', '1r quadrimestre'], ['2n', '2n quadrimestre']].map(function (x) { return el('option', { value: x[0], text: x[1] }); }));
+    selQQ.value = b.Modalitat === 'Quadrimestral' ? quadDelBloc(ctx, g, b) : quad ? quad.q : '1r';
+    var campQ = el('div', { class: 'meitats' }, [camp(codi + ' es fa el', selQQ), camp('L\'altre quadrimestre, a la mateixa franja', selQMod)]);
+    form.appendChild(campQ);
+    selQMod.addEventListener('change', function () { actualitza(); });
+    selQQ.addEventListener('change', function () { actualitza(); });
 
     var d1 = campDocent(ctx, g, function () { return codi; }, b['Docent 1']);
     var e1 = campEspais(estatEd, 'espais1');
@@ -1285,7 +1303,7 @@
       selMod2.appendChild(el('option', { value: mc, text: mc + ' · ' + (mm ? mm.Nom : '') }));
     });
     selMod2.value = b['Mòdul 2'] || codi;
-    var d2 = campDocent(ctx, g, function () { return estatEd.modalitat === 'Desdoblament' ? selMod2.value : estatEd.modalitat === 'Quadrimestral' && quad ? quad.lligat : codi; }, b['Docent 2']);
+    var d2 = campDocent(ctx, g, function () { return estatEd.modalitat === 'Desdoblament' ? selMod2.value : estatEd.modalitat === 'Quadrimestral' ? selQMod.value : codi; }, b['Docent 2']);
     selMod2.addEventListener('change', function () { d2.refresca(); });
     var campMod2 = camp('Mòdul de la segona meitat', selMod2);
     var e2 = campEspais(estatEd, 'espais2');
@@ -1317,13 +1335,15 @@
     function actualitza() {
       Array.prototype.forEach.call(mods.childNodes, function (bt) { bt.classList.toggle('actiu', bt.textContent === estatEd.modalitat); });
       grup2.hidden = estatEd.modalitat === 'Sol';
-      var esQ = estatEd.modalitat === 'Quadrimestral' && quad;
+      var esQ = estatEd.modalitat === 'Quadrimestral';
+      var qq = selQQ.value, lq = selQMod.value || '?';
+      campQ.hidden = !esQ;
       campDQ.hidden = estatEd.modalitat !== 'Desdoblament' && estatEd.modalitat !== 'Codocència';
       campMod2.hidden = estatEd.modalitat !== 'Desdoblament' || String(codi) === CODI_REPTES;
       e2.hidden = estatEd.modalitat !== 'Desdoblament' && !esQ;
-      llegenda1.textContent = esQ ? quad.q + ' quadrimestre · ' + codi : 'Docent 1';
-      llegenda2.textContent = esQ ? (quad.q === '1r' ? '2n' : '1r') + ' quadrimestre · ' + quad.lligat : 'Docent 2';
-      explicacio.textContent = esQ ? 'La mateixa franja tot el curs: un quadrimestre ' + codi + ' i l\'altre ' + quad.lligat + '. Compta la meitat de les hores per a cada mòdul; els docents la tenen reservada tot el curs (pot ser el mateix docent).'
+      llegenda1.textContent = esQ ? qq + ' quadrimestre · ' + codi : 'Docent 1';
+      llegenda2.textContent = esQ ? (qq === '1r' ? '2n' : '1r') + ' quadrimestre · ' + lq : 'Docent 2';
+      explicacio.textContent = esQ ? 'Només aquest bloc és quadrimestral: la mateixa franja tot el curs, el ' + qq + ' quadrimestre ' + codi + ' i l\'altre ' + lq + '. Compta la meitat de les hores per a cada mòdul (p. ex. 2 h → 1 h a cadascun); els docents la tenen reservada tot el curs (pot ser el mateix docent). La resta de blocs dels dos mòduls poden ser de tot el curs.'
         : estatEd.modalitat === 'Sol' ? 'Un docent amb tot el grup.' + (potDesd ? '' : ' (Aquest mòdul no té hores de desdoblament ni codocència.)')
         : estatEd.modalitat === 'Desdoblament' ? 'El grup es parteix en dues meitats, cadascuna amb un docent (el mateix mòdul o un altre). Les hores compten senceres per a cada docent.'
           + ' Si el 2n docent només hi és un quadrimestre, compta la meitat de les hores de desdoblament però té la franja reservada tot el curs (no s\'hi pot posar cap altra classe).'
@@ -1341,8 +1361,12 @@
         Grup: g, 'Mòdul': codi, Durada: durada.value, Modalitat: estatEd.modalitat,
         'Docent 1': v1.valor, 'Espais 1': estatEd.espais1.join('; '),
         'Docent 2': v2.valor, 'Espais 2': estatEd.modalitat === 'Desdoblament' || estatEd.modalitat === 'Quadrimestral' ? estatEd.espais2.join('; ') : '',
-        'Mòdul 2': estatEd.modalitat === 'Desdoblament' ? (String(codi) === CODI_REPTES ? codi : selMod2.value) : estatEd.modalitat === 'Quadrimestral' && quad ? quad.lligat : ''
+        'Mòdul 2': estatEd.modalitat === 'Desdoblament' ? (String(codi) === CODI_REPTES ? codi : selMod2.value) : estatEd.modalitat === 'Quadrimestral' ? selQMod.value : ''
       };
+      if (estatEd.modalitat === 'Quadrimestral') {
+        if (!selQMod.value) { A.toast('Tria amb quin mòdul del grup s\'alterna aquest bloc.', 'error'); return; }
+        bloc.Quadrimestre = selQQ.value;
+      } else if (b.Quadrimestre) bloc.Quadrimestre = '';
       if (numero) bloc['Número'] = numero;
       if (esReptes) {
         var pos = posicioReptes();

@@ -268,6 +268,7 @@ var ACCIONS = {
       if (p.bloc && 'Número' in p.bloc) asseguraColumna_(sh, 'Número', 'General');
       if (p.bloc && p.bloc['Desdoblament quadrimestral']) asseguraColumna_(sh, 'Desdoblament quadrimestral', '@');
       if (p.bloc && p.bloc['Va després de']) asseguraColumna_(sh, 'Va després de', '@');
+      if (p.bloc && p.bloc.Quadrimestre) asseguraColumna_(sh, 'Quadrimestre', '@');
       var valors = sh.getDataRange().getValues(), cap = capcalera_(valors), iId = cap.indexOf('ID');
       var r = -1, actual = null;
       if (p.id) {
@@ -1491,10 +1492,17 @@ function validaBloc_(b) {
   var modalitat = net(b.Modalitat) || 'Sol';
   if (LLISTES['Modalitat'].indexOf(modalitat) < 0) throw errorPublic_('Modalitat no vàlida: ' + modalitat, 'valor');
   var mpgModul = null;
+  var modulQ = '';
   if (modalitat === 'Quadrimestral') {
-    mpgModul = llegirPestanya_('Mòduls per grup').files.filter(function (f) { return String(f.Grup) === grup && String(f['Mòdul']) === modul && f.Actiu !== false; })[0];
-    if (!mpgModul || !net(mpgModul['Lligat amb']))
-      throw errorPublic_('El mòdul ' + modul + ' no està marcat com a quadrimestral (amb un mòdul lligat) a ' + grup + '.', 'valor');
+    // L'altre quadrimestre: el mòdul triat al bloc o, si no n'hi ha, el lligat del mòdul (Mòduls per grup)
+    modulQ = net(b['Mòdul 2']);
+    if (!modulQ) {
+      mpgModul = llegirPestanya_('Mòduls per grup').files.filter(function (f) { return String(f.Grup) === grup && String(f['Mòdul']) === modul && f.Actiu !== false; })[0];
+      modulQ = mpgModul ? net(mpgModul['Lligat amb']) : '';
+    }
+    if (!modulQ) throw errorPublic_('Tria amb quin mòdul del grup s\'alterna el bloc quadrimestral.', 'valor');
+    if (modulQ === modul) throw errorPublic_('Un bloc quadrimestral s\'ha d\'alternar amb un altre mòdul.', 'valor');
+    if (modulsGrup.indexOf(modulQ) < 0) throw errorPublic_('Mòdul ' + modulQ + ': no és del grup ' + grup + '.', 'valor');
   } else if (modalitat !== 'Sol' && !reptes) {
     var g = llegirPestanya_('Grups').files.filter(function (f) { return String(f.ID) === grup; })[0];
     var fm = g && materiaDe_(g.Cicle, modul);
@@ -1553,7 +1561,12 @@ function validaBloc_(b) {
     if (m2 && modulsGrup.indexOf(m2) < 0) throw errorPublic_('Mòdul 2: ' + m2 + ' no és del grup ' + grup + '.', 'valor');
     out['Mòdul 2'] = m2 || modul;
   }
-  if (modalitat === 'Quadrimestral') out['Mòdul 2'] = net(mpgModul['Lligat amb']);   // l'altre quadrimestre: sempre el mòdul lligat
+  if (modalitat === 'Quadrimestral') out['Mòdul 2'] = modulQ;                         // el mòdul de l'altre quadrimestre
+  if ('Quadrimestre' in b || modalitat === 'Quadrimestral') {
+    var qb = modalitat === 'Quadrimestral' ? net(b.Quadrimestre) : '';
+    if (qb && LLISTES['Quadrimestre'].indexOf(qb) < 0) throw errorPublic_('Quadrimestre no vàlid: ' + qb, 'valor');
+    if (qb || 'Quadrimestre' in b) out.Quadrimestre = qb;                              // quin quadrimestre fa el mòdul 1 (buit = el del mòdul marcat)
+  }
   return out;
 }
 

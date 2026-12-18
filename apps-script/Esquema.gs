@@ -196,6 +196,7 @@ var ESQUEMA = {
     { nom: 'Fix', tipus: 'bool' },
     { nom: 'Número', tipus: 'num', min: 0 },                              // posició del bloc dins del mòdul (Bloc 1, Bloc 2…)
     { nom: 'Desdoblament quadrimestral', tipus: 'text', llista: 'Quadrimestre' },  // el 2n docent només hi és el 1r o el 2n quadrimestre (buit = tot el curs)
+    { nom: 'Quadrimestre', tipus: 'text', llista: 'Quadrimestre' },       // bloc quadrimestral: quadrimestre que fa el Mòdul (el Mòdul 2 fa l'altre)
     { nom: 'Va després de', tipus: 'text' }                                // ID del bloc (del mateix grup) que ha d'anar just abans
   ]},
   // Substitucions per baixa: el substitut fa les classes / sessions / càrrecs / tutoria del titular mentre dura.
