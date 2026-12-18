@@ -434,12 +434,15 @@ var ACCIONS = {
         registres.push([u, 'Organització del mòdul', 'Mòduls per grup', obj.ID, grup + ' ' + m + ': ' + (valors[r][jQ] || 'anual') + (valors[r][jL] ? ' amb ' + valors[r][jL] : '') + pAbans,
           grup + ' ' + m + ': ' + (c[0] || 'anual') + (c[1] ? ' amb ' + c[1] : '') + pDespres, desferCel_('Mòduls per grup', obj.ID, dif)]);
       });
+      var canviBlocs = blocsQuadrimestrals_(u, grup, modul, q, lligat, antic, registres);
       SpreadsheetApp.flush();
     } finally {
       lock.releaseLock();
       registres.forEach(function (x) { registrar_.apply(null, x); });
     }
-    return { pestanya: dadesPestanya_(u, 'Mòduls per grup', false) };
+    var res = { pestanya: dadesPestanya_(u, 'Mòduls per grup', false) };
+    if (canviBlocs) res.blocs = dadesPestanya_(u, 'Blocs', false);
+    return res;
   },
 
   /**
@@ -1476,6 +1479,66 @@ function asseguraColumna_(sh, nom, format) {
   sh.getRange(1, j + 1).setValue(nom).setFontWeight('bold');
   if (sh.getMaxRows() > 1) sh.getRange(2, j + 1, sh.getMaxRows() - 1, 1).setNumberFormat(format || '@').clearDataValidations();
   SpreadsheetApp.flush();
+}
+
+/**
+ * Mòduls quadrimestrals amb hores diferents (p. ex. 0116 d'1 h amb 1249 de 4 h): només és quadrimestral un bloc,
+ * de 2 × les hores del mòdul petit (1 h anual de cada mòdul). Quan es lliga la parella, es crea aquest bloc buit
+ * (sense docents) si encara no n'hi ha cap; quan es deslliga, s'esborren els blocs quadrimestrals de la parella
+ * antiga que encara estiguin buits (sense docents ni horari). Retorna true si ha canviat algun bloc.
+ */
+function blocsQuadrimestrals_(u, grup, modul, q, lligat, antic, registres) {
+  var sh = full_('Blocs');
+  var valors = sh.getDataRange().getValues(), cap = capcalera_(valors), iId = cap.indexOf('ID'), canviat = false;
+  function obj(i) { return filaObjecte_(cap, valors[i]); }
+  function parella(b, a, c) {
+    return String(b.Grup) === grup && b.Modalitat === 'Quadrimestral'
+      && ((String(b['Mòdul']) === a && String(b['Mòdul 2']) === c) || (String(b['Mòdul']) === c && String(b['Mòdul 2']) === a));
+  }
+  // Deslligar: blocs quadrimestrals buits de la parella antiga
+  if (antic && antic !== lligat) {
+    for (var i = valors.length - 1; i >= 1; i--) {
+      var b = obj(i);
+      if (!parella(b, modul, antic) || b['Docent 1'] || b['Docent 2'] || b.Dia) continue;
+      sh.deleteRow(i + 1);
+      registres.push([u, 'Bloc esborrat', 'Blocs', b.ID, resumBloc_(b), '', desferFila_('Blocs', b.ID, b)]);
+      canviat = true;
+    }
+    if (canviat) { valors = sh.getDataRange().getValues(); }
+  }
+  if (!q || !lligat) return canviat;
+  var g = llegirPestanya_('Grups').files.filter(function (f) { return String(f.ID) === grup; })[0];
+  if (!g) return canviat;
+  function hores(c) { var m = materiaDe_(g.Cicle, c); return m ? Number(String(m['Hores setmana'] == null ? '' : m['Hores setmana']).replace(',', '.')) || 0 : 0; }
+  // Blocs quadrimestrals que ja hi ha de la parella: el quadrimestre segueix el que s'ha triat ara
+  var jQ = cap.indexOf('Quadrimestre'), hiEs = false;
+  for (var k = 1; k < valors.length; k++) {
+    var bk = obj(k);
+    if (!parella(bk, modul, lligat)) continue;
+    hiEs = true;
+    var qk = String(bk['Mòdul']) === modul ? q : (q === '1r' ? '2n' : '1r');
+    if (jQ >= 0 && String(valors[k][jQ] || '') !== qk) {
+      sh.getRange(k + 1, jQ + 1).setValue(qk);
+      registres.push([u, 'Bloc modificat', 'Blocs', bk.ID, resumBloc_(bk) + ' · ' + (valors[k][jQ] || '—'), resumBloc_(bk) + ' · ' + qk, desferCel_('Blocs', bk.ID, { 'Quadrimestre': [valors[k][jQ], qk] })]);
+      canviat = true;
+    }
+  }
+  var h1 = hores(modul), h2 = hores(lligat);
+  if (hiEs || h1 === h2 || !(Math.min(h1, h2) > 0)) return canviat;          // mateixes hores: tot el mòdul és quadrimestral
+  asseguraColumna_(sh, 'Quadrimestre', '@');
+  valors = sh.getDataRange().getValues(); cap = capcalera_(valors); iId = cap.indexOf('ID');
+  var fila = { Grup: grup, 'Mòdul': modul, 'Mòdul 1': modul, 'Mòdul 2': lligat, Durada: 2 * Math.min(h1, h2), Modalitat: 'Quadrimestral',
+    'Docent 1': '', 'Espais 1': '', 'Docent 2': '', 'Espais 2': '', Quadrimestre: q,
+    'Darrera modificació': new Date(), 'Modificat per': u.real || u.email };
+  var existents = {};
+  for (var e = 1; e < valors.length; e++) existents[String(valors[e][iId])] = true;
+  fila.ID = idAutomatic_('Blocs', fila, existents); fila.Actiu = true; fila['Versió'] = 1;
+  var n = valors.length + 1;
+  sh.getRange(n, 1, 1, cap.length).setValues([cap.map(function (c) { return c in fila ? fila[c] : ''; })]);
+  var ja = cap.indexOf('Actiu');
+  if (ja >= 0) sh.getRange(n, ja + 1).insertCheckboxes().setValue(true);
+  registres.push([u, 'Bloc nou (quadrimestral)', 'Blocs', fila.ID, '', resumBloc_(fila), desferNova_('Blocs', fila.ID, 1)]);
+  return true;
 }
 
 /** Valida un bloc i el retorna normalitzat. */
