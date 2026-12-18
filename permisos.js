@@ -49,9 +49,11 @@
   function pestanyaDe(p) { return p.rol === 'Professorat' ? 'Professorat' : 'Correus'; }
 
   /* ---------- Controls ---------- */
+  /** Botó general (Visualització / Edició): interruptor basculant Sí (verd) | No (vermell); el costat actiu queda enfonsat. */
   function botoGeneral(text, actiu, fn, titol) {
-    var b = el('button', { type: 'button', class: 'perm-general ' + (actiu ? 'on' : 'off'), title: titol || '' }, [
-      el('span', { class: 'pg-nom', text: text }), el('span', { class: 'pg-valor', text: actiu ? 'ON' : 'OFF' })]);
+    var b = el('button', { type: 'button', class: 'rocker' + (actiu ? ' encès' : ''), 'aria-pressed': String(actiu),
+      title: titol || (text + ': ' + (actiu ? 'Sí' : 'No') + ' (clica per canviar-ho)'), 'aria-label': text + ': ' + (actiu ? 'Sí' : 'No') }, [
+      el('span', { class: 'rk-marc' }, [el('span', { class: 'rk-tecla' }, [el('span', { class: 'rk-si', text: 'Sí' }), el('span', { class: 'rk-no', text: 'No' })])])]);
     b.addEventListener('click', function () { fn(!actiu); });
     return b;
   }
