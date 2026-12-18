@@ -63,21 +63,23 @@
     var titol = a.nom + ': ' + (a.valor ? textOn : textOff) + (exc ? ' (excepció feta a mà)' : a.origen === 'general' ? ' (pel botó general)' : ' (segons l\'estat del curs)');
     var chk = el('input', { type: 'checkbox' });
     chk.checked = !!a.valor;
-    var l = el('label', { class: classe, title: titol }, [chk, el('span', { class: 'perm-pista' }), el('span', { class: 'perm-text', text: a.valor ? textOn : textOff })]);
+    var l = el('label', { class: classe, title: titol, 'aria-label': titol }, [chk,
+      el('span', { class: 'perm-placa' }, [el('span', { class: 'pp-si', text: 'Sí' }), el('span', { class: 'pp-palanca' }, [el('span', { class: 'pp-vara' })]), el('span', { class: 'pp-no', text: 'No' })])]);
     chk.addEventListener('change', function () {
       var nou = chk.checked;
       var valor = nou === a.defecte ? null : nou;            // si torna a ser el de l'estat, no cal excepció
       if (valor !== null && nou && !a.general && !window.confirm('El botó general de ' + (a.tipus === 'veu' ? 'Visualització' : 'Edició') + ' és OFF.\n\nSi actives «' + a.nom + '», aquesta persona ho podrà fer igualment i se saltarà la norma general (sortirà ⚠). Continuar?')) { chk.checked = !nou; return; }
       desa(paramsPersona(p, { excepcio: { area: a.id, valor: valor } }), a.nom + ': ' + (nou ? textOn : textOff));
     });
-    var cel = [l];
-    if (a.salta) cel.push(el('span', { class: 'perm-perill', text: '⚠', title: 'Aquest permís se salta la norma general (el botó general és OFF)' }));
+    // Espai fix a la dreta per a ⚠ i ↺: així tots els interruptors queden alineats
+    var extra = el('span', { class: 'perm-extra' });
+    if (a.salta) extra.appendChild(el('span', { class: 'perm-perill', text: '⚠', title: 'Aquest permís se salta la norma general (el botó general és OFF)' }));
     if (exc) {
       var r = el('button', { type: 'button', class: 'perm-reset', text: '↺', title: 'Torna al que diu l\'estat del curs' });
       r.addEventListener('click', function () { desa(paramsPersona(p, { excepcio: { area: a.id, valor: null } }), a.nom + ': torna a l\'estat del curs'); });
-      cel.push(r);
+      extra.appendChild(r);
     }
-    return el('td', { class: 'c perm-cel' }, [el('div', { class: 'perm-cont' }, cel)]);
+    return el('td', { class: 'c perm-cel' }, [el('div', { class: 'perm-cont' }, [l, extra])]);
   }
   function paramsPersona(p, extra) {
     var o = { pestanya: pestanyaDe(p) };
