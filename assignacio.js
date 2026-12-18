@@ -910,8 +910,10 @@
       el('span', { class: 'modul-nom', text: m ? m.Nom : '(sense nom a Mòduls)' }),
       depAlie ? xip(depAlie, null, 'xip-dep-alie') : null,
       depAlie ? el('span', { class: 'suau', text: '🔒 només lectura', title: 'Aquest mòdul l\'imparteix ' + depAlie + ': el pots veure però no modificar' }) : null,
-      codi === CODI_REPTES ? null : etiquetaQuad(ctx, g, codi, editable),
-      el('span', { class: 'espai' }),
+      codi === CODI_REPTES ? null : etiquetaQuad(ctx, g, codi, editable)
+    ]);
+    // Comptadors a la dreta, en una columna fixa (alineats entre mòduls) i centrats a l'altura dels blocs
+    var comptadors = el('div', { class: 'modul-comptadors' }, [
       comptador('Curriculars', 'Introduïdes', e.hores, e.total,
         e.total === e.hores ? (e.senseDocent ? 'falta' : 'ok') : 'no',
         e.senseDocent ? 'Hi ha blocs sense docent' : 'Hores del mòdul segons el currículum / hores dels blocs introduïts'),
@@ -920,7 +922,7 @@
         'Hores en desdoblament o codocència: previstes / introduïdes')
         : el('div', { class: 'comptador buit', 'aria-hidden': 'true' })   // manté l'alineació entre mòduls
     ]);
-    if (codi === CODI_REPTES) return el('div', { class: 'modul reptes ' + (e.ok ? 'complet' : 'incomplet') }, [titol,
+    if (codi === CODI_REPTES) return el('div', { class: 'modul reptes ' + (e.ok ? 'complet' : 'incomplet') }, [titol, comptadors,
       reptesAmbFranja(ctx, g) ? graellaReptes(ctx, g, e, editable) : llistaReptes(ctx, g, e, editable)]);
     var blocs = el('div', { class: 'blocs llista-blocs' });
     // Cada mòdul té 4 caselles fixes (Bloc 1 … Bloc 4); el cap omple les que vol. El número es guarda al bloc
@@ -963,7 +965,7 @@
       }
     }
     if (depAlie && !blocs.childNodes.length) blocs.appendChild(el('span', { class: 'buit', text: 'Encara sense blocs' }));
-    return el('div', { class: 'modul ' + (e.ok ? 'complet' : 'incomplet') + (depAlie ? ' modul-altre' : '') }, [titol, blocs]);
+    return el('div', { class: 'modul ' + (e.ok ? 'complet' : 'incomplet') + (depAlie ? ' modul-altre' : '') }, [titol, comptadors, blocs]);
   }
 
   var CASELLES_BLOCS = 4;

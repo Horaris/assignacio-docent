@@ -1121,3 +1121,11 @@ body.ample main { max-width: none; padding-left: 14px; padding-right: 14px; }
 .comptador-casella { flex-direction: column; align-items: center; justify-content: space-between; gap: 0; padding: 4px 12px; min-width: 78px; text-align: center; }
 .comptador-et { font-weight: 500; line-height: 1.25; }
 .comptador-val { font-size: 19px; font-weight: 700; line-height: 1.3; min-width: 0; text-align: center; }
+
+/* Mòdul: nom i blocs a l'esquerra; comptadors a la dreta, d'amplada fixa i centrats a l'altura dels blocs */
+.modul:has(> .modul-comptadors) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 14px; }
+.modul > .modul-cap { grid-column: 1; grid-row: 1; }
+.modul > .modul-comptadors ~ * { grid-column: 1; grid-row: 2; }
+.modul-comptadors { grid-column: 2; grid-row: 1 / span 2; align-self: center; display: flex; gap: 8px; }
+.modul-comptadors .comptador, .comptador.buit { width: 236px; }
+.modul-comptadors .comptador-casella { flex: 1 1 0; min-width: 0; }
