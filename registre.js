@@ -144,7 +144,8 @@
       var linies = mal.map(function (x) { return el('li', {}, [el('b', { text: x.accio + ' · ' + x.pestanya + ' ' + x.id + ': ' }), x.motiu]); })
         .concat(avisos.map(function (x) { return el('li', {}, [el('b', { text: x.accio + ' · ' + x.pestanya + ' ' + x.id + ': ' }), x.avis]); }));
       dades = null; ultim = linies.length ? linies : null;
-      return A.recarregaDades().then(function () { if (window.Registre._visible() && !dades) pinta(); });
+      var noms = []; r.resultats.forEach(function (x) { if (x.ok && x.pestanya && noms.indexOf(x.pestanya) < 0) noms.push(x.pestanya); });
+      return (A.recarregaPestanyes ? A.recarregaPestanyes(noms, true) : A.recarregaDades()).then(function () { if (window.Registre._visible() && !dades) pinta(); });
     }, function (e) {
       window.Assignacio.progres(false);
       if (!A.errorSessio(e)) A.toast(e.message, 'error');

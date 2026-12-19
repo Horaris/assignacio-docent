@@ -97,7 +97,7 @@
       window.Assignacio.progres(false);
       A.toast('Proposta ' + p.ID + (accepta ? ' acceptada i aplicada' : ' rebutjada'), 'ok');
       dades = null;
-      if (accepta) A.recarregaDades().then(function () { if (!$('vista-propostes').hidden) carrega(); });
+      if (accepta) A.recarregaPestanyes(['Blocs', 'Altres sessions'], true).then(function () { if (!$('vista-propostes').hidden) carrega(); });
       else carrega();
     }).catch(function (e) {
       window.Assignacio.progres(false);

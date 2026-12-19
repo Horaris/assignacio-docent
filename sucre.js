@@ -20,11 +20,13 @@
   function marca(f) {
     f['Versió'] = (Number(f['Versió']) || 0) + 1;
     f['Darrera modificació'] = ara();
-    f['Modificat per'] = '🍬 ' + ((A.estat.perfil && A.estat.perfil.email) || '');
+    f['Modificat per'] = (TEMPORAL ? '' : '🍬 ') + ((A.estat.perfil && A.estat.perfil.email) || '');
     return f;
   }
   /** ID nou amb el mateix prefix que els que ja hi ha (DOC-0147, BLO-1057…). */
+  var TEMPORAL = false, nTemporal = 0;
   function idNou(nom, prefix) {
+    if (TEMPORAL) return 'NOU-' + (++nTemporal);          // desar en segon pla: el servidor hi posarà l'ID de debò
     var max = 0, pre = prefix;
     taula(nom).files.forEach(function (f) {
       var m = String(f.ID || '').match(/^(.*?)(\d+)$/);
@@ -176,5 +178,12 @@
     });
   }
 
-  window.Sucre = { simula: simula, esLectura: esLectura, desfes: desfes };
+  /** Per desar en segon pla (cua.js): fa el canvi només a la pantalla i en retorna la resposta com la del servidor. */
+  function simulaLocal(accio, params) {
+    A = window.App;
+    if (!SIMULA[accio]) return null;
+    TEMPORAL = true;
+    try { return SIMULA[accio](params || {}); } finally { TEMPORAL = false; }
+  }
+  window.Sucre = { simula: simula, esLectura: esLectura, desfes: desfes, simulaLocal: simulaLocal, potSimular: function (a) { return !!SIMULA[a]; } };
 })();

@@ -25,6 +25,7 @@ function doPost(e) {
   var req = {};
   try {
     req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    EN_PETICIO_ = true; REGISTRE_PENDENT_ = [];
     preparaCurs_(req.curs);                                  // curs demanat (o el per defecte), abans de llegir rols
     var usuari = autenticar_(req.token);
     var sucre = usuari.sucre === true;                       // es decideix amb l'usuari real, abans de cap suplantació
@@ -36,10 +37,14 @@ function doPost(e) {
     }
     var accio = ACCIONS[req.accio];
     if (!accio) throw errorPublic_('Acció desconeguda: ' + req.accio, 'accio');
-    if (calProposta_(usuari, req.accio)) return json_({ ok: true, dades: creaProposta_(usuari, req.accio, req.params || {}) });
+    mantenDespert_();
+    if (calProposta_(usuari, req.accio)) { var prop = creaProposta_(usuari, req.accio, req.params || {}); tancaPeticio_(); return json_({ ok: true, dades: prop }); }
     comprovaEstatEdicio_(usuari, req.accio);
-    return json_({ ok: true, dades: accio(usuari, req.params || {}) });
+    var res = accio(usuari, req.params || {});
+    tancaPeticio_();
+    return json_({ ok: true, dades: res });
   } catch (err) {
+    try { tancaPeticio_(); } catch (e2) {}
     if (!err.publica) console.error(err && err.stack || err);
     return json_({ ok: false, error: err.publica ? err.message : 'Error intern del servidor: ' + (err && err.message), codi: err.codi || 'intern' });
   }
@@ -86,9 +91,9 @@ var ACCIONS = {
       if (p.excepte && p.excepte.indexOf(nom) >= 0) return;
       out[nom] = dadesPestanya_(u, nom, true);              // compacte i sense columnes de control
     });
-    if (p.meta === false) return { pestanyes: out, parcial: true };
+    if (p.meta === false) return { pestanyes: out, parcial: true, versions: versionsDe_(Object.keys(out)) };
     return {
-      perfil: perfilPublic_(u), pestanyes: out, llegitA: new Date().toISOString(), pestanyesADemanda: aDemanda, ordre: ordre,
+      perfil: perfilPublic_(u), pestanyes: out, versions: versionsDe_(ordre), llegitA: new Date().toISOString(), pestanyesADemanda: aDemanda, ordre: ordre,
       esquema: esquemaPublic_(ordre.concat(aDemanda)), llistes: LLISTES, potEditar: te_(u, 'Administrador'),
       rolsProtegits: ROLS_GESTIONATS_AL_FULL,
       departamentsEditables: departamentsEditables_(u),
@@ -238,9 +243,11 @@ var ACCIONS = {
       llista[real] = { nom: u.nomReal || u.nom || real, lloc: String(p.lloc || ''), t: ara };
       cache.put('presencia', JSON.stringify(llista), 600);
     } finally { lock.releaseLock(); }
+    var noms = [];
+    if (p.versions) pestanyesVisibles_(u).forEach(function (n) { if (n !== 'Registre' && PESTANYES_A_DEMANDA.indexOf(n) < 0) noms.push(n); });
     return { altres: Object.keys(llista).filter(function (k) { return k !== real; }).map(function (k) {
       return { email: k, nom: llista[k].nom, lloc: llista[k].lloc };
-    }) };
+    }), versions: p.versions ? versionsDe_(noms) : null };
   },
 
   /** Fase 3 · Marca un docent com a no actiu: la fila passa a "Professorat no actiu". params: { id, motiu } */
@@ -1113,7 +1120,7 @@ var ACCIONS = {
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
 /** Versió del codi del servidor: l'app l'ensenya per saber si l'Apps Script publicat és l'últim. */
-var VERSIO_API = '2026-12-18';
+var VERSIO_API = '2026-12-19';
 
 var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-' };
 
@@ -1309,8 +1316,9 @@ function filaProtegida_(nom, f) { return nom === 'Correus' && ROLS_GESTIONATS_AL
 function rolProtegit_(nom, valors) { return nom === 'Correus' && ROLS_GESTIONATS_AL_FULL.indexOf(net(valors.Rol)) >= 0; }
 
 function full_(nom) {
-  var sh = llibrePer_(nom).getSheetByName(nom);
+  var ss = llibrePer_(nom), sh = ss.getSheetByName(nom);
   if (!sh) throw errorPublic_('Al full no hi ha la pestanya "' + nom + '".', 'estructura');
+  marcaBruta_(ss, nom);                 // qui demana el full és per escriure-hi: la memòria d'aquesta pestanya ja no val
   return sh;
 }
 function capcalera_(valors) { return (valors[0] || []).map(function (c) { return String(c).trim(); }); }
@@ -1870,7 +1878,19 @@ function potVeureColumna_(u, nomPestanya, col) {
 
 /** Llegeix una pestanya pel nom de les capçaleres. Retorna { columnes, files:[{capçalera: valor}] }. */
 function llegirPestanya_(nom) {
-  var sh = llibrePer_(nom).getSheetByName(nom);
+  var ss = llibrePer_(nom), k = ss.getId() + '|' + nom;
+  if (MEMO_[k] && !BRUTS_[k]) return copiaPestanya_(MEMO_[k]);
+  var cacheable = !BRUTS_[k] && PESTANYES_CACHE.indexOf(nom) >= 0, versio = null, r = null;
+  if (cacheable) { versio = versioCache_(k); r = llegeixCache_(k, versio); }
+  if (!r) {
+    r = llegirPestanyaDelFull_(ss, nom);
+    if (cacheable) desaCache_(k, versio, r);
+  }
+  if (!BRUTS_[k]) MEMO_[k] = r;
+  return copiaPestanya_(r);
+}
+function llegirPestanyaDelFull_(ss, nom) {
+  var sh = ss.getSheetByName(nom);
   if (!sh) throw errorPublic_('Al full no hi ha la pestanya "' + nom + '".', 'estructura');
   var valors = sh.getDataRange().getValues();
   if (!valors.length) return { columnes: [], files: [] };
@@ -1904,6 +1924,11 @@ function llegirPestanya_(nom) {
 
 function registrar_(u, accio, pestanya, idFila, abans, despres, desfer) {
   if (u && u.sucre) return;                       // l'administrador de sucre no deixa cap rastre al full
+  if (EN_PETICIO_) {                              // dins d'una petició: s'escriuen totes juntes en acabar (tancaPeticio_)
+    REGISTRE_PENDENT_.push([new Date(), u.real || u.email || '', u.real ? (u.suplantat || u.email) : '', (u.rols || []).join(', '), accio, pestanya || '', idFila || '',
+      abans == null ? '' : String(abans), despres == null ? '' : String(despres), desfer || '']);
+    return;
+  }
   try {
     var lock = LockService.getDocumentLock();
     lock.waitLock(10000);
@@ -2137,4 +2162,117 @@ function desfes_(u, p) {
     registres.forEach(function (x) { registrar_.apply(null, x); });
   }
   return { resultats: resultats, fets: resultats.filter(function (x) { return x.ok; }).length };
+}
+
+
+/* ---------------- Memòria de les pestanyes ----------------
+ * Llegir una pestanya de Google Sheets és el que fa lent cada petició. Per això:
+ *  · dins d'una mateixa petició, cada pestanya es llegeix un sol cop (MEMO_);
+ *  · entre peticions, les pestanyes es guarden uns minuts a la memòria del servidor (CacheService),
+ *    amb un número de versió per pestanya. Quan l'app hi escriu (full_ la marca com a «bruta»),
+ *    en acabar la petició se'n canvia la versió i la còpia guardada deixa de valer.
+ *  · Els canvis fets a mà directament al full es veuen com a molt al cap de CACHE_SEGONS.
+ */
+var MEMO_ = {}, BRUTS_ = {};
+var CACHE_SEGONS = 120;
+var PESTANYES_CACHE = ['Correus', 'Professorat', 'Departaments', 'Mòduls per grup', 'Grups', 'Cicles', 'Ensenyaments', 'Espais',
+  'Franges horàries', 'Mòduls', 'Càrrecs', 'Dedicacions', 'Especialitats', 'Reunions', 'Configuració', 'Blocs', 'Altres sessions',
+  'Disponibilitat', 'Substitucions', 'Matèries ESO', 'Matèries Batxillerat', 'RAs'];
+
+function marcaBruta_(ss, nom) { var k = ss.getId() + '|' + nom; BRUTS_[k] = true; delete MEMO_[k]; }
+function copiaPestanya_(r) {
+  return { columnes: r.columnes.slice(), files: r.files.map(function (o) { var c = {}; for (var x in o) c[x] = o[x]; return c; }) };
+}
+function cache_() { try { return CacheService.getScriptCache(); } catch (e) { return null; } }
+function versioCache_(k) { var c = cache_(); return (c && c.get('v|' + k)) || '0'; }
+function llegeixCache_(k, versio) {
+  var c = cache_(); if (!c) return null;
+  try {
+    var n = Number(c.get('n|' + k + '|' + versio) || 0);
+    if (!n) return null;
+    var claus = []; for (var i = 0; i < n; i++) claus.push('d|' + k + '|' + versio + '|' + i);
+    var trossos = c.getAll(claus), txt = '';
+    for (var j = 0; j < n; j++) { if (trossos[claus[j]] == null) return null; txt += trossos[claus[j]]; }
+    return JSON.parse(txt);
+  } catch (e) { return null; }
+}
+function desaCache_(k, versio, r) {
+  var c = cache_(); if (!c) return;
+  try {
+    var txt = JSON.stringify(r), mida = 90000, n = Math.ceil(txt.length / mida) || 1, tot = {};
+    if (n > 40) return;                                    // massa gran: no la guardem
+    for (var i = 0; i < n; i++) tot['d|' + k + '|' + versio + '|' + i] = txt.substr(i * mida, mida);
+    c.putAll(tot, CACHE_SEGONS);
+    c.put('n|' + k + '|' + versio, String(n), CACHE_SEGONS);
+  } catch (e) {}
+}
+/** Escriu d'una sola vegada totes les línies del registre d'aquesta petició. */
+function escriuRegistrePendent_() {
+  var files = REGISTRE_PENDENT_; REGISTRE_PENDENT_ = [];
+  if (!files.length) return;
+  try {
+    var lock = LockService.getDocumentLock();
+    lock.waitLock(10000);
+    try {
+      var sh = null;
+      try { sh = llibre_().getSheetByName('Registre'); } catch (e) { sh = null; }
+      if (!sh) sh = mestre_().getSheetByName('Registre');
+      if (!sh) return;
+      var ambDesfer = files.some(function (f) { return f[9]; });
+      if (ambDesfer) columnesDesfer_(sh);
+      var amplada = ambDesfer ? 10 : 9;
+      sh.getRange(sh.getLastRow() + 1, 1, files.length, amplada).setValues(files.map(function (f) { return f.slice(0, amplada); }));
+    } finally { lock.releaseLock(); }
+  } catch (err) { console.error('No s\'ha pogut escriure al registre: ' + err); }
+}
+var EN_PETICIO_ = false, REGISTRE_PENDENT_ = [];
+
+/** En acabar una petició: registre en bloc i les pestanyes on s'ha escrit canvien de versió (després d'haver desat de debò). */
+function tancaPeticio_() {
+  escriuRegistrePendent_();
+  EN_PETICIO_ = false;
+  var bruts = Object.keys(BRUTS_);
+  if (bruts.length) {
+    SpreadsheetApp.flush();
+    var c = cache_();
+    if (c) { var v = {}; bruts.forEach(function (k) { v['v|' + k] = String(Date.now()) + Math.floor(Math.random() * 1000); }); c.putAll(v, 21600); }
+  }
+  MEMO_ = {}; BRUTS_ = {};
+}
+
+/* ---------------- Servidor despert ----------------
+ * Quan algú hi accedeix, s'obre una finestra de 20 minuts: un activador «toca» el servidor cada 5 minuts.
+ * Si en 20 minuts no hi entra ningú, l'activador s'esborra sol. (Google no garanteix que el servidor
+ * quedi calent, però redueix el temps de la primera petició.)
+ */
+var DESPERT_MINUTS = 20;
+function mantenDespert_() {
+  var c = cache_(); if (!c) return;
+  try {
+    c.put('darrer-acces', String(Date.now()), 21600);
+    if (c.get('despertador-actiu')) return;
+    var hiEs = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'despertador'; });
+    if (!hiEs) ScriptApp.newTrigger('despertador').timeBased().everyMinutes(5).create();
+    c.put('despertador-actiu', '1', 600);
+  } catch (e) { /* sense permís per als activadors: no passa res */ }
+}
+/** L'executa l'activador cada 5 minuts. */
+function despertador() {
+  var c = CacheService.getScriptCache(), darrer = Number(c.get('darrer-acces') || 0);
+  if (Date.now() - darrer > DESPERT_MINUTS * 60000) {
+    ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'despertador') ScriptApp.deleteTrigger(t); });
+    c.remove('despertador-actiu');
+    return;
+  }
+  try { SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Cursos').getLastRow(); } catch (e) {}
+}
+
+/** Versió actual de cada pestanya (canvia cada cop que l'app hi escriu): la web la fa servir per saber què ha canviat. */
+function versionsDe_(noms) {
+  var c = cache_(), out = {}, claus = {};
+  noms.forEach(function (n) { try { claus[n] = 'v|' + llibrePer_(n).getId() + '|' + n; } catch (e) {} });
+  var vals = {};
+  try { vals = c ? c.getAll(Object.keys(claus).map(function (n) { return claus[n]; })) : {}; } catch (e) { vals = {}; }
+  Object.keys(claus).forEach(function (n) { out[n] = vals[claus[n]] || '0'; });
+  return out;
 }

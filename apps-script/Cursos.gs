@@ -216,6 +216,7 @@ function preparaFullCursNou_(ss, nom) {
 /** Columna "Continuïtat" del professorat: la crea si cal i la torna a l'estat inicial. */
 function posaContinuitat_(ss, reinicia) {
   var sh = ss.getSheetByName('Professorat'); if (!sh) return;
+  marcaBruta_(ss, 'Professorat');
   var cap = capcalera_(sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()), j = cap.indexOf('Continuïtat');
   if (j < 0) {
     var abans = cap.indexOf('Darrera modificació');

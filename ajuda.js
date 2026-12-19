@@ -7,6 +7,20 @@
 
   /* ================= Continguts ================= */
   var MANUALS = [
+    { mode: 'ajuda', titol: 'Treballar amb l\'app', icona: '⚡',
+      intro: 'Com desa l\'app i com es veuen els canvis dels companys.',
+      seccions: [
+        { titol: 'Desar en segon pla', text: [
+          'Quan canvies una dada, crees o mous un bloc, el canvi es veu <b>de seguida</b> i es desa al servidor mentre continues treballant. A dalt a la dreta surt <b>💾 Desant N canvis…</b> i després <b>✓ Tot desat</b>.',
+          'Si un canvi no es pot desar (per exemple, algú altre ha tocat el mateix bloc), surt un avís en vermell i la pantalla torna a mostrar el que hi ha al full. Clica l\'avís per tancar-lo.',
+          'Si tanques la pestanya mentre encara s\'està desant, el navegador t\'avisa perquè no es perdi res.',
+          'Les accions grans (copiar l\'assignació, crear cursos, desfer des del Registre…) esperen que tot estigui desat abans de començar.'] },
+        { titol: 'Entrar més de pressa', text: [
+          'En obrir l\'app es veuen a l\'instant les dades de l\'última vegada (guardades en aquest navegador, <b>sense dades personals</b>) amb l\'avís <b>Actualitzant les dades…</b>. En pocs segons arriben les de debò. En tancar la sessió, aquesta còpia s\'esborra.'] },
+        { titol: 'Canvis dels companys', text: [
+          'Cada 25 segons l\'app mira si algú altre ha canviat alguna cosa i, si cal, actualitza la pantalla sola (surt <b>🔄 S\'han actualitzat canvis fets per altres persones</b>). Si estàs escrivint o tens una finestra oberta, espera que acabis.',
+          'Els canvis fets directament al full de càlcul (no des de l\'app) es poden veure amb fins a 2 minuts de retard, o prement el botó de recarregar.'] }
+      ] },
     { mode: 'horari', titol: 'Horari', icona: '🗓',
       intro: 'Horaris del curs vinent: de cada docent, de cada grup, de guàrdies i dedicacions, i l\'editor per moure els blocs.',
       seccions: [

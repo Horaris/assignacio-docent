@@ -168,6 +168,14 @@
         return r;
       });
     }
+    // Desar en segon pla: el canvi es veu de seguida i s'envia al servidor en cua (cua.js)
+    if (window.Cua && window.Cua.potEncuar(accio) && !estat.suplanta) {
+      var enCua = window.Cua.encua(accio, params);
+      if (enCua) return enCua;
+    }
+    // Una acció gran (no es pot fer a la pantalla) espera que la cua estigui buida, perquè vegi tots els canvis al full
+    if (window.Cua && window.Cua.pendents() && !(window.Sucre && window.Sucre.esLectura(accio)))
+      return window.Cua.buida().then(function () { return apiReal(accio, params, ambProgres); });
     return apiReal(accio, params, ambProgres);
   }
   function pintaComptePropostes() {
@@ -199,7 +207,9 @@
       }
       return llegeix();
     }, function () {
-      throw new Error('No s\'ha pogut connectar amb el servidor. Comprova la connexió i l\'adreça de l\'API (config.js).');
+      var e = new Error('No s\'ha pogut connectar amb el servidor. Comprova la connexió i l\'adreça de l\'API (config.js).');
+      e.xarxa = true;
+      throw e;
     }).then(function (res) {
       if (!res.ok) {
         var e = new Error(res.error || 'Error desconegut');
@@ -207,6 +217,7 @@
         if (e.codi === 'conflicte') mostraConflicte(e.message);
         throw e;
       }
+      if (!(window.Sucre && window.Sucre.esLectura(accio))) estat.canviPropi = Date.now();   // les versions que canviaran són meves
       return res.dades;
     });
   }
@@ -249,8 +260,9 @@
   }
 
   function surt(missatge) {
-    estat.token = null; estat.perfil = null;
+    estat.token = null; estat.perfil = null; estat.teDades = false;
     estat.suplanta = null; sessionStorage.removeItem(CLAU_SUPLANTA);
+    if (window.MemoriaLocal) window.MemoriaLocal.esborraTot();          // en sortir no queda cap còpia de les dades al navegador
     aturaPresencia();
     sessionStorage.removeItem(CLAU_TOKEN);
     if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
@@ -277,14 +289,57 @@
     var cols = t.columnes;
     return { columnes: cols, parcial: !!t.parcial, files: t.valors.map(function (r) { var o = {}; for (var i = 0; i < cols.length; i++) o[cols[i]] = r[i]; return o; }) };
   }
+  /** Correu del compte (del token de Google), per saber de qui és la còpia local de les dades. */
+  function correuDelToken() {
+    try { var p = estat.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); return String(JSON.parse(decodeURIComponent(escape(atob(p)))).email || '').toLowerCase(); }
+    catch (e) { return ''; }
+  }
+  function clauMemoria() { return 'gho|' + correuDelToken() + '|' + (estat.curs || 'defecte'); }
+
+  function aplicaDades(d, versions) {
+    estat.teDades = true;
+    estat.perfil = d.perfil;
+    estat.pestanyes = d.pestanyes;
+    estat.directori = d.directori || null;
+    estat.permisos = d.permisos || {};
+    estat.esquema = d.esquema || {};
+    estat.llistes = d.llistes || {};
+    estat.potEditar = !!d.potEditar;
+    estat.rolsProtegits = d.rolsProtegits || [];
+    estat.departamentsEditables = d.departamentsEditables || [];
+    estat.opcions = {};
+    estat.cursos = d.cursos || null;
+    estat.versions = versions || {};
+    if (d.versioApi || !estat.versioApi) estat.versioApi = d.versioApi || null;
+    if (estat.cursos && estat.cursos.mestre && estat.cursos.curs) estat.curs = estat.cursos.curs.ID;
+    var y = window.scrollY;
+    pintaApp(d);
+    pintaCurs();
+    window.scrollTo(0, y);
+  }
+
   function carregaDades() {
-    carregant(true, 'Llegint el full…');
-    iniciaProgres('Llegint el full…', PARTS_CARREGA.length + 1);
+    var clau = clauMemoria(), arribades = false, local = false;
+    // Mentre arriben les dades del servidor, es mostren les de l'última vegada (si n'hi ha i no s'està suplantant ningú)
+    if (window.MemoriaLocal && !estat.suplanta && !estat.teDades) {
+      window.MemoriaLocal.llegeix(clau).then(function (x) {
+        if (!x || arribades || estat.teDades) return;
+        local = true;
+        carregant(false); aturaProgres(true);
+        aplicaDades(x.d, {});
+        estat.teDades = false;                       // encara no són les de debò
+        pintaFresques(true);
+      });
+    }
+    if (!estat.teDades) { carregant(true, 'Llegint el full…'); iniciaProgres('Llegint el full…', PARTS_CARREGA.length + 1); }
+    else pintaFresques(true);
     // Es demana en paral·lel: les pestanyes grans per separat i la resta (amb el perfil i els permisos) en una altra petició
     var peticions = [api('dades', { excepte: PARTS_CARREGA, meta: true }, 0)].concat(PARTS_CARREGA.map(function (n, i) {
       return api('dades', { nomes: [n], meta: false }, i + 1);
     }));
-    return Promise.all(peticions).then(function (res) {
+    var res0 = [];
+    var promesa = Promise.all(peticions).then(function (res) {
+      res0 = res;
       var d = res[0];
       // Servidor antic (sense params): la primera resposta ja ho porta tot
       var tot = {};
@@ -295,28 +350,74 @@
       d.pestanyes = ordenades;
       return d;
     }).then(function (d) {
+      arribades = true;
       aturaProgres(true);
-      estat.perfil = d.perfil;
       Object.keys(d.pestanyes).forEach(function (n) { d.pestanyes[n] = desplega(d.pestanyes[n]); });
-      estat.pestanyes = d.pestanyes;
-      estat.directori = d.directori || null;
-      estat.permisos = d.permisos || {};
-      estat.esquema = d.esquema || {};
-      estat.llistes = d.llistes || {};
-      estat.potEditar = !!d.potEditar;
-      estat.rolsProtegits = d.rolsProtegits || [];
-      estat.departamentsEditables = d.departamentsEditables || [];
-      estat.opcions = {};
-      estat.cursos = d.cursos || null;
-      if (d.versioApi || !estat.versioApi) estat.versioApi = d.versioApi || null;
-      if (estat.cursos && estat.cursos.mestre && estat.cursos.curs) estat.curs = estat.cursos.curs.ID;
+      var versions = {};
+      res0.forEach(function (r) { Object.assign(versions, r.versions || {}); });
       carregant(false);
-      pintaApp(d);
-      pintaCurs();
+      aplicaDades(d, versions);
+      pintaFresques(false);
+      if (window.MemoriaLocal && !estat.suplanta) window.MemoriaLocal.desa(clauMemoria(), d);
     }).catch(function (err) {
+      arribades = true;
       carregant(false);
+      pintaFresques(false);
       if (!errorSessio(err)) avis('error', err.message);
     });
+    estat.dadesFresques = promesa;
+    return promesa;
+  }
+  /** Avís petit mentre es veuen les dades de l'última vegada. */
+  function pintaFresques(si) {
+    var c = $('chip-fresques');
+    if (!c) { c = el('div', { id: 'chip-fresques', class: 'cua-chip desant', role: 'status' }, [el('span', { class: 'cua-roda' }), 'Actualitzant les dades…']); document.body.appendChild(c); }
+    c.hidden = !si;
+  }
+
+  /** Torna a llegir només unes pestanyes (després de desar, o quan un company les ha canviat) i repinta la vista. */
+  var pendentsRecarrega = {}, recarregant = false;
+  function recarregaPestanyes(noms, propi) {
+    if (!estat.pestanyes) return Promise.resolve();
+    noms = (noms || []).filter(function (n) { return n && estat.pestanyes[n]; });
+    noms.forEach(function (n) { pendentsRecarrega[n] = true; });
+    if (!noms.length) return Promise.resolve();
+    if (ocupat()) { setTimeout(function () { recarregaPestanyes(Object.keys(pendentsRecarrega), propi); }, 2500); return Promise.resolve(); }
+    var demanades = Object.keys(pendentsRecarrega); pendentsRecarrega = {};
+    recarregant = true;
+    return apiReal('dades', { nomes: demanades, meta: false }).then(function (r) {
+      recarregant = false;
+      if (window.Cua && window.Cua.pendents()) return;            // mentrestant s'han fet més canvis: ja es tornarà a llegir
+      Object.keys(r.pestanyes || {}).forEach(function (n) { estat.pestanyes[n] = desplega(r.pestanyes[n]); });
+      estat.versions = Object.assign(estat.versions || {}, r.versions || {});
+      repinta();
+      if (!propi) toast('🔄 S\'han actualitzat canvis fets per altres persones', 'ok');
+    }).catch(function () { recarregant = false; });
+  }
+  /** L'usuari està escrivint, té una finestra oberta o canvis de l'editor sense desar: millor no repintar ara. */
+  function ocupat() {
+    if (document.querySelector('.modal-fons')) return true;
+    var f = document.activeElement;
+    if (f && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName) && f.type !== 'checkbox' && f.type !== 'button' && document.body.contains(f) && f.closest('main')) return true;
+    if (window.EditorHorari && window.EditorHorari.canvisPendents && window.EditorHorari.canvisPendents() > 0) return true;
+    return false;
+  }
+  /** Torna a pintar la vista actual amb les dades noves, sense canviar de lloc. */
+  function repinta() {
+    var y = window.scrollY, m = estat.mode;
+    if (m === 'assignacio' && window.Assignacio) window.Assignacio.pinta();
+    if ((m === 'professorat' || m === 'carrecs') && window.Gestio) window.Gestio.pinta(m);
+    if (m === 'tauler' && window.Tauler) window.Tauler.pinta();
+    if (m === 'meva' && window.Meva) window.Meva.pinta();
+    if (m === 'horari' && window.Horari) window.Horari.pinta();
+    if (m === 'dades' && estat.actual) obreVisor(estat.actual);
+    window.scrollTo(0, y);
+  }
+  /** Compara les versions del servidor amb les que tenim i torna a llegir les pestanyes que han canviat. */
+  function sincronitza(versions) {
+    if (!estat.versions || (window.Cua && window.Cua.pendents()) || recarregant) return;
+    var canviades = Object.keys(versions).filter(function (n) { return estat.pestanyes[n] && estat.versions[n] !== undefined && versions[n] !== estat.versions[n]; });
+    if (canviades.length) recarregaPestanyes(canviades, Date.now() - (estat.canviPropi || 0) < 60000);
   }
 
   function avis(tipus, text) {
@@ -499,7 +600,7 @@
     if (!id || (estat.cursos && estat.cursos.curs && estat.cursos.curs.ID === id)) return;
     estat.curs = id;
     try { localStorage.setItem('gho_curs', id); } catch (e) { /* res */ }
-    estat.pestanyes = {}; estat.actual = null; estat.plegats = {};
+    estat.pestanyes = {}; estat.teDades = false; estat.actual = null; estat.plegats = {};
     $('avisos').innerHTML = '';
     carregaDades().then(function () { if (estat.cursos && estat.cursos.curs) toast('Ara estàs al curs ' + estat.cursos.curs.Curs, 'ok'); });
   }
@@ -526,7 +627,7 @@
   function canviaSuplantacio(email) {
     estat.suplanta = email || null;
     if (email) sessionStorage.setItem(CLAU_SUPLANTA, email); else sessionStorage.removeItem(CLAU_SUPLANTA);
-    estat.mode = null;
+    estat.mode = null; estat.teDades = false;
     carregant(true, email ? 'Entrant com a ' + email + '…' : 'Tornant al teu usuari…');
     api('sessio').then(function () { return carregaDades(); }, function (err) {
       estat.suplanta = null; sessionStorage.removeItem(CLAU_SUPLANTA);
@@ -649,9 +750,10 @@
   }
   function enviaPresencia() {
     if (!estat.token) return;
-    api('presencia', { lloc: llocActual() }).then(function (r) {
+    api('presencia', { lloc: llocActual(), versions: true }).then(function (r) {
       estat.presencia = r.altres || [];
       pintaPresencia();
+      if (r.versions) sincronitza(r.versions);
     }, function () {});
   }
   function pintaPresencia() {
@@ -672,7 +774,7 @@
   function iniciaPresencia() {
     aturaPresencia();
     enviaPresencia();
-    temporitzadorPresencia = setInterval(enviaPresencia, 60000);
+    temporitzadorPresencia = setInterval(function () { if (!document.hidden) enviaPresencia(); }, 25000);
   }
   function aturaPresencia() {
     if (temporitzadorPresencia) clearInterval(temporitzadorPresencia);
@@ -1083,7 +1185,8 @@
     estat: estat, api: api, el: el, toast: toast, normalitza: normalitza, color: color,
     carregant: carregant, errorSessio: errorSessio, opcionsDe: opcionsDe, etiquetaRef: etiquetaRef,
     substitueixFila: substitueixFila, canviaMode: canviaMode, presencia: function () { if (temporitzadorPresencia) enviaPresencia(); }, refrescaDades: function () { if (estat.actual) pintaTaula(); },
-    canviaCurs: canviaCurs, pintaCurs: pintaCurs, ESTATS_CURS: ESTATS_CURS, estatCurs: estatCurs, faseCurs: faseCurs, pintaComptePropostes: pintaComptePropostes, calProposta: calProposta, recarregaDades: function () { return carregaDades(); }
+    canviaCurs: canviaCurs, pintaCurs: pintaCurs, ESTATS_CURS: ESTATS_CURS, estatCurs: estatCurs, faseCurs: faseCurs,
+    apiDirecta: function (a, p) { return apiReal(a, p); }, recarregaPestanyes: recarregaPestanyes, repinta: repinta, ocupat: ocupat, pintaComptePropostes: pintaComptePropostes, calProposta: calProposta, recarregaDades: function () { return carregaDades(); }
   };
 
   /* ================= Esdeveniments ================= */
