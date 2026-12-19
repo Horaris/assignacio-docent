@@ -124,7 +124,7 @@
   }
   function etiquetaLlista(llista, o) {
     if (llista === 'Jornada') return o === 1 ? 'Completa (1)' : o === 0.75 ? '0,75' : o === 0.5 ? 'Mitja (0,5)' : o === 0 ? 'Sense hores (0)' : String(o);
-    if (llista === 'Situació') return { D: 'D · Definitiu', CS: 'CS · Comissió de serveis', I: 'I · Interí', L: 'L · Substitut/a', PP: 'PP · Provisional' }[o] || String(o);
+    if (llista === 'Situació') return { D: 'D · Definitiu', CS: 'CS · Comissió de serveis', I: 'I · Interí', L: 'L · Laboral', PP: 'PP · Provisional' }[o] || String(o);
     return String(o);
   }
   /** Amb valor escrit, el desplegable del navegador només mostra coincidències: en entrar al camp, el valor passa a text de fons. */
