@@ -102,6 +102,14 @@
     { mode: 'professorat', titol: 'Professorat', icona: '👩‍🏫',
       intro: 'La llista de tot el professorat amb les seves dades i hores.',
       seccions: [
+        { titol: 'Dades del personal', text: [
+          'La vista <b>👤 Dades del personal</b> és la taula compacta per al cap de personal: acrònim, nom i cognoms, especialitats (passa el ratolí per sobre per veure\'n el nom), jornada, tipus (D, CS, I, L, PP), correus, +55, pot gaudir +55, inici a la docència i nivell de català. <b>⏱ Hores</b> mostra les hores de cada docent.',
+          'El DNI, el mòbil i la data de naixement només els veu l\'equip directiu.',
+          'Primer surten els departaments d\'FP i a sota els d\'ESO i Batxillerat; dins de cada departament, primer especialitats 5xx, després 6xx, i per cognoms. Clica una fila per modificar-la.'] },
+        { titol: 'Canvi de plantilla d\'un curs a l\'altre', text: [
+          'Al curs nou, l\'equip directiu marca per a cada docent <b>✓ Continua</b>, <b>? Pendent</b> o <b>✕ No continua</b>. Qui s\'afegeix al curs nou surt com a <b>★ Nou</b>.',
+          '<b>+ Vacant</b> crea places que vindran (departament, especialitat i jornada) encara que no se sàpiga qui les ocuparà. Els caps hi poden assignar blocs i horaris. Quan se sàpiga qui és, obre la fila, escriu-hi les dades de la persona, canvia l\'acrònim i desmarca «Vacant»: tot el que tenia assignat passa a ser seu.',
+          'El quadre <b>📊 Moviments de plantilla</b> diu, per departament, quants continuen, estan pendents, no continuen, són nous o són vacants. Clica un número per veure només aquells docents.'] },
         { sub: ['Professorat'], titol: 'Llista', text: [
           'A dalt hi ha dues pestanyes: <b>👩‍🏫 Professorat</b> (la llista) i <b>🩹 Substitucions</b>.',
           'La llista està agrupada per departaments. Clica la capçalera d\'un departament per plegar-lo o desplegar-lo, o fes-ho amb tots de cop amb <b>▸ Plega tots els departaments</b>.',
@@ -191,7 +199,7 @@
           '<b>+ Nou curs</b> copia un curs: es copien les dades de referència, el professorat i les places de càrrec. Els blocs, les guàrdies, reunions i dedicacions, les substitucions i les desiderates comencen buits.',
           'Al professorat, els definitius surten com a «Continua» i la resta, «Pendent de confirmar».'] },
         { titol: 'Heretar del curs anterior', text: [
-          'Al <b>Professorat</b> del curs nou, cada docent té un selector: <b>✓ Continua</b>, <b>? Pendent</b> o <b>✕ No continua</b>. El cap de departament el marca per als seus docents; amb «Només pendents de confirmar» veu qui falta.',
+          'Al <b>Professorat</b> del curs nou, cada docent té un selector: <b>✓ Continua</b>, <b>? Pendent</b> o <b>✕ No continua</b>. L\'equip directiu el marca (és qui gestiona el personal); amb «Només pendents de confirmar» es veu qui falta.',
           'A l\'<b>Assignació de mòduls</b>, si el departament encara no té blocs, surt el botó <b>📋 Copia l\'assignació del curs anterior</b>: copia els blocs dels mòduls que encara existeixen, amb els docents i les aules, però sense dia ni hora. Els docents que no continuen queden sense docent.'] },
         { titol: 'Fer proves', text: [
           'Un curs <b>en preparació</b> es pot <b>esborrar</b> (el full va a la paperera) o <b>tornar a crear</b>: s\'esborra i es torna a copiar del curs d\'origen, com el primer dia.',

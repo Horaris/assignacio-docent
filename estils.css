@@ -1186,3 +1186,26 @@ body.ample main { max-width: none; padding-left: 14px; padding-right: 14px; }
 .cua-roda { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #b7d3f2; border-top-color: #1d3b5c; animation: cua-gira .8s linear infinite; }
 @keyframes cua-gira { to { transform: rotate(360deg); } }
 @media print { .cua-chip { display: none !important; } }
+
+/* Professorat · Dades del personal (taula compacta) */
+.taula-personal { font-size: 12.5px; }
+.taula-personal th, .taula-personal td { padding: 4px 6px; white-space: nowrap; }
+.taula-personal td.c, .taula-personal th.c { text-align: center; }
+.taula-personal td.mono { font-variant-numeric: tabular-nums; }
+.taula-personal .esp { cursor: help; }
+.taula-personal .correu { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+
+/* Professorat · moviments de plantilla i vacants */
+.botons-cap { display: flex; gap: 8px; align-items: center; }
+.cont-nou { background: #eef3fe; border-color: #bfd0f5; color: #1d4ed8; }
+.etiqueta-vacant { background: #f4f0ff; color: #5b21b6; border: 1px dashed #a78bfa; }
+.resum-mov { background: #fff; border: 1px solid var(--vora); border-radius: 12px; padding: 8px 14px; margin: 8px 0 12px; }
+.resum-mov > summary { cursor: pointer; padding: 4px 0; }
+.taula-mov { width: auto; min-width: 640px; font-size: 13px; }
+.taula-mov td.c, .taula-mov th { text-align: center; }
+.taula-mov th:first-child, .taula-mov td:first-child { text-align: left; }
+.taula-mov .fila-total td { font-weight: 700; border-top: 2px solid var(--vora); }
+.mov-num { font: inherit; min-width: 34px; border: 1px solid var(--vora); background: #f6f8fa; border-radius: 8px; padding: 1px 8px; cursor: pointer; }
+.mov-num.zero { color: #b8bec5; background: #fff; }
+.mov-num.actiu { background: #1d3b5c; color: #fff; border-color: #1d3b5c; }
+.mov-filtre { margin: 6px 0 0; font-size: 13px; }

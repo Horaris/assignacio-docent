@@ -4,7 +4,7 @@
 
   var A = null;
   var vista = {
-    prof: { cerca: '', dep: '', nomesAvisos: false, nomesPendents: false, inactiusOberts: false, plegats: {}, sub: 'llista', tancadesObertes: false },
+    prof: { cerca: '', dep: '', nomesAvisos: false, nomesPendents: false, inactiusOberts: false, plegats: {}, sub: 'llista', tancadesObertes: false, cols: 'personal' },
     carr: { cerca: '', nomesIncidencies: false, nomesSenseDocent: false, plegats: {} },
     modal: null
   };
@@ -108,6 +108,7 @@
       } };
     }
     inp = el('input', { type: 'text', value: String(v), inputmode: def.tipus === 'num' ? 'decimal' : null });
+    if (!opts.llistaSuggerida && def.llista && def.obert) opts.llistaSuggerida = (A.estat.llistes[def.llista] || []).map(String);
     if (opts.llistaSuggerida) {
       var id2 = 'dl-s-' + Math.random().toString(36).slice(2), dl2 = el('datalist', { id: id2 });
       opts.llistaSuggerida.forEach(function (x) { dl2.appendChild(el('option', { value: x })); });
@@ -185,7 +186,9 @@
         indicador(String(nSenseCorreu), 'sense correu @biada.net', nSenseCorreu ? 'avis' : 'ok'),
         indicador(String(pend.blocs.length + pend.carrecs.length), 'pendents de reassignar', pend.blocs.length + pend.carrecs.length ? 'no' : 'ok')
       ]),
-      boto('+ Nou docent', '', function () { editorDocent(null); })
+      el('div', { class: 'botons-cap' }, [
+        (A.estat.permisos || {}).professorat ? boto('+ Vacant', 'boto-secundari', editorVacants) : null,
+        boto('+ Nou docent', '', function () { editorDocent(null); })])
     ]));
 
     // Submenú: llista del professorat o substitucions per baixa
@@ -212,7 +215,13 @@
     avisos.firstChild.checked = st.nomesAvisos;
     avisos.firstChild.addEventListener('change', function () { st.nomesAvisos = this.checked; pintaTaulaProf(); });
     var plega = el('button', { type: 'button', class: 'boto-plega' });
-    var einesProf = [plega, cerca, selDep, avisos];
+    var segCols = el('div', { class: 'segmentat', title: 'Quines columnes es veuen' });
+    [['personal', '👤 Dades del personal'], ['hores', '⏱ Hores']].forEach(function (x) {
+      var b = el('button', { type: 'button', class: st.cols === x[0] ? 'actiu' : '', text: x[1] });
+      b.addEventListener('click', function () { st.cols = x[0]; pintaProfessorat(); });
+      segCols.appendChild(b);
+    });
+    var einesProf = [segCols, plega, cerca, selDep, avisos];
     if (cursNou()) {
       var pend = el('label', { class: 'interruptor' }, [el('input', { type: 'checkbox' }), ' Només pendents de confirmar']);
       pend.firstChild.checked = st.nomesPendents;
@@ -228,6 +237,7 @@
     }
     arrel.appendChild(el('div', { class: 'eines-gestio' }, einesProf));
 
+    if (cursNou()) arrel.appendChild(resumMoviments(profes));
     var cont = el('div', { class: 'gestio-taula' });
     arrel.appendChild(cont);
     arrel.appendChild(seccioInactius());
@@ -240,33 +250,37 @@
         if (n && A.normalitza([f['Acrònim'], nomComplet(f), f['Correu biada'], f['Especialitat 1'], f['Especialitat 2'], f['Especialitat 3'], f.Departament].join(' ')).indexOf(n) < 0) return false;
         if (st.nomesAvisos && !avisosDocent(f, ctx, perCorreu).length) return false;
         if (st.nomesPendents && cursNou() && continuitat(f) !== 'Pendent de confirmar') return false;
+        if (st.mov && categoriaMov(f) !== st.mov) return false;
         return true;
       });
       var grups = {}, ordre = [];
       llista.forEach(function (f) { var d = f.Departament || '—'; if (!grups[d]) { grups[d] = []; ordre.push(d); } grups[d].push(f); });
-      ordre.sort(function (a, b) { return a.localeCompare(b, 'ca'); });
+      // Primer els departaments d'FP i a sota els d'ESO i Batxillerat (els de especialitats no numèriques)
+      ordre.sort(function (a, b) { return (esDepEsoBat(a, profes) - esDepEsoBat(b, profes)) || (a === '—') - (b === '—') || a.localeCompare(b, 'ca'); });
       // Plegar i desplegar els departaments (tots de cop o un a un clicant-ne la capçalera)
       var algunObert = ordre.some(function (d) { return !st.plegats[d]; });
       plega.textContent = algunObert ? '▸ Plega tots els departaments' : '▾ Desplega tots els departaments';
       plega.onclick = function () { ordre.forEach(function (d) { st.plegats[d] = algunObert; }); pintaTaulaProf(); };
-      var filtrat = !!(n || st.nomesAvisos || st.nomesPendents);
+      var filtrat = !!(n || st.nomesAvisos || st.nomesPendents || st.mov);
       if (!ordre.length) { cont.appendChild(el('p', { class: 'buit', text: 'Cap docent coincideix amb el filtre.' })); return; }
-      var t = el('table', { class: 'taula-gestio' }, [el('thead', {}, [el('tr', {}, [
+      var personal = st.cols === 'personal', colsP = colsPersonal();
+      var t = el('table', { class: 'taula-gestio' + (personal ? ' taula-personal' : '') }, [el('thead', {}, [el('tr', {}, personal ? colsP.map(function (c) { return th(c[0], c[1]); }) : [
         th('Docent'), th('Especialitats'), th('Jornada'), th('Sit.', 'Situació administrativa'), th('Correu'),
         th('LectL.', 'Hores lectives de la jornada'), th('DedL.', 'Hores lectives de càrrecs'), th('AsigL.', 'Hores de classe adjudicades'),
         th('PendL.', 'Hores lectives pendents d\'adjudicar'), th('Ded.', 'Dedicació no lectiva (càrrecs + reunions)'), th('Guàrd.', 'Guàrdies = horari fix (24 h amb jornada completa) − AsigL. − DedL. − Ded.'), th('')
       ])])]);
+      var nCols = personal ? colsP.length : 12;
       var cos = el('tbody');
       ordre.forEach(function (d) {
         var info = (taula('Departaments').files.filter(function (x) { return x.ID === d; })[0]) || {};
         var plegat = !filtrat && !!st.plegats[d];
-        var fg = el('tr', { class: 'fila-grup clicable', title: plegat ? 'Clica per desplegar' : 'Clica per plegar' }, [el('td', { colspan: '12' }, [
+        var fg = el('tr', { class: 'fila-grup clicable', title: plegat ? 'Clica per desplegar' : 'Clica per plegar' }, [el('td', { colspan: String(nCols) }, [
           el('span', { class: 'fletxa', text: plegat ? '▸ ' : '▾ ' }), xip(d), ' ', el('span', { text: info.Nom || '' }), el('span', { class: 'suau', text: ' · ' + grups[d].length })])]);
         fg.addEventListener('click', function () { st.plegats[d] = !plegat; pintaTaulaProf(); });
         cos.appendChild(fg);
         if (plegat) return;
-        grups[d].sort(function (a, b) { return String(a['Acrònim']).localeCompare(String(b['Acrònim']), 'ca'); })
-          .forEach(function (f) { cos.appendChild(filaDocent(f, ctx, perCorreu)); });
+        grups[d].sort(ordreDocents)
+          .forEach(function (f) { cos.appendChild(personal ? filaPersonal(f, ctx, perCorreu, colsP) : filaDocent(f, ctx, perCorreu)); });
       });
       t.appendChild(cos);
       cont.appendChild(t);
@@ -275,19 +289,16 @@
   }
 
   /* ================= Curs nou: continuïtat del professorat ================= */
-  var CONT = ['Continua', 'Pendent de confirmar', 'No continua'];
+  var CONT = ['Continua', 'Pendent de confirmar', 'No continua', 'Nou'];
   function cursNou() { var c = A.estat.cursos && A.estat.cursos.curs; return !!(c && c["Curs d'origen"]); }
   function continuitat(f) { return CONT.indexOf(f['Continuïtat']) >= 0 ? f['Continuïtat'] : 'Pendent de confirmar'; }
-  function potContinuitat(f) {
-    var p = A.estat.perfil;
-    if ((A.estat.permisos || {}).professorat) return true;
-    return p.rols.indexOf('Cap de departament') >= 0 && (p.departaments || []).indexOf(String(f.Departament)) >= 0;
-  }
+  /** La continuïtat del professorat la decideix l'equip directiu (qui té l'àrea Professorat). */
+  function potContinuitat() { return !!(A.estat.permisos || {}).professorat; }
   function selectorContinuitat(f) {
-    var v = continuitat(f), classe = 'cont cont-' + (v === 'Continua' ? 'si' : v === 'No continua' ? 'no' : 'pend');
+    var v = continuitat(f), classe = 'cont cont-' + (v === 'Continua' ? 'si' : v === 'No continua' ? 'no' : v === 'Nou' ? 'nou' : 'pend');
     if (!potContinuitat(f)) return el('span', { class: 'etiqueta-petita ' + classe, text: v });
     var s = el('select', { class: 'cont-sel ' + classe, title: 'Continuïtat al curs ' + A.estat.cursos.curs.Curs }, CONT.map(function (x) {
-      var o = el('option', { value: x, text: x === 'Continua' ? '✓ Continua' : x === 'No continua' ? '✕ No continua' : '? Pendent' }); if (x === v) o.selected = true; return o;
+      var o = el('option', { value: x, text: x === 'Continua' ? '✓ Continua' : x === 'No continua' ? '✕ No continua' : x === 'Nou' ? '★ Nou' : '? Pendent' }); if (x === v) o.selected = true; return o;
     }));
     s.addEventListener('click', function (ev) { ev.stopPropagation(); });
     s.addEventListener('change', function () {
@@ -507,6 +518,144 @@
     return tr;
   }
 
+  /* ----- Vista «Dades del personal» ----- */
+  function esEspNumerica(e) { return /^\d+$/.test(String(e || '').trim()); }
+  /** Departament d'ESO/Batxillerat: la majoria del seu professorat té especialitats no numèriques (AN, MA…). */
+  var memoEsoBat = null;
+  /** Departament d'ESO/Batxillerat: la majoria dels seus mòduls són de grups d'ESO o BAT; si no en té, la majoria del
+   *  seu professorat té especialitats no numèriques (AN, MA…). */
+  function esDepEsoBat(d, profes) {
+    if (!memoEsoBat || memoEsoBat._n !== profes.length) {
+      memoEsoBat = { _n: profes.length };
+      var ens = {}, cicle = {}, perMod = {}, perEsp = {};
+      files('Cicles').forEach(function (c) { ens[String(c.ID)] = String(c.Ensenyament || ''); });
+      files('Grups').forEach(function (g) { cicle[String(g.ID)] = ens[String(g.Cicle)] || String(g.Cicle || ''); });
+      files('Mòduls per grup').forEach(function (m) {
+        var k = String(m.Departament || ''), e = cicle[String(m.Grup)] || '';
+        if (!k || !e) return;
+        perMod[k] = perMod[k] || [0, 0]; perMod[k][/^(ESO|BAT)/.test(e) ? 1 : 0]++;
+      });
+      profes.forEach(function (f) { var k = f.Departament || '—'; perEsp[k] = perEsp[k] || [0, 0]; if (f['Especialitat 1']) perEsp[k][esEspNumerica(f['Especialitat 1']) ? 0 : 1]++; });
+      Object.keys(perEsp).concat(Object.keys(perMod)).forEach(function (k) {
+        var x = perMod[k] && (perMod[k][0] + perMod[k][1]) ? perMod[k] : perEsp[k] || [0, 0];
+        memoEsoBat[k] = x[1] > x[0] ? 1 : 0;
+      });
+    }
+    return memoEsoBat[d] || 0;
+  }
+  /** Dins del departament: primer especialitat 5xx, després 6xx, després la resta; i per cognoms. */
+  function ordreDocents(a, b) {
+    function grup(f) { var e = String(f['Especialitat 1'] || ''); return /^5\d\d$/.test(e) ? 0 : /^6\d\d$/.test(e) ? 1 : 2; }
+    return (grup(a) - grup(b)) || String(a['Cognom 1'] || '').localeCompare(String(b['Cognom 1'] || ''), 'ca')
+      || String(a['Cognom 2'] || '').localeCompare(String(b['Cognom 2'] || ''), 'ca') || String(a.Nom || '').localeCompare(String(b.Nom || ''), 'ca')
+      || String(a['Acrònim']).localeCompare(String(b['Acrònim']), 'ca');
+  }
+  function nomEspecialitat(e) { var x = files('Especialitats').filter(function (s) { return String(s.ID) === String(e); })[0]; return x ? x.Nom : ''; }
+  /** Columnes de la vista del personal (les sensibles només surten si el servidor les envia: equip directiu). */
+  function colsPersonal() {
+    var hi = taula('Professorat').columnes || [];
+    var c = [['Acrònim'], ['Nom'], ['Cognom 1'], ['Cognom 2'], ['Especialitats', 'Passa el ratolí per sobre per veure\'n el nom'], ['Jornada'], ['Tipus', 'Situació: D, CS, I, L, PP'],
+      ['DNI'], ['Mòbil'], ['Correu Biada'], ['Correu XTEC'], ['Naixement'], ['+55', 'Major de 55 anys a 1/9'], ['Pot gaudir +55', 'Aplica la reducció de +55 anys'],
+      ['Inici docència', 'Incorporació a la docència'], ['Nivell de català'], ['']];
+    return c.filter(function (x) { return ['DNI', 'Mòbil', 'Naixement'].indexOf(x[0]) < 0 || hi.indexOf(x[0]) >= 0; });
+  }
+  function filaPersonal(f, ctx, perCorreu, cols) {
+    var av = avisosDocent(f, ctx, perCorreu), vac = f.Vacant === true;
+    var acr = el('td', { class: 'nom' }, [el('strong', { text: f['Acrònim'] || '—' })]);
+    if (vac) acr.appendChild(el('span', { class: 'etiqueta-petita etiqueta-vacant', text: '◌ vacant' }));
+    else if (cursNou()) acr.appendChild(selectorContinuitat(f));
+    var esp = el('td', {}, [f['Especialitat 1'], f['Especialitat 2'], f['Especialitat 3']].filter(Boolean).map(function (e) { return el('span', { class: 'esp', text: e, title: nomEspecialitat(e) || e }); }));
+    function ok(v) { return el('td', { class: 'c', text: v === true || v === 'TRUE' || v === 'Sí' ? '✓' : '' }); }
+    var cel = {
+      'Acrònim': acr, 'Nom': el('td', { text: vac ? 'Vacant' : (f.Nom || '') }), 'Cognom 1': el('td', { text: f['Cognom 1'] || '' }), 'Cognom 2': el('td', { text: f['Cognom 2'] || '' }),
+      'Especialitats': esp, 'Jornada': el('td', { class: 'suau', text: etiquetaLlista('Jornada', num(f.Jornada)).replace(/ \(.*\)/, '') }),
+      'Tipus': el('td', { class: 'c', text: f['Situació'] || '' }), 'DNI': el('td', { class: 'mono', text: f.DNI || '' }), 'Mòbil': el('td', { class: 'mono', text: f['Mòbil'] || '' }),
+      'Correu Biada': el('td', { class: 'correu' + (correuValid(f['Correu biada']) || vac ? '' : ' alerta'), text: f['Correu biada'] || (vac ? '' : 'sense correu') }),
+      'Correu XTEC': el('td', { class: 'correu', text: f['Correu XTEC'] || '' }), 'Naixement': el('td', { class: 'mono', text: data(f.Naixement) }),
+      '+55': ok(f['Major de 55 a 1/9']), 'Pot gaudir +55': ok(f['Aplica reducció 55+']), 'Inici docència': el('td', { class: 'mono', text: data(f['Incorporació a la docència']) }),
+      'Nivell de català': el('td', { class: 'c', text: f['Nivell de català'] || '' }),
+      '': el('td', { class: 'avisos-cel' }, av.length ? [el('span', { class: 'avis-icona', title: av.join('\n'), text: '⚠ ' + av.length })] : [])
+    };
+    var tr = el('tr', { class: 'clicable', title: 'Clica per modificar' }, cols.map(function (c) { return cel[c[0]]; }));
+    tr.addEventListener('click', function () { editorDocent(f); });
+    return tr;
+  }
+
+  /* ----- Canvi de plantilla d'un curs a l'altre ----- */
+  var CATS_MOV = [['Continua', '✓ Continuen'], ['Pendent de confirmar', '? Pendents'], ['No continua', '✕ No continuen'], ['Nou', '★ Nous'], ['vacant', '◌ Vacants per cobrir']];
+  function categoriaMov(f) { return f.Vacant === true ? 'vacant' : continuitat(f); }
+  /** Taula resum: per departament, quants continuen, estan pendents, no continuen, són nous o són vacants. Clicar un número filtra. */
+  function resumMoviments(profes) {
+    var st = vista.prof, per = {}, tot = {};
+    profes.forEach(function (f) {
+      var d = f.Departament || '—', c = categoriaMov(f);
+      per[d] = per[d] || {}; per[d][c] = (per[d][c] || 0) + 1; tot[c] = (tot[c] || 0) + 1;
+    });
+    var det = el('details', { class: 'resum-mov' });
+    if (st.movObert !== false) det.open = true;
+    det.addEventListener('toggle', function () { st.movObert = det.open; });
+    det.appendChild(el('summary', {}, [el('strong', { text: '📊 Moviments de plantilla · curs ' + A.estat.cursos.curs.Curs + ' ' }),
+      el('span', { class: 'suau', text: CATS_MOV.map(function (c) { return c[1] + ': ' + (tot[c[0]] || 0); }).join(' · ') })]));
+    function num(n, d, c) {
+      var b = el('button', { type: 'button', class: 'mov-num' + (n ? '' : ' zero') + (st.mov === c && (st.dep || '') === (d || '') ? ' actiu' : ''), text: String(n || 0) });
+      b.addEventListener('click', function () {
+        var mateix = st.mov === c && (st.dep || '') === (d || '');
+        st.mov = mateix ? '' : c; st.dep = mateix ? '' : (d || ''); pintaProfessorat();
+      });
+      return b;
+    }
+    var t = el('table', { class: 'taula-gestio taula-mov' }, [el('thead', {}, [el('tr', {}, [th('Departament')].concat(CATS_MOV.map(function (c) { return th(c[1]); })))])]);
+    var cos = el('tbody');
+    Object.keys(per).sort(function (a, b) { return (esDepEsoBat(a, profes) - esDepEsoBat(b, profes)) || a.localeCompare(b, 'ca'); }).forEach(function (d) {
+      cos.appendChild(el('tr', {}, [el('td', {}, [xip(d)])].concat(CATS_MOV.map(function (c) { return el('td', { class: 'c' }, [num(per[d][c[0]], d, c[0])]); }))));
+    });
+    cos.appendChild(el('tr', { class: 'fila-total' }, [el('td', { text: 'Total' })].concat(CATS_MOV.map(function (c) { return el('td', { class: 'c' }, [num(tot[c[0]], '', c[0])]); }))));
+    t.appendChild(cos);
+    det.appendChild(el('p', { class: 'ajuda', text: 'Clica un número per veure només aquells docents (torna-hi a clicar per treure el filtre). Les vacants són places que vindran: s\'hi poden assignar blocs i horaris i, quan se sàpiga qui és, s\'omplen les dades de la persona a la mateixa fila.' }));
+    det.appendChild(t);
+    if (st.mov) {
+      var cat = CATS_MOV.filter(function (c) { return c[0] === st.mov; })[0];
+      var treu = boto('✕ Treu el filtre', 'boto-petit boto-secundari', function () { st.mov = ''; st.dep = ''; pintaProfessorat(); });
+      det.appendChild(el('p', { class: 'mov-filtre' }, ['Mostrant: ', el('strong', { text: (cat ? cat[1] : st.mov) + (st.dep ? ' · ' + st.dep : '') }), ' ', treu]));
+    }
+    return det;
+  }
+  /** Crea una o més vacants (places que vindran) d'un departament. */
+  function editorVacants() {
+    var deps = taula('Departaments').files.filter(function (d) { return d.Actiu !== false; });
+    var selDep = el('select', {}, [el('option', { value: '', text: '— Departament —' })].concat(deps.map(function (d) { return el('option', { value: d.ID, text: d.ID + ' · ' + (d.Nom || '') }); })));
+    var idDl = 'dl-esp-' + Math.random().toString(36).slice(2), dl = el('datalist', { id: idDl });
+    files('Especialitats').forEach(function (e) { dl.appendChild(el('option', { value: e.ID + ' · ' + (e.Nom || '') })); });
+    var esp = el('input', { type: 'text', list: idDl, placeholder: 'p. ex. 501' });
+    var jorn = el('select', {}, (A.estat.llistes.Jornada || [1, 0.5]).map(function (j) { return el('option', { value: String(j), text: etiquetaLlista('Jornada', j) }); }));
+    var quantes = el('input', { type: 'number', min: '1', max: '20', value: '1' });
+    obreModal(['◌ Noves vacants'], [
+      el('p', { class: 'ajuda', text: 'Una vacant és una plaça que vindrà però encara no se sap qui l\'ocuparà. Els caps hi poden assignar blocs i fer-ne l\'horari. Quan se sàpiga qui és, obre la fila, escriu-hi les dades de la persona i desmarca «Vacant»: tot el que tenia assignat passa a ser seu.' }),
+      el('label', { class: 'camp' }, [el('span', { text: 'Departament' }), selDep]),
+      el('label', { class: 'camp' }, [el('span', { text: 'Especialitat' }), esp, dl]),
+      el('label', { class: 'camp' }, [el('span', { text: 'Jornada' }), jorn]),
+      el('label', { class: 'camp' }, [el('span', { text: 'Quantes vacants' }), quantes])
+    ], [], [
+      boto('Cancel·la', 'boto-secundari', tancaModal),
+      boto('Crea-les', '', function () {
+        if (!selDep.value) { A.toast('Tria el departament.', 'error'); return; }
+        var n = Math.max(1, Math.min(20, Number(quantes.value) || 1)), e = String(esp.value || '').split(' · ')[0].trim();
+        var usats = {}; files('Professorat').concat(taula('Professorat no actiu').files).forEach(function (f) { usats[String(f['Acrònim'])] = true; });
+        var acrs = [], k = 1;
+        while (acrs.length < n && k < 1000) { var a = 'V' + ('00' + k).slice(-3); if (!usats[a]) acrs.push(a); k++; }
+        tancaModal();
+        var cadena = Promise.resolve();
+        acrs.forEach(function (a, i) {
+          var valors = { 'Acrònim': a, Nom: 'Vacant', 'Cognom 1': selDep.value + ' ' + (i + 1), Vacant: true, Departament: selDep.value, Jornada: Number(jorn.value) };
+          if (e) valors['Especialitat 1'] = e;
+          cadena = cadena.then(function () { return A.api('afegeix', { pestanya: 'Professorat', valors: valors }).then(function (r) { posaFila('Professorat', r.fila); }); });
+        });
+        cadena.then(function () { A.toast(n === 1 ? 'Vacant creada' : n + ' vacants creades', 'ok'); refresca(); })
+          .catch(function (err) { if (!A.errorSessio(err)) A.toast(err.message, 'error'); refresca(); });
+      })
+    ]);
+  }
+
   function panellPendents(pend) {
     var det = el('details', { class: 'panell-pendents' });
     det.appendChild(el('summary', { text: '⚠ Pendents de reassignar: ' + pend.blocs.length + ' blocs i ' + pend.carrecs.length + ' places de càrrec tenen un docent que ja no és al professorat actiu' }));
@@ -558,7 +707,8 @@
     ['Identificació', ['Acrònim', 'Nom', 'Cognom 1', 'Cognom 2', 'Vacant']],
     ['Dotació', ['Departament', 'Especialitat 1', 'Especialitat 2', 'Especialitat 3', 'Jornada', 'Situació']],
     ['Contacte', ['Correu biada', 'Correu XTEC', 'Mòbil', 'DNI']],
-    ['Edat i reducció', ['Naixement', 'Incorporació a la docència', 'Aplica reducció 55+']]
+    ['Edat i reducció', ['Naixement', 'Incorporació a la docència', 'Aplica reducció 55+']],
+    ['Altres', ['Nivell de català']]
   ];
 
   function editorDocent(f) {
@@ -566,6 +716,7 @@
     esquema('Professorat').forEach(function (d) { defs[d.nom] = d; });
     var cos = [];
     var ctx = ctxHores(), d = f ? ctx.docents[String(f['Acrònim'])] : null;
+    if (f && f.Vacant === true) cos.push(el('p', { class: 'avis avis-alerta', text: '◌ És una vacant. Per cobrir-la: escriu el nom, els cognoms i el correu de la persona, canvia l\'acrònim pel seu i desmarca «Vacant». Les hores i els horaris que ja tenia assignats passen a ser seus.' }));
     if (f) {
       var resum = 'Hores: ' + (d ? fmt(d.lect) + ' lectives · ' + fmt(d.cLect) + ' de càrrecs · ' + fmt(d.classes) + ' de classe · ' + fmt(d.pendL) + ' pendents · ' + fmt(d.guardies) + ' de guàrdia' : '—');
       cos.push(el('p', { class: 'ajuda', text: f.ID + ' · ' + resum }));

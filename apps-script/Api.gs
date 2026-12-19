@@ -996,6 +996,12 @@ var ACCIONS = {
     lock.waitLock(20000);
     try {
       var sh = full_(nom), valors = sh.getDataRange().getValues(), cap = capcalera_(valors);
+      // Columnes noves de l'esquema que encara no són al full (p. ex. «Nivell de català»): es creen
+      var noves = Object.keys(canvis).filter(function (col) { return cap.indexOf(col) < 0 && columnesDe(nom).some(function (c) { return c.nom === col; }); });
+      if (noves.length) {
+        noves.forEach(function (col) { var d = columnesDe(nom).filter(function (c) { return c.nom === col; })[0]; asseguraColumna_(sh, col, d.tipus === 'text' ? '@' : 'General'); });
+        valors = sh.getDataRange().getValues(); cap = capcalera_(valors);
+      }
       var iId = cap.indexOf('ID'), r = -1;
       for (var i = 1; i < valors.length; i++) if (String(valors[i][iId]) === String(p.id)) { r = i; break; }
       if (r < 0) throw errorPublic_('No trobo la fila ' + p.id + ' a ' + nom + '. Torna a carregar les dades.', 'no_trobat');
@@ -1090,6 +1096,8 @@ var ACCIONS = {
       fila.ID = id;
       if (!('Actiu' in fila)) fila.Actiu = true;
       if (nom === 'Professorat' && fila['Naixement']) fila['Major de 55 a 1/9'] = majorDe55_(fila['Naixement']);
+      // Curs nou (copiat d'un altre): qui s'hi afegeix és una incorporació nova
+      if (nom === 'Professorat' && cap.indexOf('Continuïtat') >= 0 && !fila['Continuïtat'] && teMestre_() && CURS_ && CURS_["Curs d'origen"]) fila['Continuïtat'] = 'Nou';
       if (nom === 'Càrrecs' && fila['Plaça mare']) {
         var iMare = -1, jD = cap.indexOf('Docent');
         for (var q = 1; q < valors.length; q++) if (String(valors[q][iId]) === fila['Plaça mare']) { iMare = q; break; }
@@ -1120,7 +1128,7 @@ var ACCIONS = {
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
 /** Versió del codi del servidor: l'app l'ensenya per saber si l'Apps Script publicat és l'últim. */
-var VERSIO_API = '2026-12-19';
+var VERSIO_API = '2026-12-19b';
 
 var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-' };
 
@@ -1747,7 +1755,7 @@ function llegirFilaPerId_(nom, id) {
 
 /** Descripció de les columnes (tipus, referències i llistes) perquè la web pugui fer desplegables i validar. */
 /** Llistes que només suggereixen valors: s'hi pot escriure qualsevol altra cosa. */
-var LLISTES_OBERTES = ['Torn'];
+var LLISTES_OBERTES = ['Torn', 'Nivell de català'];
 
 function esquemaPublic_(noms) {
   var o = {};
@@ -1870,7 +1878,7 @@ function pestanyesVisibles_(u) {
 
 function potVeureColumna_(u, nomPestanya, col) {
   var def = columnesDe(nomPestanya).filter(function (c) { return c.nom === col; })[0];
-  if (def && def.sensible) return !u.sucre && (te_(u, 'Administrador') || te_(u, 'Equip directiu'));
+  if (def && def.sensible) return !u.sucre && te_(u, 'Equip directiu');          // DNI, mòbil i naixement: només l'equip directiu
   return true;
 }
 

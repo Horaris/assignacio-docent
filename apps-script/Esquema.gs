@@ -32,6 +32,7 @@ var COLS_COMUNES = COLS_INICI.concat(COLS_FINAL);
 var LLISTES = {
   'Jornada': [1, 0.75, 0.5, 0],
   'Situació': ['D', 'CS', 'I', 'L', 'PP'],
+  'Nivell de català': ['B1', 'B2', 'C1', 'C2'],
   'Modalitat': ['Sol', 'Desdoblament', 'Codocència', 'Quadrimestral'],
   'Quadrimestre': ['1r', '2n'],
   'Període': ['P1', 'P2', 'P3', 'P4', 'P5', 'P6'],
@@ -42,7 +43,7 @@ var LLISTES = {
   'Tipus de disponibilitat': ['Docent', 'Grup', 'Aula'],
   'Nivell de disponibilitat': ['No disponible', 'Preferible no'],
   'Estat de substitució': ['Activa', 'Tancada'],
-  'Continuïtat': ['Continua', 'Pendent de confirmar', 'No continua'],
+  'Continuïtat': ['Continua', 'Pendent de confirmar', 'No continua', 'Nou'],
   'Fila del quadre': ['Automàtic', 'Segons el grup', 'ESO · ESO', 'BAT · Batxillerat', 'CFGB · C. form. g. bàsic', 'CFGM · C. form. g. mitjà', 'CFGS · C. form. g. superior', 'T-ESO · Tutoria ESO', 'T-BAT · Tutoria Batxillerat', 'T-FP · Tutoria FP', 'FCT · FCT - FP', 'PSI · Suport tècnic profes.', 'SIEI · Suport inten. Ed inclusiva', 'IFE · Itin. form. profes. IFE', 'PFI · Prog. de formació i inserció', 'CAM · Curs accés CFGM', 'CPIGS · Curs preparació inc. CFGS', 'PPAS · Preparació proves accés', 'IOC · IOC – suport', 'CEFP · Curs d\'especialització', 'CD · Càrrec directiu', 'CC · Càrrec coordinació', 'RD/RC · Reunions', 'G · Guàrdies', 'Altres', 'Fora del quadre (hores al centre)'],
   'Columna del quadre': ['Automàtic', 'Lectiva', 'Horari fix', 'Hores al centre']
 };
@@ -139,6 +140,7 @@ var ESQUEMA = {
     // Curs nou: el cap de departament confirma qui continua (els definitius continuen per defecte)
     { nom: 'Continuïtat', tipus: 'text', llista: 'Continuïtat' },
     // L'administrador decideix (a Permisos) qui del professorat pot veure el seu horari. Buit = el pot veure.
+    { nom: 'Nivell de català', tipus: 'text', llista: 'Nivell de català' },
     { nom: 'Horari visible', tipus: 'bool' },
     { nom: 'Visualització', tipus: 'bool' },
     { nom: 'Excepcions', tipus: 'text' }

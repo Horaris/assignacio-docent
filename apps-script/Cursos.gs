@@ -225,7 +225,12 @@ function posaContinuitat_(ss, reinicia) {
     sh.getRange(1, j + 1).setValue('Continuïtat').setFontWeight('bold');
     reinicia = true;
   }
-  if (!reinicia || sh.getLastRow() < 2) return;
+  if (!reinicia) {                                   // la llista de valors pot haver crescut (p. ex. «Nou»)
+    if (sh.getLastRow() >= 2) sh.getRange(2, j + 1, sh.getLastRow() - 1, 1).setDataValidation(SpreadsheetApp.newDataValidation()
+      .requireValueInList(LLISTES['Continuïtat'], true).setAllowInvalid(false).build());
+    return;
+  }
+  if (sh.getLastRow() < 2) return;
   var n = sh.getLastRow() - 1, jS = cap.indexOf('Situació');
   var sit = jS >= 0 ? sh.getRange(2, jS + 1, n, 1).getValues() : [];
   sh.getRange(2, j + 1, n, 1).setValues(sit.length ? sit.map(function (r) { return [String(r[0]).trim() === 'D' ? 'Continua' : 'Pendent de confirmar']; })
@@ -478,6 +483,7 @@ function buidaDepartament_(u, p) {
 function desaContinuitat_(u, p) {
   var valor = String(p.valor || '');
   if (LLISTES['Continuïtat'].indexOf(valor) < 0) throw errorPublic_('Valor no vàlid.', 'valor');
+  if (!potArea_(u, 'Professorat')) throw errorPublic_('La continuïtat del professorat la decideix l\'equip directiu.', 'permis');
   var acr = {}; (p.acronims || []).forEach(function (a) { acr[String(a)] = true; });
   var lock = LockService.getDocumentLock();
   lock.waitLock(20000);
@@ -489,7 +495,6 @@ function desaContinuitat_(u, p) {
     for (var i = 1; i < valors.length; i++) {
       var a = String(valors[i][jA]);
       if (!acr[a]) continue;
-      if (!potArea_(u, 'Professorat')) comprovaEdicioDep_(u, String(valors[i][jD]));
       if (valors[i][jC] === valor) continue;
       sh.getRange(i + 1, jC + 1).setValue(valor);
       marcaControl_(sh, cap, i + 1, u, (Number(filaObjecte_(cap, valors[i])['Versió']) || 0) + 1);
