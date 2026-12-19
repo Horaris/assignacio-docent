@@ -103,7 +103,7 @@
       intro: 'La llista de tot el professorat amb les seves dades i hores.',
       seccions: [
         { titol: 'Dades del personal', text: [
-          'La vista <b>👤 Dades del personal</b> és la taula compacta per al cap de personal: acrònim, nom i cognoms, especialitats (passa el ratolí per sobre per veure\'n el nom), jornada, tipus (D, CS, I, L, PP), correus, +55, pot gaudir +55, inici a la docència i nivell de català. <b>⏱ Hores</b> mostra les hores de cada docent.',
+          'La taula és compacta i és per al cap de personal: acrònim, nom i cognoms, especialitats (passa el ratolí per sobre per veure\'n el nom), jornada, tipus (D, CS, I, L, PP), correus, +55, pot gaudir +55, inici a la docència i nivell de català.',
           'El DNI, el mòbil i la data de naixement només els veu l\'equip directiu.',
           'Primer surten els departaments d\'FP i a sota els d\'ESO i Batxillerat; dins de cada departament, primer especialitats 5xx, després 6xx, i per cognoms. Clica una fila per modificar-la.'] },
         { titol: 'Canvi de plantilla d\'un curs a l\'altre', text: [
