@@ -312,6 +312,7 @@
     { n: 'Vacants', d: 'Docents vacants', t: 'Places vacants' }
   ];
   var ALIES_ESP = { ADC: ['AA'], AA: ['ADC'] };
+  var COLS_ARROSSEGA = ['O. Def', 'Congelades', 'Vacants'], arrDot = null;
   var SIT_TIPUS = { 1: ['D', 'CS', 'I', 'PP'], 2: ['L'] };
   function llistaAcr(v) { return String(v == null ? '' : v).split(/[,;\s]+/).map(function (x) { return x.trim(); }).filter(Boolean); }
   function teEspecialitat(f, codi) {
@@ -350,7 +351,7 @@
     avisos.firstChild.addEventListener('change', function () { st.dotAvisos = this.checked; pintaTaula(); });
     arrel.appendChild(el('div', { class: 'eines-gestio' }, [cerca, avisos,
       pot ? boto('+ Fila', 'boto-secundari', function () { editorFilaDot(null); }) : null,
-      el('span', { class: 'ajuda', text: 'T: 1 = funcionari (D, CS, PP, I) · 2 = laboral (L). Clica una cel·la per triar-hi els acrònims.' })]));
+      el('span', { class: 'ajuda', text: 'T: 1 = funcionari (D, CS, PP, I) · 2 = laboral (L). Clica una cel·la per triar-hi els acrònims. Pots arrossegar un acrònim entre O. Def, Congelades i Vacants.' })]));
     var cont = el('div', { class: 'gestio-taula' });
     arrel.appendChild(cont);
     pintaTaula();
@@ -387,6 +388,30 @@
           });
           if (av) td.appendChild(el('span', { class: 'alerta-cela', text: '⚠' }));
           if (pot) td.addEventListener('click', function () { editorCelaDot(f, c); });
+          if (pot && COLS_ARROSSEGA.indexOf(c.n) >= 0) {
+            Array.prototype.forEach.call(td.querySelectorAll('.xip-dot'), function (x, k) {
+              var a = llistaAcr(f[c.d])[k];
+              x.draggable = true; x.classList.add('arrossegable');
+              x.addEventListener('dragstart', function (ev) { arrDot = { id: f.ID, col: c.n, acr: a }; ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', a); });
+              x.addEventListener('dragend', function () { arrDot = null; Array.prototype.forEach.call(document.querySelectorAll('.drop-dot'), function (n) { n.classList.remove('drop-dot'); }); });
+              x.addEventListener('click', function (ev) { ev.stopPropagation(); editorCelaDot(f, c); });
+            });
+            td.addEventListener('dragover', function (ev) {
+              if (!arrDot || arrDot.id !== f.ID || arrDot.col === c.n) return;
+              ev.preventDefault(); ev.dataTransfer.dropEffect = 'move'; td.classList.add('drop-dot');
+            });
+            td.addEventListener('dragleave', function () { td.classList.remove('drop-dot'); });
+            td.addEventListener('drop', function (ev) {
+              ev.preventDefault(); td.classList.remove('drop-dot');
+              var m = arrDot; arrDot = null;
+              if (!m || m.id !== f.ID || m.col === c.n) return;
+              var orig = COLS_DOT.filter(function (x) { return x.n === m.col; })[0], canvis = {};
+              canvis[orig.d] = llistaAcr(f[orig.d]).filter(function (a) { return a !== m.acr; }).join(', ');
+              var dest = llistaAcr(f[c.d]); if (dest.indexOf(m.acr) < 0) dest.push(m.acr);
+              canvis[c.d] = dest.sort(function (a, b) { return a.localeCompare(b, 'ca'); }).join(', ');
+              desaDot(f, canvis);
+            });
+          }
           tr.appendChild(td);
         });
         tr.appendChild(el('td', { class: 'suau', text: f.Observacions || '' }));

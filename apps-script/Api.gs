@@ -1043,6 +1043,9 @@ var ACCIONS = {
         if (jm >= 0) sh.getRange(r + 1, jm + 1).setValue(majorDe55_(nova['Naixement']));
       }
       if (fet.length) marcaControl_(sh, cap, r + 1, u, versio + 1);
+      var dotTocades = [];
+      if (nom === 'Professorat' && fet.indexOf('Situació') >= 0 && nova['Acrònim'])
+        dotTocades = mouADotacions_(u, String(nova['Acrònim']), String(nova['Situació'] || ''), registres);
 
       // 3. Places derivades: hereten el docent de la plaça mare (en cascada)
       var jDoc = cap.indexOf('Docent'), jVer = cap.indexOf('Versió'), altres = [];
@@ -1057,6 +1060,7 @@ var ACCIONS = {
       SpreadsheetApp.flush();
       resultat = {
         fila: llegirFilaPerId_(nom, p.id), canviades: fet,
+        dotacions: dotTocades.length ? llegirPestanya_('Dotacions').files.filter(function (f) { return dotTocades.indexOf(String(f.ID)) >= 0; }) : [],
         altres: altres.length ? llegirPestanya_(nom).files.filter(function (f) { return altres.indexOf(String(f.ID)) >= 0; }) : []
       };
     } finally {
@@ -1123,12 +1127,75 @@ var ACCIONS = {
   }
 };
 
+/* ---------------- Dotacions: un docent que canvia de situació canvia de fila ----------------
+ * Les files de Dotacions són per especialitat i tipus (1 = funcionari D, CS, PP, I · 2 = laboral L).
+ * Si un docent passa, per exemple, de L a D, se'l treu de la fila T2 i es posa a la fila T1 de la mateixa
+ * especialitat, a la mateixa columna. A O. Def només hi van D (T1) o L (T2); a O. Real no hi van interins.
+ * Retorna els ID de les files canviades. */
+var COLS_DOCENTS_DOT = ['Docents O. Real', 'Docents O. Def', 'Docents congelades', 'Docents vacants'];
+function llistaAcr_(v) { return String(v == null ? '' : v).split(/[,;\s]+/).map(function (x) { return x.trim(); }).filter(Boolean); }
+function mouADotacions_(u, acr, sit, registres) {
+  var ss = llibrePer_('Dotacions');
+  if (!ss.getSheetByName('Dotacions')) return [];
+  var tipusNou = sit === 'L' ? 2 : (['D', 'CS', 'PP', 'I'].indexOf(sit) >= 0 ? 1 : 0);
+  if (!tipusNou) return [];
+  var sh = full_('Dotacions'), valors = sh.getDataRange().getValues(), cap = capcalera_(valors);
+  var iId = cap.indexOf('ID'), iEsp = cap.indexOf('Especialitat'), iTip = cap.indexOf('Tipus'), iAct = cap.indexOf('Actiu'), iVer = cap.indexOf('Versió');
+  if (iEsp < 0 || iTip < 0) return [];
+  function permes(col) {
+    if (col === 'Docents O. Def') return sit === (tipusNou === 2 ? 'L' : 'D');
+    if (col === 'Docents O. Real') return sit !== 'I';
+    return true;
+  }
+  var canvis = {};                                     // fila → { col: [abans, després] }
+  function posa(i, col, llista) {
+    var j = cap.indexOf(col), abans = String(valors[i][j] || ''), nou = llista.join(', ');
+    if (abans === nou) return;
+    valors[i][j] = nou;
+    (canvis[i] = canvis[i] || {})[col] = [abans, nou];
+  }
+  for (var i = 1; i < valors.length; i++) {
+    if (valors[i][iAct] === false) continue;
+    COLS_DOCENTS_DOT.forEach(function (col) {
+      var j = cap.indexOf(col);
+      if (j < 0) return;
+      var l = llistaAcr_(valors[i][j]);
+      if (l.indexOf(acr) < 0) return;
+      var tipusFila = Number(valors[i][iTip]) === 2 ? 2 : 1;
+      if (tipusFila === tipusNou && permes(col)) return;            // ja és on toca
+      var desti = -1;
+      if (tipusFila !== tipusNou) for (var k = 1; k < valors.length; k++) {
+        if (valors[k][iAct] === false || k === i) continue;
+        if (String(valors[k][iEsp]) === String(valors[i][iEsp]) && (Number(valors[k][iTip]) === 2 ? 2 : 1) === tipusNou) { desti = k; break; }
+      }
+      if (tipusFila !== tipusNou && desti < 0) return;              // no hi ha fila on posar-lo: es queda
+      posa(i, col, l.filter(function (a) { return a !== acr; }));
+      if (desti > 0 && permes(col)) {
+        var ld = llistaAcr_(valors[desti][j]);
+        if (ld.indexOf(acr) < 0) { ld.push(acr); ld.sort(); posa(desti, col, ld); }
+      }
+    });
+  }
+  var ids = [];
+  Object.keys(canvis).forEach(function (k) {
+    var i = Number(k), id = String(valors[i][iId]), d = canvis[k];
+    Object.keys(d).forEach(function (col) {
+      sh.getRange(i + 1, cap.indexOf(col) + 1).setValue(d[col][1]);
+      var dc = {}; dc[col] = d[col];
+      registres.push([u, 'Canvi de situació de ' + acr + ' (' + sit + '): ' + col, 'Dotacions', id, d[col][0], d[col][1], desferCel_('Dotacions', id, dc)]);
+    });
+    marcaControl_(sh, cap, i + 1, u, (Number(valors[i][iVer]) || 0) + 1);
+    ids.push(id);
+  });
+  return ids;
+}
+
 /* ---------------- Escriptura ---------------- */
 
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
 /** Versió del codi del servidor: l'app l'ensenya per saber si l'Apps Script publicat és l'últim. */
-var VERSIO_API = '2026-12-20a';
+var VERSIO_API = '2026-12-20b';
 
 var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-', 'Dotacions': 'DOT-' };
 

@@ -1224,3 +1224,5 @@ body.ample main { max-width: none; padding-left: 14px; padding-right: 14px; }
 .opcio-dot:hover { background: var(--blau-clar); }
 .opcio-dot.suau { color: var(--suau); }
 p.avis-dot { color: var(--taronja); font-weight: 600; }
+.taula-dot .xip-dot.arrossegable { cursor: grab; }
+.taula-dot td.drop-dot { outline: 2px dashed var(--blau); outline-offset: -3px; background: var(--blau-clar); }

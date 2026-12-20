@@ -11,7 +11,7 @@
   var OPTIMISTES = ['desa', 'afegeix', 'esborraFila', 'desaBloc', 'esborraBloc', 'desaHoraris', 'desaSessions', 'desaDisponibilitat',
     'estatDepartament', 'publicaHorari', 'desaContinuitat'];
   var PESTANYES = {
-    desa: function (p) { return [p.pestanya]; }, afegeix: function (p) { return [p.pestanya]; }, esborraFila: function (p) { return [p.pestanya]; },
+    desa: function (p) { return p.pestanya === 'Professorat' && p.canvis && 'Situació' in p.canvis ? ['Professorat', 'Dotacions'] : [p.pestanya]; }, afegeix: function (p) { return [p.pestanya]; }, esborraFila: function (p) { return [p.pestanya]; },
     desaBloc: function () { return ['Blocs']; }, esborraBloc: function () { return ['Blocs']; },
     desaHoraris: function (p) { return ['Blocs'].concat(p._sessions && p._sessions.length ? ['Altres sessions'] : []); },
     desaSessions: function () { return ['Altres sessions']; }, desaDisponibilitat: function () { return ['Disponibilitat']; },
