@@ -381,7 +381,7 @@
           td.appendChild(el('span', { class: 'num-dot', text: fmt(num(f[c.n])) }));
           var actD = acronimsActius();
           llistaAcr(f[c.d]).forEach(function (a) {
-            var p = actD[a], x = xip(a, a, 'xip-dot');
+            var p = actD[a], sit = p ? ({ PP: 'P', CS: 'C' }[p['Situació']] || String(p['Situació'] || '')) : '', x = xip(a + (sit ? '-' + sit : ''), a, 'xip-dot');
             x.title = p ? [p.Nom, p['Cognom 1']].filter(Boolean).join(' ') + (p['Situació'] ? ' · ' + p['Situació'] : '') : 'No és al professorat actiu';
             td.appendChild(x);
           });
