@@ -1128,9 +1128,9 @@ var ACCIONS = {
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
 /** Versió del codi del servidor: l'app l'ensenya per saber si l'Apps Script publicat és l'últim. */
-var VERSIO_API = '2026-12-19b';
+var VERSIO_API = '2026-12-20a';
 
-var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-' };
+var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-', 'Dotacions': 'DOT-' };
 
 /** Pestanyes que l'equip directiu també pot modificar des de l'app (Fase 3). */
 var PESTANYES_EQUIP_DIRECTIU = ['Professorat', 'Professorat no actiu', 'Càrrecs'];
@@ -1143,7 +1143,7 @@ var AREES_EDICIO = ['Professorat', 'Càrrecs', 'Blocs', 'Horaris'];
 var PESTANYES_NOMES_ADMIN = ['Correus', 'Configuració', 'Registre', 'Llistes', 'Professorat no actiu'];
 /** «Dades del full» és només de l'administrador: l'equip directiu només edita les àrees de les seves pantalles. */
 function areesPermeses_() { return AREES_EDICIO.slice(); }
-function areaDePestanya_(nom) { return nom === 'Professorat no actiu' ? 'Professorat' : nom; }
+function areaDePestanya_(nom) { return nom === 'Professorat no actiu' || nom === 'Dotacions' ? 'Professorat' : nom; }
 /** L'usuari pot editar aquesta àrea? (l'administrador sempre; l'equip directiu segons els seus permisos) */
 var CLAU_AREA = { 'Professorat': 'professorat', 'Càrrecs': 'carrecs', 'Blocs': 'blocs', 'Horaris': 'horaris' };
 function potArea_(u, area) {
@@ -1870,7 +1870,7 @@ function pestanyesVisibles_(u) {
   if (te_(u, 'Administrador')) return totes;
   if (te_(u, 'Equip directiu')) return totes.filter(function (n) { return n !== 'Registre'; });
   if (te_(u, 'Coordinació') || te_(u, 'Cap de departament'))
-    return totes.filter(function (n) { return ['Registre', 'Correus'].indexOf(n) < 0; });
+    return totes.filter(function (n) { return ['Registre', 'Correus', 'Dotacions'].indexOf(n) < 0; });
   // Professorat: només el que cal per als horaris (el seu, el dels companys, grups i aules) i les seves hores
   return ['Configuració', 'Departaments', 'Cicles', 'Grups', 'Mòduls', 'Matèries ESO', 'Matèries Batxillerat',
     'Franges horàries', 'Mòduls per grup', 'Espais', 'Professorat', 'Blocs', 'Càrrecs', 'Reunions', 'Altres sessions'];
@@ -2185,7 +2185,7 @@ var MEMO_ = {}, BRUTS_ = {};
 var CACHE_SEGONS = 120;
 var PESTANYES_CACHE = ['Correus', 'Professorat', 'Departaments', 'Mòduls per grup', 'Grups', 'Cicles', 'Ensenyaments', 'Espais',
   'Franges horàries', 'Mòduls', 'Càrrecs', 'Dedicacions', 'Especialitats', 'Reunions', 'Configuració', 'Blocs', 'Altres sessions',
-  'Disponibilitat', 'Substitucions', 'Matèries ESO', 'Matèries Batxillerat', 'RAs'];
+  'Disponibilitat', 'Substitucions', 'Dotacions', 'Matèries ESO', 'Matèries Batxillerat', 'RAs'];
 
 function marcaBruta_(ss, nom) { var k = ss.getId() + '|' + nom; BRUTS_[k] = true; delete MEMO_[k]; }
 function copiaPestanya_(r) {

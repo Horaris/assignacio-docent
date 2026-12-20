@@ -1209,3 +1209,18 @@ body.ample main { max-width: none; padding-left: 14px; padding-right: 14px; }
 .mov-num.zero { color: #b8bec5; background: #fff; }
 .mov-num.actiu { background: #1d3b5c; color: #fff; border-color: #1d3b5c; }
 .mov-filtre { margin: 6px 0 0; font-size: 13px; }
+
+/* Dotacions del Departament */
+.taula-dot td.num-dot, .taula-dot .num-dot { text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; }
+.taula-dot .cela-dot { white-space: normal; min-width: 90px; }
+.taula-dot .cela-dot .num-dot { display: inline-block; min-width: 26px; margin-right: 4px; }
+.taula-dot .xip-dot { font-size: 11px; padding: 0 6px; margin: 1px 2px; }
+.taula-dot .clicable { cursor: pointer; }
+.taula-dot .clicable:hover { background: var(--blau-clar); }
+.taula-dot .avis-dot { background: var(--taronja-fons); }
+.taula-dot .fila-total td { font-weight: 700; border-top: 2px solid var(--vora); }
+.llista-dot { max-height: 45vh; overflow: auto; border: 1px solid var(--vora); border-radius: 8px; padding: 6px; display: flex; flex-direction: column; gap: 2px; }
+.opcio-dot { display: flex; gap: 6px; align-items: center; font-size: 13px; padding: 2px 4px; border-radius: 6px; cursor: pointer; }
+.opcio-dot:hover { background: var(--blau-clar); }
+.opcio-dot.suau { color: var(--suau); }
+p.avis-dot { color: var(--taronja); font-weight: 600; }

@@ -203,6 +203,23 @@ var ESQUEMA = {
     { nom: 'Quadrimestre', tipus: 'text', llista: 'Quadrimestre' },       // bloc quadrimestral: quadrimestre que fa el Mòdul (el Mòdul 2 fa l'altre)
     { nom: 'Va després de', tipus: 'text' }                                // ID del bloc (del mateix grup) que ha d'anar just abans
   ]},
+  // Dotacions del Departament (plantilla del concurs): una fila per especialitat i tipus (1 = funcionari, 2 = laboral).
+  // Cada recompte té al costat els acrònims de qui hi correspon (separats per comes).
+  'Dotacions': { comunes: true, cols: [
+    { nom: 'Especialitat', tipus: 'text' },
+    { nom: 'Nom', tipus: 'text' },
+    { nom: 'Tipus', tipus: 'num', min: 1 },
+    { nom: 'Dotacions', tipus: 'num', min: 0 },
+    { nom: 'O. Real', tipus: 'num', min: 0 },
+    { nom: 'Docents O. Real', tipus: 'text' },
+    { nom: 'O. Def', tipus: 'num', min: 0 },
+    { nom: 'Docents O. Def', tipus: 'text' },
+    { nom: 'Congelades', tipus: 'num', min: 0 },
+    { nom: 'Docents congelades', tipus: 'text' },
+    { nom: 'Vacants', tipus: 'num', min: 0 },
+    { nom: 'Docents vacants', tipus: 'text' },
+    { nom: 'Observacions', tipus: 'text' }
+  ]},
   // Substitucions per baixa: el substitut fa les classes / sessions / càrrecs / tutoria del titular mentre dura.
   // "Traspassos" guarda quines cel·les es van canviar (per tornar-les al titular en tancar-la).
   'Substitucions': { comunes: true, cols: [
@@ -273,7 +290,7 @@ var ESQUEMA = {
 
 /** Ordre de les pestanyes al full. */
 var ORDRE_PESTANYES = [
-  'Configuració', 'Professorat', 'Càrrecs', 'Blocs', 'Altres sessions', 'Mòduls per grup', 'Mòduls',
+  'Configuració', 'Professorat', 'Dotacions', 'Càrrecs', 'Blocs', 'Altres sessions', 'Mòduls per grup', 'Mòduls',
   'Matèries ESO', 'Matèries Batxillerat', 'Franges horàries',
   'Grups', 'Cicles', 'Ensenyaments', 'Departaments', 'Reunions', 'Especialitats',
   'Espais', 'Correus', 'RAs', 'Professorat no actiu', 'Registre', 'Llistes'
