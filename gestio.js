@@ -375,7 +375,8 @@
         if (pot) lloc.addEventListener('click', function () { editorFilaDot(f); });
         var dot = el('td', { class: 'num-dot' + (quadraFila(f) ? '' : ' avis-dot'), text: fmt(num(f.Dotacions)),
           title: quadraFila(f) ? null : 'Dotacions ≠ O. Def + Congelades + Vacants (' + fmt(num(f['O. Def']) + num(f.Congelades) + num(f.Vacants)) + ')' });
-        var tr = el('tr', {}, [lloc, el('td', { class: 'num-dot', text: num(f.Tipus) === 2 ? '2' : '1', title: num(f.Tipus) === 2 ? 'Laboral (L)' : 'Funcionari (D, CS, PP, I)' }), dot]);
+        if (!quadraFila(f)) dot.appendChild(el('span', { class: 'alerta-cela', text: '⚠' }));
+        var tr = el('tr', { class: num(f.Tipus) === 2 ? 'fila-laboral' : null }, [lloc, el('td', { class: 'num-dot', text: num(f.Tipus) === 2 ? '2' : '1', title: num(f.Tipus) === 2 ? 'Laboral (L)' : 'Funcionari (D, CS, PP, I)' }), dot]);
         COLS_DOT.forEach(function (c) {
           tot[c.n] += num(f[c.n]);
           var av = avisDot(f, c), td = el('td', { class: 'cela-dot' + (av ? ' avis-dot' : '') + (pot ? ' clicable' : ''), title: av || null });
