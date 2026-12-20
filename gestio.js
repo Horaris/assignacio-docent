@@ -379,7 +379,12 @@
           tot[c.n] += num(f[c.n]);
           var av = avisDot(f, c), td = el('td', { class: 'cela-dot' + (av ? ' avis-dot' : '') + (pot ? ' clicable' : ''), title: av || null });
           td.appendChild(el('span', { class: 'num-dot', text: fmt(num(f[c.n])) }));
-          llistaAcr(f[c.d]).forEach(function (a) { td.appendChild(xip(a, a, 'xip-dot')); });
+          var actD = acronimsActius();
+          llistaAcr(f[c.d]).forEach(function (a) {
+            var p = actD[a], x = xip(a, a, 'xip-dot');
+            x.title = p ? [p.Nom, p['Cognom 1']].filter(Boolean).join(' ') + (p['Situació'] ? ' · ' + p['Situació'] : '') : 'No és al professorat actiu';
+            td.appendChild(x);
+          });
           if (av) td.appendChild(el('span', { class: 'alerta-cela', text: '⚠' }));
           if (pot) td.addEventListener('click', function () { editorCelaDot(f, c); });
           tr.appendChild(td);
