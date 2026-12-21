@@ -201,16 +201,28 @@
         camps[k] = i;
         return el('label', { class: 'camp' }, [el('span', { text: etiq }), i, ajuda ? el('small', { class: 'suau', text: ajuda }) : null]);
       }
+      // Departaments: se'n poden marcar diversos (taller compartit)
+      var llistaDeps = files('Departaments').map(function (d) { return d.ID; }).concat(['ESO/BAT']);
+      function campDeps(k) {
+        var actuals = String(f[k] || '').split(/\s*,\s*/).filter(Boolean), caixes = {};
+        actuals.forEach(function (d) { if (llistaDeps.indexOf(d) < 0) llistaDeps.push(d); });
+        var graella = el('div', { class: 'deps-esp' }, llistaDeps.map(function (d) {
+          var c = el('input', { type: 'checkbox' }); c.checked = actuals.indexOf(d) >= 0; caixes[d] = c;
+          return el('label', { class: 'dep-opcio' }, [c, ' ' + d]);
+        }));
+        camps[k] = { get value() { return actuals.filter(function (d) { return caixes[d].checked; }).concat(llistaDeps.filter(function (d) { return actuals.indexOf(d) < 0 && caixes[d].checked; })).join(', '); } };
+        return el('div', { class: 'camp' }, [el('span', { text: 'Departament (en pots marcar més d\'un si és compartit)' }), graella]);
+      }
       var cos = [
         el('p', { class: 'ajuda', text: (e.Tipus || '') + (e['Superfície (m²)'] ? ' · ' + e['Superfície (m²)'] + ' m²' : '') + (e.Aforament ? ' · aforament ' + e.Aforament : '') }),
         camp('Pupitres', 'Pupitres', { inputmode: 'numeric' }),
         el('div', { class: 'graella-2' }, [
           el('fieldset', { class: 'grup-camps' }, [el('legend', { text: 'Matí' }),
-            camp('Departament (si és compartit: AUT, MAN)', 'Departament matí', { list: idDl }),
+            campDeps('Departament matí'),
             camp('Hores disponibles', 'Disponibles matí', { inputmode: 'decimal', placeholder: String(DEF['matí']) }, 'Buit = ' + DEF['matí'] + ' h'),
             camp('Grups (grup:hores; …)', 'Grups matí', {}, 'p. ex. 1ESO-A:22; 1CMIE:8')]),
           el('fieldset', { class: 'grup-camps' }, [el('legend', { text: 'Tarda' }),
-            camp('Departament (si és compartit: AUT, MAN)', 'Departament tarda', { list: idDl }),
+            campDeps('Departament tarda'),
             camp('Hores disponibles', 'Disponibles tarda', { inputmode: 'decimal', placeholder: String(DEF.tarda) }, 'Buit = ' + DEF.tarda + ' h'),
             camp('Grups (grup:hores; …)', 'Grups tarda', {}, 'p. ex. 2CMIE:6')])]),
         camp('Observacions', 'Observacions'), dl

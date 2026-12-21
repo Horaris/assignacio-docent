@@ -1241,3 +1241,5 @@ p.avis-dot { color: var(--taronja); font-weight: 600; }
 .taula-esp tr.fila-seccio td { background: #f2f4f7; font-weight: 700; font-size: 12px; color: var(--suau); }
 .taula-esp tr.fila-total td { font-weight: 700; border-top: 2px solid var(--vora); }
 .graella-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.deps-esp { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12px; }
+.deps-esp .dep-opcio { white-space: nowrap; cursor: pointer; }
