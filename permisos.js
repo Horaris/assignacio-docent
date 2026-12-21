@@ -141,7 +141,7 @@
     b.addEventListener('click', function () {
       if (!window.confirm('Treure ' + (p.carrec || p.correu) + ' (' + p.rol + ')?\n\nDeixarà de tenir aquest càrrec a l\'app.')) return;
       A.carregant(true, 'Traient…');
-      A.api('esborraFila', { pestanya: 'Correus', id: p.id }).then(function () {
+      A.apiDirecta('esborraFila', { pestanya: 'Correus', id: p.id }).then(function () {
         A.carregant(false); A.toast('Càrrec tret', 'ok'); dades = null; carrega();
       }).catch(function (e) { A.carregant(false); if (!A.errorSessio(e)) A.toast(e.message, 'error'); });
     });
@@ -284,11 +284,13 @@
       if (rol.value === 'Cap de departament') valors.Departament = dep.value;
       A.carregant(true, 'Afegint…');
       if (des.value && fins.value && fins.value < des.value) { A.carregant(false); A.toast('La data final no pot ser anterior a la inicial', 'error'); return; }
-      A.api('afegeix', { pestanya: 'Correus', valors: valors }).then(function (r) {
+      // Directament al servidor (no en segon pla): cal l'ID de debò per desar-hi el període i tornar a llegir els permisos
+      A.apiDirecta('afegeix', { pestanya: 'Correus', valors: valors }).then(function (r) {
         var dates = rol.value === 'Administrador de sucre' && (des.value || fins.value) && r && r.fila;
-        return dates ? A.api('desaPermisos', { pestanya: 'Correus', id: r.fila.ID, periode: { des: des.value, fins: fins.value } }) : null;
+        return dates ? A.apiDirecta('desaPermisos', { pestanya: 'Correus', id: r.fila.ID, periode: { des: des.value, fins: fins.value } }) : null;
       }).then(function () {
         A.carregant(false); fons.remove(); A.toast('Càrrec afegit', 'ok'); dades = null; carrega();
+        if (A.recarregaPestanyes) A.recarregaPestanyes(['Correus'], true);
       }).catch(function (e) { A.carregant(false); if (!A.errorSessio(e)) A.toast(e.message, 'error'); });
     });
   }
