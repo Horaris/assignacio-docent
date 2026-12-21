@@ -106,6 +106,13 @@
       });
       return { acronims: Object.keys(acr), visible: p.visible === true, canviats: n };
     },
+    // Registre: es pot provar de desfer, però no es desfà res (ni al full ni a la pantalla)
+    desfes: function (p) {
+      var n = (p.files || []).length;
+      return { fets: 0, resultats: (p.files || []).map(function (f) {
+        return { ok: false, accio: 'Desfer', pestanya: 'Registre', id: 'fila ' + f, motiu: '🍬 Administrador de sucre: només és una prova, no s\'ha desfet res.' };
+      }), sucre: n };
+    },
     desaContinuitat: function (p) {
       var acr = {}; (p.acronims || []).forEach(function (a) { acr[a] = true; });
       var t = taula('Professorat');

@@ -672,6 +672,8 @@
   }
   function obreSuplantacio() {
     var persones = directoriSuplantacio();
+    // L'administrador de sucre no pot veure l'app com cap administrador (ni de sucre)
+    if (estat.perfil && estat.perfil.sucre) persones = persones.filter(function (x) { return x.rols.indexOf('Administrador') < 0 && x.rols.indexOf('Administrador de sucre') < 0; });
     var FILTRES = [['', 'Tothom'], ['Administrador', 'Administració'], ['Equip directiu', 'Equip directiu'], ['Cap de departament', 'Caps de departament'],
       ['Coordinació', 'Coordinació'], ['Professorat', 'Professorat']];
     var filtre = '';

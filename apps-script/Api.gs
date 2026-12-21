@@ -29,10 +29,13 @@ function doPost(e) {
     preparaCurs_(req.curs);                                  // curs demanat (o el per defecte), abans de llegir rols
     var usuari = autenticar_(req.token);
     var sucre = usuari.sucre === true;                       // es decideix amb l'usuari real, abans de cap suplantació
+    var modeSucre = usuari.sucreMode || 'Edita';
     if (req.suplanta) usuari = suplanta_(usuari, req.suplanta);
     usuari = comprovaCurs_(usuari, req.accio);
     if (sucre) {
       usuari.sucre = true;
+      // Suplantant algú de l'equip directiu, l'administrador de sucre només pot consultar
+      usuari.sucreMode = modeSucre === 'No visualitza' ? modeSucre : (req.suplanta && te_(usuari, 'Equip directiu') ? 'Visualitza' : modeSucre);
       if (ACCIONS_SUCRE.indexOf(req.accio) < 0) throw errorPublic_('🍬 Administrador de sucre: els canvis no es desen mai al full.', 'sucre');
     }
     var accio = ACCIONS[req.accio];
@@ -1196,7 +1199,7 @@ function mouADotacions_(u, acr, sit, registres) {
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
 /** Versió del codi del servidor: l'app l'ensenya per saber si l'Apps Script publicat és l'últim. */
-var VERSIO_API = '2026-12-21b';
+var VERSIO_API = '2026-12-21c';
 
 var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-', 'Dotacions': 'DOT-' };
 
@@ -1315,6 +1318,7 @@ function suplanta_(real, email) {
   if (!/@biada\.net$/.test(email)) throw errorPublic_('Correu no vàlid per suplantar: ' + email, 'valor');
   var u = rolsDe_(email);
   if (!u.rols.length) throw errorPublic_(email + ' no té cap rol a l\'aplicació.', 'valor');
+  if (real.sucre && te_(u, 'Administrador')) throw errorPublic_('🍬 L\'administrador de sucre no pot veure l\'app com un administrador.', 'permis');
   u.real = real.email;
   u.nomReal = real.nom;
   u.suplantat = email;
