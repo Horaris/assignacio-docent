@@ -1252,3 +1252,5 @@ p.avis-dot { color: var(--taronja); font-weight: 600; }
 .taula-esp .codi-esp { font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; font-size: 12px; white-space: pre; font-weight: 600; }
 .taula-esp th.punts, .taula-esp td.punts { border-left: 1px dotted #9aa6b6 !important; border-right: 1px dotted #9aa6b6 !important; }
 .taula-esp .codi-esp .id-esp { display: inline-block; min-width: 5ch; }
+.taula-esp .icona-sol { color: #f28c00; font-size: 17px; }
+.taula-esp .icona-lluna { color: #1b2f5e; font-size: 17px; }

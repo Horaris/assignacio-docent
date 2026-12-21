@@ -120,7 +120,7 @@
       var t = el('table', { class: 'taula-gestio taula-esp' });
       t.appendChild(el('thead', {}, [
         el('tr', {}, [el('th', { rowspan: '2', text: 'Espai  ·  pupitres  ·  nom' }),
-          el('th', { colspan: '3', class: 'torn-mati titol-torn ini-torn fi-torn', text: 'Matí' }), el('th', { colspan: '3', class: 'torn-tarda titol-torn ini-torn fi-torn', text: 'Tarda' }),
+          el('th', { colspan: '3', class: 'torn-mati titol-torn ini-torn fi-torn' }, [el('span', { class: 'icona-sol', text: '☀\uFE0E' }), ' Matí ', el('span', { class: 'icona-sol', text: '☀\uFE0E' })]), el('th', { colspan: '3', class: 'torn-tarda titol-torn ini-torn fi-torn' }, [el('span', { class: 'icona-lluna', text: '☾\uFE0E' }), ' Tarda ', el('span', { class: 'icona-lluna', text: '☽\uFE0E' })]),
           el('th', { rowspan: '2', text: 'Tot el dia' }), el('th', { rowspan: '2', text: 'Observacions' })]),
         el('tr', {}, [el('th', { class: 'torn-mati ini-torn', text: 'Departament' }), el('th', { class: 'torn-mati punts', text: 'Grups' }), el('th', { class: 'torn-mati fi-torn', text: 'Ocupació' }),
           el('th', { class: 'torn-tarda ini-torn', text: 'Departament' }), el('th', { class: 'torn-tarda punts', text: 'Grups' }), el('th', { class: 'torn-tarda fi-torn', text: 'Ocupació' })])]));
