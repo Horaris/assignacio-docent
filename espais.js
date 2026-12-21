@@ -119,21 +119,24 @@
       });
       var t = el('table', { class: 'taula-gestio taula-esp' });
       t.appendChild(el('thead', {}, [
-        el('tr', {}, [el('th', { rowspan: '2', text: 'Espai' }), el('th', { rowspan: '2', text: 'Pupitres', title: 'Nombre de pupitres (aules de teoria)' }),
-          el('th', { colspan: '3', class: 'torn-mati', text: 'Matí' }), el('th', { colspan: '3', class: 'torn-tarda', text: 'Tarda' }),
+        el('tr', {}, [el('th', { rowspan: '2', text: 'Espai  ·  pupitres  ·  nom' }),
+          el('th', { colspan: '3', class: 'torn-mati titol-torn ini-torn fi-torn', text: 'Matí' }), el('th', { colspan: '3', class: 'torn-tarda titol-torn ini-torn fi-torn', text: 'Tarda' }),
           el('th', { rowspan: '2', text: 'Tot el dia' }), el('th', { rowspan: '2', text: 'Observacions' })]),
-        el('tr', {}, [el('th', { class: 'torn-mati', text: 'Departament' }), el('th', { class: 'torn-mati', text: 'Grups' }), el('th', { class: 'torn-mati', text: 'Ocupació' }),
-          el('th', { class: 'torn-tarda', text: 'Departament' }), el('th', { class: 'torn-tarda', text: 'Grups' }), el('th', { class: 'torn-tarda', text: 'Ocupació' })])]));
+        el('tr', {}, [el('th', { class: 'torn-mati ini-torn', text: 'Departament' }), el('th', { class: 'torn-mati', text: 'Grups' }), el('th', { class: 'torn-mati fi-torn', text: 'Ocupació' }),
+          el('th', { class: 'torn-tarda ini-torn', text: 'Departament' }), el('th', { class: 'torn-tarda', text: 'Grups' }), el('th', { class: 'torn-tarda fi-torn', text: 'Ocupació' })])]));
       var cos = el('tbody'), tot = { 'matí': [0, 0], tarda: [0, 0] }, tipusAnt = null;
       llista.forEach(function (x) {
         var f = x.f, e = x.e;
-        if (e.Tipus !== tipusAnt) { tipusAnt = e.Tipus; cos.appendChild(el('tr', { class: 'fila-seccio' }, [el('td', { colspan: '10', text: e.Tipus || 'Altres' })])); }
-        var nomTd = el('td', { class: 'nom' }, [el('strong', { text: e.ID }), ' ', el('span', { text: e.Nom || '' })]);
-        var tr = el('tr', { class: editable ? 'clicable' : null }, [nomTd, el('td', { class: 'n', text: buit(f.Pupitres) ? '' : fmt(num(f.Pupitres)) })]);
+        if (e.Tipus !== tipusAnt) { tipusAnt = e.Tipus; cos.appendChild(el('tr', { class: 'fila-seccio' }, [el('td', { colspan: '9', text: e.Tipus || 'Altres' })])); }
+        // «A003b - 33P - Aula CNC»: codi i pupitres en lletra d'amplada fixa perquè quedin alineats
+        var id = String(e.ID), pup = buit(f.Pupitres) ? '' : fmt(num(f.Pupitres)) + 'P';
+        var prefix = id + (id.length <= 4 ? '  ' : ' ') + '- ' + (pup ? (pup.length < 3 ? ' ' : '') + pup + ' - ' : '      ');
+        var nomTd = el('td', { class: 'nom nom-esp' }, [el('span', { class: 'codi-esp', text: prefix }), el('span', { text: e.Nom || '' })]);
+        var tr = el('tr', { class: editable ? 'clicable' : null }, [nomTd]);
         TORNS.forEach(function (tt) {
           var k = tt[0], o = ocupades(f, k), d = disponibles(f, k);
           tot[k][0] += o; tot[k][1] += d;
-          tr.appendChild(el('td', { class: 'dep-esp', text: f['Departament ' + k] || '' }));
+          tr.appendChild(el('td', { class: 'dep-esp ini-torn', text: f['Departament ' + k] || '' }));
           var gtd = el('td', { class: 'grups-esp' });
           llegeixGrups(f['Grups ' + k]).forEach(function (g) {
             var c = xipGrup(g, k);
@@ -159,7 +162,8 @@
             });
           }
           tr.appendChild(gtd);
-          tr.appendChild(cellaOcup(o, d));
+          var co = cellaOcup(o, d); co.classList.add('fi-torn');
+          tr.appendChild(co);
         });
         var od = ocupades(f, 'matí') + ocupades(f, 'tarda'), dd = disponibles(f, 'matí') + disponibles(f, 'tarda');
         tr.appendChild(cellaOcup(od, dd));
@@ -168,8 +172,9 @@
         cos.appendChild(tr);
       });
       var tm = tot['matí'], tta = tot.tarda;
-      cos.appendChild(el('tr', { class: 'fila-total' }, [el('td', { text: 'Total (' + llista.length + ' espais)' }), el('td'),
-        el('td'), el('td'), cellaOcup(tm[0], tm[1]), el('td'), el('td'), cellaOcup(tta[0], tta[1]), cellaOcup(tm[0] + tta[0], tm[1] + tta[1]), el('td')]));
+      var c1 = cellaOcup(tm[0], tm[1]), c2 = cellaOcup(tta[0], tta[1]); c1.classList.add('fi-torn'); c2.classList.add('fi-torn');
+      cos.appendChild(el('tr', { class: 'fila-total' }, [el('td', { text: 'Total (' + llista.length + ' espais)' }),
+        el('td', { class: 'ini-torn' }), el('td'), c1, el('td', { class: 'ini-torn' }), el('td'), c2, cellaOcup(tm[0] + tta[0], tm[1] + tta[1]), el('td')]));
       t.appendChild(cos);
       cont.appendChild(t);
       [['Matí', tm], ['Tarda', tta], ['Tot el dia', [tm[0] + tta[0], tm[1] + tta[1]]]].forEach(function (r) {
@@ -195,14 +200,14 @@
     function editor(x) {
       var f = x.f, e = x.e, camps = {};
       var idDl = 'dl-deps-esp', dl = el('datalist', { id: idDl });
-      files('Departaments').map(function (d) { return d.ID; }).concat(['ESO/BAT']).forEach(function (d) { dl.appendChild(el('option', { value: d })); });
+      files('Departaments').map(function (d) { return d.ID; }).concat(['ESO', 'BAT']).forEach(function (d) { dl.appendChild(el('option', { value: d })); });
       function camp(etiq, k, attrs, ajuda) {
         var i = el('input', Object.assign({ type: 'text', value: buit(f[k]) ? '' : String(f[k]) }, attrs || {}));
         camps[k] = i;
         return el('label', { class: 'camp' }, [el('span', { text: etiq }), i, ajuda ? el('small', { class: 'suau', text: ajuda }) : null]);
       }
       // Departaments: se'n poden marcar diversos (taller compartit)
-      var llistaDeps = files('Departaments').map(function (d) { return d.ID; }).concat(['ESO/BAT']);
+      var llistaDeps = files('Departaments').map(function (d) { return d.ID; }).concat(['ESO', 'BAT']);
       function campDeps(k) {
         var actuals = String(f[k] || '').split(/\s*,\s*/).filter(Boolean), caixes = {};
         actuals.forEach(function (d) { if (llistaDeps.indexOf(d) < 0) llistaDeps.push(d); });
