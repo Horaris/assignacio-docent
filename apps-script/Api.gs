@@ -1001,6 +1001,7 @@ var ACCIONS = {
     try {
       var sh = full_(nom), valors = sh.getDataRange().getValues(), cap = capcalera_(valors);
       // Columnes noves de l'esquema que encara no són al full (p. ex. «Nivell de català»): es creen
+      asseguraLlistesDe_(nom, canvis);
       var noves = Object.keys(canvis).filter(function (col) { return cap.indexOf(col) < 0 && columnesDe(nom).some(function (c) { return c.nom === col; }); });
       if (noves.length) {
         noves.forEach(function (col) { var d = columnesDe(nom).filter(function (c) { return c.nom === col; })[0]; asseguraColumna_(sh, col, d.tipus === 'text' ? '@' : 'General'); });
@@ -1091,6 +1092,7 @@ var ACCIONS = {
         throw errorPublic_('Els rols Administrador i Equip directiu només es poden afegir directament al full.', 'protegida');
       }
       var refs = {}, fila = {};
+      asseguraLlistesDe_(nom, entrada);
       Object.keys(entrada).forEach(function (col) {
         if (col === 'ID' || COLUMNES_NO_EDITABLES.indexOf(col) >= 0) return;
         if (cap.indexOf(col) < 0) throw errorPublic_('A ' + nom + ' no hi ha la columna "' + col + '".', 'columna');
@@ -1199,7 +1201,7 @@ function mouADotacions_(u, acr, sit, registres) {
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
 /** Versió del codi del servidor: l'app l'ensenya per saber si l'Apps Script publicat és l'últim. */
-var VERSIO_API = '2026-12-21c';
+var VERSIO_API = '2026-12-21d';
 
 var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-', 'Dotacions': 'DOT-' };
 
@@ -1637,8 +1639,20 @@ function blocsQuadrimestrals_(u, grup, modul, q, lligat, antic, registres) {
  * "Quadrimestral"), hi falta i la validació del full rebutja la cel·la. Afegeix els valors que falten i torna a
  * aplicar la validació de les columnes que fan servir aquesta llista.
  */
-function asseguraLlista_(nomLlista) {
-  var ss = llibre_(), ll = ss.getSheetByName('Llistes'), vals = LLISTES[nomLlista];
+var LLISTES_COMPROVADES_ = {};
+/** Abans d'escriure: si algun valor va a una columna amb llista, comprova que la llista del full (pestanya Llistes) està al dia. */
+function asseguraLlistesDe_(nom, valors) {
+  columnesDe(nom).forEach(function (c) {
+    if (!c.llista || !valors || valors[c.nom] === undefined || valors[c.nom] === '') return;
+    var ss = llibrePer_(nom), clau = ss.getId() + '|' + c.llista;
+    if (LLISTES_COMPROVADES_[clau]) return;
+    LLISTES_COMPROVADES_[clau] = true;
+    try { asseguraLlista_(c.llista, ss); } catch (e) { /* si no es pot, ho dirà la validació del full */ }
+  });
+}
+
+function asseguraLlista_(nomLlista, llibre) {
+  var ss = llibre || llibre_(), ll = ss.getSheetByName('Llistes'), vals = LLISTES[nomLlista];
   if (!ll || !vals) return;
   var cap = ll.getRange(1, 1, 1, ll.getLastColumn()).getValues()[0].map(function (x) { return String(x).trim(); });
   var j = cap.indexOf(nomLlista);
