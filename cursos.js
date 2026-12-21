@@ -78,7 +78,7 @@
       cos.appendChild(el('tr', { class: actual ? 'curs-actual' : '' }, [
         el('td', {}, [el('strong', { text: c.Curs })]), el('td', {}, [est]), el('td', { class: 'centre' }, [def]),
         el('td', { class: 'suau', text: origen ? origen.Curs : '' }),
-        el('td', {}, [c.url && !(A.estat.perfil && A.estat.perfil.sucre) ? el('a', { href: c.url, target: '_blank', rel: 'noopener', text: 'Obre ↗' }) : null]), acc]));
+        el('td', {}, [c.url ? el('a', { href: c.url, target: '_blank', rel: 'noopener', text: 'Obre ↗' }) : null]), acc]));
     });
     t.appendChild(cos);
     arrel.appendChild(el('div', { class: 'gestio-taula' }, [t]));

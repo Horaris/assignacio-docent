@@ -43,9 +43,9 @@
 
   function rols() { return (A.estat.perfil && A.estat.perfil.rols) || []; }
   /** El quadre resum d'hores només el veuen l'administrador i l'equip directiu. */
-  /** Administrador de sucre: pot veure i imprimir horaris (professorat només amb l'acrònim, grups i aules), però no baixar dades. */
+  /** Administrador de sucre: horaris i quadres del professorat només amb l'acrònim (sense noms). */
   function sucre() { return !!(A && A.estat.perfil && A.estat.perfil.sucre); }
-  function veuQuadres() { var r = rols(); return !sucre() && (r.indexOf('Administrador') >= 0 || r.indexOf('Equip directiu') >= 0); }
+  function veuQuadres() { var r = rols(); return r.indexOf('Administrador') >= 0 || r.indexOf('Equip directiu') >= 0; }
   function nomesProfessorat() { var r = rols(); return r.length === 1 && r[0] === 'Professorat'; }
   /** Veu els horaris com el professorat (el seu, el dels altres, grups i aules; sense guàrdies ni «Qui hi ha?»):
    *  tothom menys l'administrador, l'equip directiu i els caps de departament (la coordinació, també). */
