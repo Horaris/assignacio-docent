@@ -36,14 +36,41 @@
     });
   }
 
+  /** Desa en segon pla: el canvi es veu al moment, s'envia en cua (indicador «Desant…» a dalt a la dreta)
+   *  i es pot continuar treballant. Quan el servidor respon l'últim canvi, es repinta amb les dades de debò. */
+  var pendents = 0;
+  function aplicaLocal(params) {
+    var llista = [];
+    var grups = (dades && dades.grups) || {};
+    Object.keys(grups).forEach(function (g) { (grups[g] || []).forEach(function (p) { llista.push(p); }); });
+    llista.filter(function (p) { return (params.ids && p.ids && JSON.stringify(p.ids) === JSON.stringify(params.ids)) || (params.id && p.id === params.id); }).forEach(function (p) {
+      if ('visual' in params) p.visual = params.visual;
+      if ('edicio' in params) p.edicio = params.edicio;
+      if (params.mode) p.mode = params.mode;
+      if (params.nivells) p.nivells = params.nivells;
+      if (params.periode) { p.des = params.periode.des; p.fins = params.periode.fins; }
+      if (params.excepcio) (p.arees || []).forEach(function (a) {
+        if (a.id !== params.excepcio.area) return;
+        var v = params.excepcio.valor;
+        a.valor = v === null ? a.defecte : v; a.origen = v === null ? 'estat' : 'excepcio'; a.salta = false;
+      });
+    });
+  }
   function desa(params, ok) {
-    A.carregant(true, 'Desant…');
-    return A.api('desaPermisos', params).then(function (r) {
-      A.carregant(false); dades = r; A.toast(ok || 'Permís desat', 'ok'); pinta();
-    }).catch(function (e) {
-      A.carregant(false);
-      if (!A.errorSessio(e)) A.toast(e.message, 'error');
-      pinta();
+    if (!window.Cua || !window.Cua.encuaDirecta) {          // sense cua (no hauria de passar): com abans
+      A.carregant(true, 'Desant…');
+      return A.api('desaPermisos', params).then(function (r) { A.carregant(false); dades = r; A.toast(ok || 'Permís desat', 'ok'); pinta(); })
+        .catch(function (e) { A.carregant(false); if (!A.errorSessio(e)) A.toast(e.message, 'error'); pinta(); });
+    }
+    try { aplicaLocal(params); } catch (e) { /* es veurà quan respongui el servidor */ }
+    pinta();
+    pendents++;
+    return window.Cua.encuaDirecta('desaPermisos', params, 'permís').then(function (r) {
+      pendents--;
+      if (!pendents && r) { dades = r; pinta(); }
+    }, function () {
+      pendents--;
+      if (!pendents) { dades = null; carrega(); }        // ha fallat: es torna a llegir tal com és al full
     });
   }
   function pestanyaDe(p) { return p.rol === 'Professorat' ? 'Professorat' : 'Correus'; }

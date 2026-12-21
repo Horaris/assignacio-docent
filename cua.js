@@ -77,7 +77,9 @@
     (A.estat.dadesFresques || Promise.resolve()).then(function () { return A.apiDirecta(item.accio, params); }).then(function (resp) {
       reintents = 0;
       apuntaIds(item, resp);
-      cua.shift(); enMarxa = false; pintaChip(); seguent();
+      cua.shift(); enMarxa = false; pintaChip();
+      if (item.resol) { try { item.resol(resp); } catch (e) { /* la pantalla ja es repintarà */ } }
+      seguent();
     }).catch(function (err) {
       enMarxa = false;
       if (err && err.xarxa && reintents < 6) {             // sense connexió: es torna a provar al cap d'una estona
@@ -88,6 +90,7 @@
       }
       if (A.errorSessio(err)) return;                       // sessió caducada: cal tornar a entrar
       cua.shift();
+      if (item.falla) { try { item.falla(err); } catch (e) { /* res */ } }
       errors.push({ accio: item.accio, missatge: err && err.message || String(err) });
       A.toast('No s\'ha pogut desar (' + (NOMS[item.accio] || item.accio) + '): ' + (err && err.message || err), 'error');
       pintaChip(); seguent();
@@ -135,9 +138,22 @@
     if (cua.length) { e.preventDefault(); e.returnValue = 'Encara s\'estan desant canvis.'; return e.returnValue; }
   });
 
+  /** Encua una acció que la pantalla ja ha fet a la seva manera (p. ex. Permisos): s'envia en ordre, en segon pla,
+   *  amb el mateix indicador «Desant…». Retorna una promesa amb la resposta del servidor. */
+  function encuaDirecta(accio, params, nom) {
+    A = window.App;
+    if (nom) NOMS[accio] = nom;
+    return new Promise(function (resol, falla) {
+      cua.push({ accio: accio, params: JSON.parse(JSON.stringify(params || {})), local: null, resol: resol, falla: falla });
+      pintaChip();
+      setTimeout(seguent, 0);
+    });
+  }
+
   window.Cua = {
     potEncuar: potEncuar,
     encua: encua,
+    encuaDirecta: encuaDirecta,
     pendents: function () { return cua.length; },
     /** Espera que tot estigui desat (per a accions grans que han de veure les dades al full). */
     buida: function () {
