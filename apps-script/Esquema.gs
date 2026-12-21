@@ -311,6 +311,7 @@ var ORDRE_PESTANYES = [
 /** Columnes completes (capçalera) d'una pestanya. */
 function columnesDe(nomPestanya) {
   var def = ESQUEMA[nomPestanya];
+  if (!def) return [];                                  // pestanya que no és a l'esquema (p. ex. «(tot el full)» al Registre)
   var cols = def.colsDe ? ESQUEMA[def.colsDe].cols.concat(def.colsExtra || []) : def.cols;
   return def.comunes ? COLS_INICI.concat(cols).concat(COLS_FINAL) : cols;
 }
