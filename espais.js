@@ -130,8 +130,9 @@
         if (e.Tipus !== tipusAnt) { tipusAnt = e.Tipus; cos.appendChild(el('tr', { class: 'fila-seccio' }, [el('td', { colspan: '9', text: e.Tipus || 'Altres' })])); }
         // «A003b - 33P - Aula CNC»: codi i pupitres en lletra d'amplada fixa perquè quedin alineats
         var id = String(e.ID), pup = buit(f.Pupitres) ? '' : fmt(num(f.Pupitres)) + 'P';
-        var prefix = id + (id.length <= 4 ? ' ' : '') + '-' + (pup ? (pup.length < 3 ? ' ' : '') + pup : '───') + '-';
-        var nomTd = el('td', { class: 'nom nom-esp' }, [el('span', { class: 'codi-esp', text: prefix }), el('span', { text: e.Nom || '' })]);
+        // «B013 - 33P - Aula de Teoria» · sense pupitres: «B005 ─────── Aula d'acollida» (línia contínua)
+        var mig = pup ? ' - ' + (pup.length < 3 ? ' ' : '') + pup + ' - ' : ' ' + '───────' + ' ';
+        var nomTd = el('td', { class: 'nom nom-esp' }, [el('span', { class: 'codi-esp' }, [el('span', { class: 'id-esp', text: id }), mig]), el('span', { text: e.Nom || '' })]);
         var tr = el('tr', { class: editable ? 'clicable' : null }, [nomTd]);
         TORNS.forEach(function (tt) {
           var k = tt[0], o = ocupades(f, k), d = disponibles(f, k);
