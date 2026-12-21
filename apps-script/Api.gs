@@ -621,6 +621,7 @@ var ACCIONS = {
    */
   substitueix: function (u, p) {
     comprovaEscriptura_(u, 'Professorat');
+    if (p.hereta) return substitucioHereta_(u, p);
     var tit = net(p.titular), q = p.quines || {};
     if (!tit) throw errorPublic_('Tria qui està de baixa.', 'valor');
     if (!q.classes && !q.sessions && !q.carrecs && !q.tutoria) throw errorPublic_('Marca què passa al substitut.', 'valor');
@@ -1195,7 +1196,7 @@ function mouADotacions_(u, acr, sit, registres) {
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
 /** Versió del codi del servidor: l'app l'ensenya per saber si l'Apps Script publicat és l'últim. */
-var VERSIO_API = '2026-12-20b';
+var VERSIO_API = '2026-12-21a';
 
 var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-', 'Dotacions': 'DOT-' };
 
@@ -1260,7 +1261,7 @@ function depBloquejatPerPersona_(u, dep) { return te_(u, 'Cap de departament') &
 /** Resum de permisos per a la interfície. */
 function permisos_(u) {
   return {
-    professorat: potArea_(u, 'Professorat'), carrecs: potArea_(u, 'Càrrecs'), blocs: potArea_(u, 'Blocs'), horaris: potHoraris_(u),
+    professorat: potArea_(u, 'Professorat'), dotacions: te_(u, 'Administrador') || te_(u, 'Equip directiu'), carrecs: potArea_(u, 'Càrrecs'), blocs: potArea_(u, 'Blocs'), horaris: potHoraris_(u),
     horarisDeps: potHoraris_(u) ? horarisDeps_(u) : null,
     horarisGrups: potHoraris_(u) ? horarisGrups_(u) : [],
     tauler: te_(u, 'Administrador') || permis_(u, 'Equip directiu', 'tauler'),
@@ -1278,7 +1279,8 @@ function permisos_(u) {
 
 function comprovaEscriptura_(u, nom) {
   var area = areaDePestanya_(nom), possible = areesPermeses_().indexOf(area) >= 0;
-  var pot = te_(u, 'Administrador') || (te_(u, 'Equip directiu') && possible && potArea_(u, area));
+  var pot = te_(u, 'Administrador') || (te_(u, 'Equip directiu') && possible && potArea_(u, area))
+    || (nom === 'Dotacions' && te_(u, 'Equip directiu') && !u.sucre);       // les dotacions les edita tot l'equip directiu
   if (!pot && te_(u, 'Equip directiu') && possible)
     throw errorPublic_('L\'administrador no t\'ha donat permís per modificar ' + nom + '.', 'bloquejat');
   if (!pot) throw errorPublic_('No tens permís per modificar la pestanya ' + nom + '.', 'permis');
@@ -1793,6 +1795,49 @@ function dataDe_(x) {
   return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(x);
 }
 /** Pestanyes que canvien amb una substitució, per refrescar-les a l'app. */
+/**
+ * Substitució on el substitut hereta l'acrònim del titular: l'horari no canvia, només s'apunta qui substitueix qui i quan.
+ * params: { hereta: true, titular, substitutId? (ID de la fila de Professorat), nouDocent? {Nom, Cognom 1, Cognom 2, Correu biada},
+ *           inici, finalPrevist?, motiu? }
+ */
+function substitucioHereta_(u, p) {
+  var tit = net(p.titular), titF = null, prof = llegirPestanya_('Professorat').files;
+  prof.forEach(function (f) { if (f.Actiu !== false && String(f['Acrònim']) === tit) titF = f; });
+  if (!tit || !titF) throw errorPublic_('Tria qui està de baixa.', 'valor');
+  var subId = net(p.substitutId), registres = [];
+  if (p.nouDocent) {
+    var nd = { 'Nom': net(p.nouDocent.Nom), 'Cognom 1': net(p.nouDocent['Cognom 1']), 'Cognom 2': net(p.nouDocent['Cognom 2']),
+      'Correu biada': net(p.nouDocent['Correu biada']).toLowerCase(), 'Departament': titF.Departament, 'Jornada': titF.Jornada, 'Situació': 'I',
+      'Especialitat 1': titF['Especialitat 1'] || '', 'Especialitat 2': titF['Especialitat 2'] || '', 'Especialitat 3': titF['Especialitat 3'] || '' };
+    if (!nd.Nom) throw errorPublic_('Cal el nom del substitut.', 'valor');
+    Object.keys(nd).forEach(function (k) { if (nd[k] === '' || nd[k] == null) delete nd[k]; });
+    subId = String(ACCIONS.afegeix(u, { pestanya: 'Professorat', valors: nd }).fila.ID);
+  } else {
+    var sf = prof.filter(function (f) { return String(f.ID) === subId && f.Actiu !== false; })[0];
+    if (!sf) throw errorPublic_('Tria el substitut.', 'valor');
+    if (String(sf['Acrònim'] || '') === tit) throw errorPublic_('El substitut ha de ser una altra persona.', 'valor');
+  }
+  var inici = p.inici ? dataDe_(p.inici) : new Date(), finalP = p.finalPrevist ? dataDe_(p.finalPrevist) : '';
+  var lock = LockService.getDocumentLock();
+  lock.waitLock(30000);
+  try {
+    var sh = full_('Substitucions'), valors = sh.getDataRange().getValues(), cap = capcalera_(valors), iId = cap.indexOf('ID'), existents = {};
+    for (var i = 1; i < valors.length; i++) existents[String(valors[i][iId])] = true;
+    var id = idAutomatic_('Substitucions', {}, existents);
+    var fila = { 'ID': id, 'Actiu': true, 'Titular': tit, 'Substitut': subId, 'Inici': inici, 'Final previst': finalP, 'Data de retorn': '',
+      'Estat': 'Activa', 'Classes': false, 'Sessions': false, 'Càrrecs': false, 'Tutoria': false, 'Motiu': net(p.motiu || ''), 'Traspassos': '',
+      'Darrera modificació': new Date(), 'Modificat per': u.real || u.email, 'Versió': 1 };
+    sh.getRange(sh.getLastRow() + 1, 1, 1, cap.length).setValues([cap.map(function (c) { return c in fila ? fila[c] : ''; })]);
+    full_('Substitucions');
+    SpreadsheetApp.flush();
+    registres.push([u, 'Substitució (hereta l\'acrònim)', 'Substitucions', id, tit, subId]);
+  } finally {
+    lock.releaseLock();
+    registres.forEach(function (x) { registrar_.apply(null, x); });
+  }
+  return pestanyesSubstitucio_(u);
+}
+
 function pestanyesSubstitucio_(u) {
   var out = {};
   ['Substitucions', 'Professorat', 'Blocs', 'Altres sessions', 'Càrrecs'].forEach(function (n) { out[n] = dadesPestanya_(u, n, false); });
@@ -1912,6 +1957,16 @@ function rolsDe_(email) {
     if (u.acronims.indexOf(f['Acrònim']) < 0) u.acronims.push(f['Acrònim']);
     permisosDeDocent_(u, f);
   });
+  // Substitut sense acrònim propi: mentre la substitució és activa, fa servir l'acrònim del titular
+  var idsMeus = llegirPestanya_('Professorat').files.filter(function (f) {
+    return f.Actiu !== false && !f['Acrònim'] && String(f['Correu biada']).toLowerCase() === email;
+  }).map(function (f) { return String(f.ID); });
+  if (idsMeus.length && llibrePer_('Substitucions').getSheetByName('Substitucions'))
+    llegirPestanya_('Substitucions').files.forEach(function (s) {
+      if (s.Actiu === false || s.Estat === 'Tancada' || idsMeus.indexOf(String(s.Substitut)) < 0) return;
+      if (s.Titular && u.acronims.indexOf(String(s.Titular)) < 0) u.acronims.push(String(s.Titular));
+    });
+  u.acronims = u.acronims.filter(Boolean);
   u.horariOcult = veuDocent_(u).horari === false;
   return u;
 }
