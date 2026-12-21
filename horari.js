@@ -328,6 +328,8 @@
   function nomDocent(a) {
     var d = A.estat.directori || {};
     var docs = (window.Assignacio && A.estat.pestanyes.Professorat) ? A.estat.pestanyes.Professorat.files : [];
+    var sub = A.nomSubstitut && A.nomSubstitut(a);
+    if (sub) return sub;
     var f = docs.filter(function (x) { return String(x['Acrònim']) === a; })[0];
     return f ? [f.Nom, f['Cognom 1'], f['Cognom 2']].filter(Boolean).join(' ') : (d[a] || a);
   }

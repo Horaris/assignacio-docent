@@ -1181,7 +1181,22 @@
   }
 
   /* ================= Utilitats compartides amb assignacio.js ================= */
+  /** Substitucions on el substitut hereta l'acrònim: acrònim del titular → fila de Professorat del substitut (si n'hi ha d'activa). */
+  function substitutsActius() {
+    var subs = ((estat.pestanyes.Substitucions || {}).files) || [], prof = ((estat.pestanyes.Professorat || {}).files) || [], perId = {}, out = {};
+    if (!subs.length) return out;
+    prof.forEach(function (f) { perId[String(f.ID)] = f; });
+    subs.forEach(function (s) {
+      if (s.Actiu === false || s.Estat === 'Tancada' || !/^DOC-/.test(String(s.Substitut || ''))) return;
+      var f = perId[String(s.Substitut)];
+      if (f && s.Titular) out[String(s.Titular)] = f;
+    });
+    return out;
+  }
+  function nomSubstitut(acr) { var f = substitutsActius()[String(acr)]; return f ? [f.Nom, f['Cognom 1'], f['Cognom 2']].filter(Boolean).join(' ') : null; }
+
   window.App = {
+    substitutsActius: substitutsActius, nomSubstitut: nomSubstitut,
     estat: estat, api: api, el: el, toast: toast, normalitza: normalitza, color: color,
     carregant: carregant, errorSessio: errorSessio, opcionsDe: opcionsDe, etiquetaRef: etiquetaRef,
     substitueixFila: substitueixFila, canviaMode: canviaMode, presencia: function () { if (temporitzadorPresencia) enviaPresencia(); }, refrescaDades: function () { if (estat.actual) pintaTaula(); },
