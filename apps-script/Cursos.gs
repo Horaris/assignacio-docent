@@ -125,12 +125,12 @@ function infoCursos_(u) {
   if (!teMestre_()) return { curs: { ID: '', Curs: String(configuracio_('curs_actiu', '') || ''), Estat: 'Productiu' }, cursos: [], mestre: false, estats: ESTATS_CURS };
   var pub = function (c) {
     var o = { ID: c.ID, Curs: c.Curs, Estat: c.Estat, 'Per defecte': c['Per defecte'], 'Visible al professorat': c['Visible al professorat'], "Curs d'origen": c["Curs d'origen"] || '' };
-    if (te_(u, 'Administrador')) o.url = 'https://docs.google.com/spreadsheets/d/' + c.Full + '/edit';
+    if (te_(u, 'Administrador') && !u.sucre) o.url = 'https://docs.google.com/spreadsheets/d/' + c.Full + '/edit';
     return o;
   };
   return { curs: pub(CURS_), cursos: CURS_._tots.filter(function (c) { return potVeureCurs_(u, c); }).map(pub), mestre: true, estats: ESTATS_CURS,
     propostesPendents: comptaPropostes_(u),
-    urlMestre: te_(u, 'Administrador') ? mestre_().getUrl() : null };
+    urlMestre: te_(u, 'Administrador') && !u.sucre ? mestre_().getUrl() : null };
 }
 
 /* ---------------- Gestió de cursos (administrador) ---------------- */

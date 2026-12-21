@@ -43,7 +43,9 @@
 
   function rols() { return (A.estat.perfil && A.estat.perfil.rols) || []; }
   /** El quadre resum d'hores només el veuen l'administrador i l'equip directiu. */
-  function veuQuadres() { var r = rols(); return r.indexOf('Administrador') >= 0 || r.indexOf('Equip directiu') >= 0; }
+  /** Administrador de sucre: pot veure i imprimir horaris (professorat només amb l'acrònim, grups i aules), però no baixar dades. */
+  function sucre() { return !!(A && A.estat.perfil && A.estat.perfil.sucre); }
+  function veuQuadres() { var r = rols(); return !sucre() && (r.indexOf('Administrador') >= 0 || r.indexOf('Equip directiu') >= 0); }
   function nomesProfessorat() { var r = rols(); return r.length === 1 && r[0] === 'Professorat'; }
   /** Veu els horaris com el professorat (el seu, el dels altres, grups i aules; sense guàrdies ni «Qui hi ha?»):
    *  tothom menys l'administrador, l'equip directiu i els caps de departament (la coordinació, també). */
@@ -254,9 +256,9 @@
       etiq = function (g) { var x = ctx.grups[g]; return g + (x && x.Nom ? ' · ' + x.Nom : ''); };
     } else {
       // El professorat també pot consultar l'horari dels companys (comença pel seu)
-      opcions = Object.keys(ctx.docents).sort(function (a, b) { return ctx.docents[a].nom.localeCompare(ctx.docents[b].nom, 'ca'); });
+      opcions = Object.keys(ctx.docents).sort(function (a, b) { return sucre() ? a.localeCompare(b, 'ca') : ctx.docents[a].nom.localeCompare(ctx.docents[b].nom, 'ca'); });
       if (!vista.acr || opcions.indexOf(vista.acr) < 0) vista.acr = propis.filter(function (a) { return opcions.indexOf(a) >= 0; })[0] || opcions[0] || null;
-      etiq = function (a) { return ctx.docents[a].nom + ' (' + a + ')'; };
+      etiq = function (a) { return sucre() ? a : ctx.docents[a].nom + ' (' + a + ')'; };
     }
     var actual = esAula ? vista.aula : esGrup ? vista.grup : vista.acr;
     function tria(v) { if (esAula) vista.aula = v; else if (esGrup) vista.grup = v; else vista.acr = v; pinta(); }
@@ -326,6 +328,7 @@
   }
 
   function nomDocent(a) {
+    if (sucre()) return a;
     var d = A.estat.directori || {};
     var docs = (window.Assignacio && A.estat.pestanyes.Professorat) ? A.estat.pestanyes.Professorat.files : [];
     var sub = A.nomSubstitut && A.nomSubstitut(a);
@@ -746,7 +749,7 @@
     var propis = (A.estat.perfil && A.estat.perfil.acronims) || [];
     if (modeProfessor() && propis.indexOf(vista.acr) < 0) {
       full.appendChild(el('div', { class: 'horari-titol' }, [el('div', {}, [
-        el('div', { class: 'cap-dep-titol' }, [el('span', { class: 'xip', text: vista.acr }), el('h2', { text: d.nom })]),
+        el('div', { class: 'cap-dep-titol' }, [el('span', { class: 'xip', text: vista.acr }), el('h2', { text: sucre() ? '' : d.nom })]),
         el('div', { class: 'horari-dep', text: d.dep || '' })])]));
       if (!amb.length) full.appendChild(el('p', { class: 'avis avis-info', text: 'Aquest docent encara no té cap sessió amb dia i hora.' }));
       else full.appendChild(graella(caixes));
@@ -764,7 +767,7 @@
     var hores = q.perTipus;
     full.appendChild(el('div', { class: 'horari-titol' }, [
       el('div', {}, [
-        el('div', { class: 'cap-dep-titol' }, [el('span', { class: 'xip', text: vista.acr }), el('h2', { text: d.nom })]),
+        el('div', { class: 'cap-dep-titol' }, [el('span', { class: 'xip', text: vista.acr }), el('h2', { text: sucre() ? '' : d.nom })]),
         el('div', { class: 'horari-dep', text: [d.dep, d.jornada ? 'jornada ' + fmt(d.jornada) : ''].filter(Boolean).join(' · ') })
       ]),
       el('div', { class: 'horari-lectives ' + estatLect }, [
@@ -1044,7 +1047,7 @@
     var curs = cfg.curs_actiu ? 'Curs ' + cfg.curs_actiu : '';
     return el('section', { class: 'quadre-full' }, [
       el('div', { class: 'qr-capcalera' }, [
-        el('div', {}, [el('span', { class: 'xip', text: d.acr }), ' ', el('strong', { text: d.nom })]),
+        el('div', {}, [el('span', { class: 'xip', text: d.acr }), ' ', el('strong', { text: sucre() ? '' : d.nom })]),
         el('div', { class: 'suau', text: [d.dep, curs, d.jornada ? 'jornada ' + fmt(d.jornada) : ''].filter(Boolean).join(' · ') })
       ]),
       el('table', { class: 'quadre-resum' }, [cap, cos]),

@@ -564,7 +564,7 @@
     subs.appendChild(el('span', { class: 'espai' }));
     var exp = el('button', { type: 'button', class: 'boto boto-secundari', text: '⇩ Exportar a Google Sheets' });
     exp.addEventListener('click', function () { exporta(ctx, dep, exp); });
-    subs.appendChild(exp);
+    if (!(A.estat.perfil && A.estat.perfil.sucre)) subs.appendChild(exp);     // l'administrador de sucre no pot baixar dades
     arrel.appendChild(subs);
     if (vista.sub === 'resum') { arrel.appendChild(pintaResum(ctx, dep)); return; }
     var herencia = panellHerencia(ctx, dep, editable, ordre, perGrup);
