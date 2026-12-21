@@ -122,22 +122,22 @@
         el('tr', {}, [el('th', { rowspan: '2', text: 'Espai  ·  pupitres  ·  nom' }),
           el('th', { colspan: '3', class: 'torn-mati titol-torn ini-torn fi-torn', text: 'Matí' }), el('th', { colspan: '3', class: 'torn-tarda titol-torn ini-torn fi-torn', text: 'Tarda' }),
           el('th', { rowspan: '2', text: 'Tot el dia' }), el('th', { rowspan: '2', text: 'Observacions' })]),
-        el('tr', {}, [el('th', { class: 'torn-mati ini-torn', text: 'Departament' }), el('th', { class: 'torn-mati', text: 'Grups' }), el('th', { class: 'torn-mati fi-torn', text: 'Ocupació' }),
-          el('th', { class: 'torn-tarda ini-torn', text: 'Departament' }), el('th', { class: 'torn-tarda', text: 'Grups' }), el('th', { class: 'torn-tarda fi-torn', text: 'Ocupació' })])]));
+        el('tr', {}, [el('th', { class: 'torn-mati ini-torn', text: 'Departament' }), el('th', { class: 'torn-mati punts', text: 'Grups' }), el('th', { class: 'torn-mati fi-torn', text: 'Ocupació' }),
+          el('th', { class: 'torn-tarda ini-torn', text: 'Departament' }), el('th', { class: 'torn-tarda punts', text: 'Grups' }), el('th', { class: 'torn-tarda fi-torn', text: 'Ocupació' })])]));
       var cos = el('tbody'), tot = { 'matí': [0, 0], tarda: [0, 0] }, tipusAnt = null;
       llista.forEach(function (x) {
         var f = x.f, e = x.e;
         if (e.Tipus !== tipusAnt) { tipusAnt = e.Tipus; cos.appendChild(el('tr', { class: 'fila-seccio' }, [el('td', { colspan: '9', text: e.Tipus || 'Altres' })])); }
         // «A003b - 33P - Aula CNC»: codi i pupitres en lletra d'amplada fixa perquè quedin alineats
         var id = String(e.ID), pup = buit(f.Pupitres) ? '' : fmt(num(f.Pupitres)) + 'P';
-        var prefix = id + (id.length <= 4 ? '  ' : ' ') + '- ' + (pup ? (pup.length < 3 ? ' ' : '') + pup + ' - ' : '      ');
+        var prefix = id + (id.length <= 4 ? ' ' : '') + '-' + (pup ? (pup.length < 3 ? ' ' : '') + pup : '───') + '-';
         var nomTd = el('td', { class: 'nom nom-esp' }, [el('span', { class: 'codi-esp', text: prefix }), el('span', { text: e.Nom || '' })]);
         var tr = el('tr', { class: editable ? 'clicable' : null }, [nomTd]);
         TORNS.forEach(function (tt) {
           var k = tt[0], o = ocupades(f, k), d = disponibles(f, k);
           tot[k][0] += o; tot[k][1] += d;
           tr.appendChild(el('td', { class: 'dep-esp ini-torn', text: f['Departament ' + k] || '' }));
-          var gtd = el('td', { class: 'grups-esp' });
+          var gtd = el('td', { class: 'grups-esp punts' });
           llegeixGrups(f['Grups ' + k]).forEach(function (g) {
             var c = xipGrup(g, k);
             if (editable) {
@@ -174,7 +174,7 @@
       var tm = tot['matí'], tta = tot.tarda;
       var c1 = cellaOcup(tm[0], tm[1]), c2 = cellaOcup(tta[0], tta[1]); c1.classList.add('fi-torn'); c2.classList.add('fi-torn');
       cos.appendChild(el('tr', { class: 'fila-total' }, [el('td', { text: 'Total (' + llista.length + ' espais)' }),
-        el('td', { class: 'ini-torn' }), el('td'), c1, el('td', { class: 'ini-torn' }), el('td'), c2, cellaOcup(tm[0] + tta[0], tm[1] + tta[1]), el('td')]));
+        el('td', { class: 'ini-torn' }), el('td', { class: 'punts' }), c1, el('td', { class: 'ini-torn' }), el('td', { class: 'punts' }), c2, cellaOcup(tm[0] + tta[0], tm[1] + tta[1]), el('td')]));
       t.appendChild(cos);
       cont.appendChild(t);
       [['Matí', tm], ['Tarda', tta], ['Tot el dia', [tm[0] + tta[0], tm[1] + tta[1]]]].forEach(function (r) {

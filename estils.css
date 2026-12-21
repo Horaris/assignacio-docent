@@ -1250,3 +1250,4 @@ p.avis-dot { color: var(--taronja); font-weight: 600; }
 .taula-esp tr.fila-total td.ini-torn, .taula-esp tr.fila-total td.fi-torn { border-bottom: 1.5px solid #8a96a8; }
 .taula-esp td.nom-esp { white-space: nowrap; }
 .taula-esp .codi-esp { font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; font-size: 12px; white-space: pre; font-weight: 600; }
+.taula-esp th.punts, .taula-esp td.punts { border-left: 1px dotted #9aa6b6 !important; border-right: 1px dotted #9aa6b6 !important; }
