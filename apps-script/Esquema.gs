@@ -220,6 +220,18 @@ var ESQUEMA = {
     { nom: 'Docents vacants', tipus: 'text' },
     { nom: 'Observacions', tipus: 'text' }
   ]},
+  // Ocupació d'espais (planificació): una fila per espai (ID = el de la pestanya Espais). Els grups s'escriuen
+  // «1ESOA:22; 1CMIE:8» (grup:hores). Les hores disponibles buides volen dir el valor per defecte (30 matí, 27 tarda).
+  'Ocupació espais': { comunes: true, cols: [
+    { nom: 'Departament matí', tipus: 'text' },
+    { nom: 'Departament tarda', tipus: 'text' },
+    { nom: 'Disponibles matí', tipus: 'num', min: 0 },
+    { nom: 'Disponibles tarda', tipus: 'num', min: 0 },
+    { nom: 'Pupitres', tipus: 'num', min: 0 },
+    { nom: 'Grups matí', tipus: 'text' },
+    { nom: 'Grups tarda', tipus: 'text' },
+    { nom: 'Observacions', tipus: 'text' }
+  ]},
   // Substitucions per baixa: el substitut fa les classes / sessions / càrrecs / tutoria del titular mentre dura.
   // "Traspassos" guarda quines cel·les es van canviar (per tornar-les al titular en tancar-la).
   'Substitucions': { comunes: true, cols: [
@@ -290,7 +302,7 @@ var ESQUEMA = {
 
 /** Ordre de les pestanyes al full. */
 var ORDRE_PESTANYES = [
-  'Configuració', 'Professorat', 'Dotacions', 'Càrrecs', 'Blocs', 'Altres sessions', 'Mòduls per grup', 'Mòduls',
+  'Configuració', 'Professorat', 'Dotacions', 'Ocupació espais', 'Càrrecs', 'Blocs', 'Altres sessions', 'Mòduls per grup', 'Mòduls',
   'Matèries ESO', 'Matèries Batxillerat', 'Franges horàries',
   'Grups', 'Cicles', 'Ensenyaments', 'Departaments', 'Reunions', 'Especialitats',
   'Espais', 'Correus', 'RAs', 'Professorat no actiu', 'Registre', 'Llistes'

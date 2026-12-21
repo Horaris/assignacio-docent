@@ -1227,3 +1227,17 @@ p.avis-dot { color: var(--taronja); font-weight: 600; }
 .taula-dot td.drop-dot { outline: 2px dashed var(--blau); outline-offset: -3px; background: var(--blau-clar); }
 .taula-dot tr.fila-laboral td { background: #eef4fb; }
 .taula-dot tr.fila-laboral td.clicable:hover { background: var(--blau-clar); }
+
+/* Tauler › Espais */
+.taula-esp th.torn-mati { background: #fff8e6; }
+.taula-esp th.torn-tarda { background: #eef4fb; }
+.taula-esp td.grups-esp { min-width: 160px; max-width: 360px; white-space: normal; }
+.taula-esp .xip-esp { font-size: 11px; padding: 0 6px; margin: 1px 2px; display: inline-block; }
+.taula-esp .xip-esp.arrossegable { cursor: grab; }
+.taula-esp td.drop-esp { outline: 2px dashed var(--blau); outline-offset: -3px; background: var(--blau-clar); }
+.taula-esp td.ocup-esp { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.taula-esp .pct-esp { font-size: 10.5px; color: var(--suau); }
+.taula-esp td.dep-esp { font-size: 12px; white-space: nowrap; }
+.taula-esp tr.fila-seccio td { background: #f2f4f7; font-weight: 700; font-size: 12px; color: var(--suau); }
+.taula-esp tr.fila-total td { font-weight: 700; border-top: 2px solid var(--vora); }
+.graella-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

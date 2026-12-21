@@ -3,7 +3,7 @@
   'use strict';
 
   var A = null;
-  var vista = { tipus: '', cerca: '' };
+  var vista = { tipus: '', cerca: '', sub: 'resum' };
   var $ = function (id) { return document.getElementById(id); };
   function el(t, a, f) { return A.el(t, a, f); }
   function taula(nom) { return A.estat.pestanyes[nom] || { columnes: [], files: [] }; }
@@ -31,6 +31,31 @@
     });
     var incoh = te('Administrador') || te('Equip directiu') ? incoherencies() : null;
 
+    // Subpestanyes: Resum assignacions · Incoherències de dades · Espais (les dues últimes, administració i equip directiu)
+    var subs = [['resum', 'Resum assignacions']];
+    if (incoh) subs.push(['incoherencies', 'Incoherències de dades (' + incoh.length + ')']);
+    if ((te('Administrador') || te('Equip directiu')) && window.EspaisOcupacio && window.EspaisOcupacio.disponible()) subs.push(['espais', 'Espais']);
+    if (!subs.some(function (s) { return s[0] === vista.sub; })) vista.sub = 'resum';
+    var barra = el('div', { class: 'subvistes' });
+    subs.forEach(function (s) {
+      var b = el('button', { type: 'button', class: 'subvista' + (vista.sub === s[0] ? ' actiu' : ''), text: s[1] });
+      b.addEventListener('click', function () { vista.sub = s[0]; pinta(); });
+      barra.appendChild(b);
+    });
+    if (subs.length > 1) arrel.appendChild(barra);
+    if (vista.sub === 'incoherencies') {
+      arrel.appendChild(el('div', { class: 'cap-dep' }, [el('div', { class: 'cap-dep-titol' }, [el('h1', { text: 'Incoherències de dades' })])]));
+      arrel.appendChild(seccioIncoherencies(incoh));
+      return;
+    }
+    if (vista.sub === 'espais') {
+      arrel.appendChild(el('div', { class: 'cap-dep' }, [el('div', { class: 'cap-dep-titol' }, [el('h1', { text: 'Espais: ocupació al matí i a la tarda' })])]));
+      var cosE = el('div');
+      arrel.appendChild(cosE);
+      window.EspaisOcupacio.pinta(cosE, pinta);
+      return;
+    }
+
     arrel.appendChild(el('div', { class: 'cap-dep' }, [
       el('div', { class: 'cap-dep-titol' }, [el('h1', { text: 'Tauler d\'estat' })]),
       el('div', { class: 'indicadors' }, [
@@ -39,7 +64,7 @@
         indicador(String(tot.noIdonis), 'assignacions no idònies', tot.noIdonis ? 'avis' : 'ok'),
         indicador(String(tot.sobrepassats), 'docents sobrepassats', tot.sobrepassats ? 'no' : 'ok'),
         indicador(tot.publicats + ' / ' + deps.length, 'departaments publicats', tot.publicats === deps.length ? 'ok' : 'avis'),
-        incoh ? indicador(String(incoh.length), 'incoherències de dades', incoh.length ? 'avis' : 'ok') : null
+        null
       ])
     ]));
 
@@ -75,7 +100,6 @@
     if (te('Coordinació') && !te('Administrador') && !te('Equip directiu'))
       arrel.appendChild(el('p', { class: 'ajuda', text: 'Clica un departament per veure\'n el detall (només lectura).' }));
 
-    if (incoh) arrel.appendChild(seccioIncoherencies(incoh));
   }
 
   function indicador(valor, text, tipus) {
@@ -163,7 +187,6 @@
     var sec = el('section', { class: 'seccio-incoherencies' });
     var tipus = {};
     llista.forEach(function (x) { tipus[x.tipus] = (tipus[x.tipus] || 0) + 1; });
-    sec.appendChild(el('h2', { text: 'Incoherències de dades (' + llista.length + ')' }));
     sec.appendChild(el('p', { class: 'ajuda', text: 'L\'app funciona igualment, però convé corregir-les. Indiquen la pestanya i la fila del full.' }));
     var xips = el('div', { class: 'filtres-tipus' });
     [''].concat(Object.keys(tipus).sort()).forEach(function (k) {

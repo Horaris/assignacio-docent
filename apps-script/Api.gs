@@ -1196,7 +1196,7 @@ function mouADotacions_(u, acr, sit, registres) {
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
 /** Versió del codi del servidor: l'app l'ensenya per saber si l'Apps Script publicat és l'últim. */
-var VERSIO_API = '2026-12-21a';
+var VERSIO_API = '2026-12-21b';
 
 var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-', 'Dotacions': 'DOT-' };
 
@@ -1261,7 +1261,7 @@ function depBloquejatPerPersona_(u, dep) { return te_(u, 'Cap de departament') &
 /** Resum de permisos per a la interfície. */
 function permisos_(u) {
   return {
-    professorat: potArea_(u, 'Professorat'), dotacions: te_(u, 'Administrador') || te_(u, 'Equip directiu'), carrecs: potArea_(u, 'Càrrecs'), blocs: potArea_(u, 'Blocs'), horaris: potHoraris_(u),
+    professorat: potArea_(u, 'Professorat'), dotacions: te_(u, 'Administrador') || te_(u, 'Equip directiu'), espais: te_(u, 'Administrador') || te_(u, 'Equip directiu'), carrecs: potArea_(u, 'Càrrecs'), blocs: potArea_(u, 'Blocs'), horaris: potHoraris_(u),
     horarisDeps: potHoraris_(u) ? horarisDeps_(u) : null,
     horarisGrups: potHoraris_(u) ? horarisGrups_(u) : [],
     tauler: te_(u, 'Administrador') || permis_(u, 'Equip directiu', 'tauler'),
@@ -1280,7 +1280,7 @@ function permisos_(u) {
 function comprovaEscriptura_(u, nom) {
   var area = areaDePestanya_(nom), possible = areesPermeses_().indexOf(area) >= 0;
   var pot = te_(u, 'Administrador') || (te_(u, 'Equip directiu') && possible && potArea_(u, area))
-    || (nom === 'Dotacions' && te_(u, 'Equip directiu') && !u.sucre);       // les dotacions les edita tot l'equip directiu
+    || ((nom === 'Dotacions' || nom === 'Ocupació espais') && te_(u, 'Equip directiu') && !u.sucre);   // les edita tot l'equip directiu
   if (!pot && te_(u, 'Equip directiu') && possible)
     throw errorPublic_('L\'administrador no t\'ha donat permís per modificar ' + nom + '.', 'bloquejat');
   if (!pot) throw errorPublic_('No tens permís per modificar la pestanya ' + nom + '.', 'permis');
@@ -1992,7 +1992,7 @@ function pestanyesVisibles_(u) {
   if (te_(u, 'Administrador')) return totes;
   if (te_(u, 'Equip directiu')) return totes.filter(function (n) { return n !== 'Registre'; });
   if (te_(u, 'Coordinació') || te_(u, 'Cap de departament'))
-    return totes.filter(function (n) { return ['Registre', 'Correus', 'Dotacions'].indexOf(n) < 0; });
+    return totes.filter(function (n) { return ['Registre', 'Correus', 'Dotacions', 'Ocupació espais'].indexOf(n) < 0; });
   // Professorat: només el que cal per als horaris (el seu, el dels companys, grups i aules) i les seves hores
   return ['Configuració', 'Departaments', 'Cicles', 'Grups', 'Mòduls', 'Matèries ESO', 'Matèries Batxillerat',
     'Franges horàries', 'Mòduls per grup', 'Espais', 'Professorat', 'Blocs', 'Càrrecs', 'Reunions', 'Altres sessions'];
@@ -2307,7 +2307,7 @@ var MEMO_ = {}, BRUTS_ = {};
 var CACHE_SEGONS = 120;
 var PESTANYES_CACHE = ['Correus', 'Professorat', 'Departaments', 'Mòduls per grup', 'Grups', 'Cicles', 'Ensenyaments', 'Espais',
   'Franges horàries', 'Mòduls', 'Càrrecs', 'Dedicacions', 'Especialitats', 'Reunions', 'Configuració', 'Blocs', 'Altres sessions',
-  'Disponibilitat', 'Substitucions', 'Dotacions', 'Matèries ESO', 'Matèries Batxillerat', 'RAs'];
+  'Disponibilitat', 'Substitucions', 'Dotacions', 'Ocupació espais', 'Matèries ESO', 'Matèries Batxillerat', 'RAs'];
 
 function marcaBruta_(ss, nom) { var k = ss.getId() + '|' + nom; BRUTS_[k] = true; delete MEMO_[k]; }
 function copiaPestanya_(r) {
