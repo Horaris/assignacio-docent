@@ -1201,7 +1201,7 @@ function mouADotacions_(u, acr, sit, registres) {
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
 /** Versió del codi del servidor: l'app l'ensenya per saber si l'Apps Script publicat és l'últim. */
-var VERSIO_API = '2026-12-21d';
+var VERSIO_API = '2026-12-21e';
 
 var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-', 'Dotacions': 'DOT-' };
 
@@ -1648,7 +1648,30 @@ function asseguraLlistesDe_(nom, valors) {
     if (LLISTES_COMPROVADES_[clau]) return;
     LLISTES_COMPROVADES_[clau] = true;
     try { asseguraLlista_(c.llista, ss); } catch (e) { /* si no es pot, ho dirà la validació del full */ }
+    try { asseguraValidacioColumna_(ss, nom, c); } catch (e) { /* idem */ }
   });
+}
+
+/** La validació de la mateixa columna (p. ex. Correus › Rol al full mestre, copiada d'un altre full) pot ser una llista
+ *  antiga o apuntar a un rang que ja no hi és: si no accepta tots els valors de LLISTES, es posa la llista de valors al dia. */
+function asseguraValidacioColumna_(ss, nom, c) {
+  var sh = ss.getSheetByName(nom);
+  if (!sh || sh.getMaxRows() < 2) return;
+  var cap = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (x) { return String(x).trim(); });
+  var k = cap.indexOf(c.nom);
+  if (k < 0) return;
+  var fi = Math.min(sh.getLastRow() + 1, sh.getMaxRows()), vals = LLISTES[c.llista] || [];
+  var regla = sh.getRange(fi, k + 1).getDataValidation() || sh.getRange(2, k + 1).getDataValidation();
+  if (!regla) return;
+  var tipus = regla.getCriteriaType(), crit = regla.getCriteriaValues(), permesos = null;
+  if (tipus === SpreadsheetApp.DataValidationCriteria.VALUE_IN_LIST) permesos = (crit[0] || []).map(String);
+  else if (tipus === SpreadsheetApp.DataValidationCriteria.VALUE_IN_RANGE) {
+    try { permesos = crit[0].getValues().map(function (r) { return String(r[0]); }); } catch (e) { permesos = []; }
+  }
+  if (permesos && vals.every(function (v) { return permesos.indexOf(v) >= 0; })) return;
+  sh.getRange(2, k + 1, sh.getMaxRows() - 1, 1).setDataValidation(
+    SpreadsheetApp.newDataValidation().requireValueInList(vals, true).setAllowInvalid(false).build());
+  SpreadsheetApp.flush();
 }
 
 function asseguraLlista_(nomLlista, llibre) {
