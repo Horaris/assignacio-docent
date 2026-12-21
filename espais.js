@@ -201,14 +201,14 @@
     function editor(x) {
       var f = x.f, e = x.e, camps = {};
       var idDl = 'dl-deps-esp', dl = el('datalist', { id: idDl });
-      files('Departaments').map(function (d) { return d.ID; }).concat(['ESO', 'BAT']).forEach(function (d) { dl.appendChild(el('option', { value: d })); });
+      files('Departaments').map(function (d) { return d.ID; }).filter(function (d) { return d !== 'FOL'; }).concat(['ESO', 'BAT']).forEach(function (d) { dl.appendChild(el('option', { value: d })); });
       function camp(etiq, k, attrs, ajuda) {
         var i = el('input', Object.assign({ type: 'text', value: buit(f[k]) ? '' : String(f[k]) }, attrs || {}));
         camps[k] = i;
         return el('label', { class: 'camp' }, [el('span', { text: etiq }), i, ajuda ? el('small', { class: 'suau', text: ajuda }) : null]);
       }
       // Departaments: se'n poden marcar diversos (taller compartit)
-      var llistaDeps = files('Departaments').map(function (d) { return d.ID; }).concat(['ESO', 'BAT']);
+      var llistaDeps = files('Departaments').map(function (d) { return d.ID; }).filter(function (d) { return d !== 'FOL'; }).concat(['ESO', 'BAT']);   // FOL no té espais propis
       function campDeps(k) {
         var actuals = String(f[k] || '').split(/\s*,\s*/).filter(Boolean), caixes = {};
         actuals.forEach(function (d) { if (llistaDeps.indexOf(d) < 0) llistaDeps.push(d); });
