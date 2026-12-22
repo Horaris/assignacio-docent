@@ -1254,3 +1254,30 @@ p.avis-dot { color: var(--taronja); font-weight: 600; }
 .taula-esp .codi-esp .id-esp { display: inline-block; min-width: 5ch; }
 .taula-esp .icona-sol { color: #f28c00; font-size: 17px; }
 .taula-esp .icona-lluna { color: #1b2f5e; font-size: 17px; }
+
+/* Espais › Grups i aules de teoria */
+.bloc-grups-esp { margin-top: 26px; }
+.titol-bloc-esp { font-size: 17px; margin: 0 0 4px; }
+.seccio-grups { border: 1.5px solid #8a96a8; border-radius: 10px; margin: 12px 0; overflow: hidden; background: #fff; }
+.cap-seccio-grups { display: grid; grid-template-columns: 1fr 190px 1fr; background: #f2f4f7; border-bottom: 1.5px solid #8a96a8; }
+.cap-seccio-grups > div { padding: 6px 10px; text-align: center; }
+.titol-torn-g { font-weight: 800; font-size: 15px; }
+.titol-seccio-g { font-weight: 700; color: var(--suau); font-size: 13px; border-left: 1px dotted #9aa6b6; border-right: 1px dotted #9aa6b6; }
+.fila-g { display: grid; grid-template-columns: 1fr 190px 1fr; border-top: 1px solid #d6dce5; }
+.fila-g:first-of-type { border-top: 0; }
+.bloc-g { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 6px 10px; min-height: 44px; }
+.mig-g { display: flex; align-items: center; justify-content: center; padding: 6px; border-left: 1px dotted #9aa6b6; border-right: 1px dotted #9aa6b6; }
+.xip-g { border: 1.5px solid; border-radius: 999px; padding: 2px 12px; font-weight: 700; font-size: 13px; font-family: ui-monospace, Menlo, Consolas, monospace; min-width: 120px; text-align: center; }
+.xip-g[draggable=true], .pastilla-aula[draggable=true] { cursor: grab; }
+.xip-g.pendent { font-style: italic; opacity: .85; }
+.pastilla-aula { border: 1.5px solid #3d5a80; border-radius: 14px; padding: 4px 14px; text-align: center; background: #eef3fa; color: #1b2f5e; min-width: 120px; }
+.pastilla-aula .codi-aula { font-weight: 800; font-size: 16px; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.pastilla-aula .hores-aula { font-size: 12px; font-variant-numeric: tabular-nums; }
+.pastilla-aula .hores-aula.sobre { color: #b3261e; font-weight: 700; }
+.pastilla-aula.buida { background: #fff; border-style: dashed; color: var(--suau); font-size: 12px; font-style: italic; }
+.fila-pendent { background: #fffaf0; }
+.aules-lliures { margin: 8px 0 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
+.aules-lliures .pastilla-aula { padding: 2px 10px; min-width: 0; }
+.aules-lliures .pastilla-aula .codi-aula { font-size: 13px; }
+.seccio-grups .drop-esp, .aules-lliures .drop-esp { outline: 2px dashed var(--blau); outline-offset: -3px; background: var(--blau-clar); }
+.icona-lluna svg { width: 1.15em; height: 1.15em; }
