@@ -345,11 +345,13 @@
           ['teoria', 'altres'].forEach(function (k) { o[k].forEach(function (r) { var p = partsGrup(r.x.f, r.torn, r.g); tot[k][r.torn] += p.sol + p.comp; }); });
         });
         var sol = function () { return el('span', { class: 'icona-sol', text: '☀\uFE0E' }); };
-        var sumes = function (k, nom, cls) {
-          return el('span', { class: 'suma-seccio ' + cls }, [nom + ': ', sol(), ' ' + dos(tot[k]['matí']) + ' ', llunaEl(), ' ' + dos(tot[k].tarda)]);
+        var sumes = function (k, cls) {
+          return el('td', { colspan: '2', class: 'suma-seccio ' + cls }, [sol(), ' ' + dos(tot[k]['matí']) + '  ', llunaEl(), ' ' + dos(tot[k].tarda)]);
         };
-        var cap = el('tr', { class: 'fila-seccio plegable-l' + (ob ? ' obert' : '') }, [el('td', { colspan: '7' }, [el('span', { class: 'fletxa', text: ob ? '▾' : '▸' }),
-          ' ' + sec[1] + ' · ' + l.length + (l.length === 1 ? ' grup' : ' grups') + ' · ', sumes('teoria', 'Aules de teoria', 's-teoria'), ' · ', sumes('altres', 'Tallers i laboratoris', 's-taller')])]);
+        var cap = el('tr', { class: 'fila-seccio plegable-l' + (ob ? ' obert' : '') }, [
+          el('td', { colspan: '2', class: 'nom-seccio' }, [el('span', { class: 'fletxa', text: ob ? '▾' : '▸' }), ' ' + sec[1] + ' · ' + l.length + (l.length === 1 ? ' grup' : ' grups')]),
+          sumes('teoria', 's-teoria'), sumes('altres', 's-taller'),
+          el('td', { class: 'hores-llistat total', text: dos(tot.teoria['matí'] + tot.teoria.tarda + tot.altres['matí'] + tot.altres.tarda) })]);
         cap.addEventListener('click', function () { obert[clau] = !ob; pintaLlistat(); });
         cos.appendChild(cap);
         if (!ob) return;
