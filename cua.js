@@ -74,26 +74,38 @@
       errors.push({ accio: item.accio, missatge: 'depenia d\'un element nou que no s\'ha pogut crear' });
       pintaChip(); seguent(); return;
     }
-    (A.estat.dadesFresques || Promise.resolve()).then(function () { return A.apiDirecta(item.accio, params); }).then(function (resp) {
+    var fresques = A.estat.dadesFresques || Promise.resolve();
+    // Si la càrrega de dades o el servidor no responen, no ens quedem penjats: al cap d'una estona es torna a provar
+    var limit = function (p, ms, motiu) {
+      return Promise.race([p, new Promise(function (ok, ko) { setTimeout(function () { var e = new Error(motiu); e.xarxa = true; e.temps = true; ko(e); }, ms); })]);
+    };
+    limit(fresques.catch(function () {}), 30000, 'La càrrega de dades triga massa').catch(function () {})
+      .then(function () { return limit(A.apiDirecta(item.accio, params), 90000, 'El servidor no respon'); }).then(function (resp) {
       reintents = 0;
-      apuntaIds(item, resp);
-      cua.shift(); enMarxa = false; pintaChip();
+      try { apuntaIds(item, resp); } catch (e) { /* els IDs es corregiran en recarregar */ }
+      cua.shift(); enMarxa = false;
+      try { pintaChip(); } catch (e) { /* res */ }
       if (item.resol) { try { item.resol(resp); } catch (e) { /* la pantalla ja es repintarà */ } }
       seguent();
     }).catch(function (err) {
       enMarxa = false;
-      if (err && err.xarxa && reintents < 6) {             // sense connexió: es torna a provar al cap d'una estona
+      err = err || new Error('Error desconegut');
+      // Una fila nova no es torna a enviar per temps (es podria crear dues vegades); la resta de canvis sí (escriuen el mateix valor)
+      if (err.xarxa && reintents < 6 && !(err.temps && item.accio === 'afegeix')) {             // sense connexió: es torna a provar al cap d'una estona
         reintents++;
-        pintaChip('Sense connexió: es tornarà a provar…');
+        pintaChip(err.temps ? 'El servidor triga: es tornarà a provar…' : 'Sense connexió: es tornarà a provar…');
         setTimeout(seguent, 3000 * reintents);
         return;
       }
-      if (A.errorSessio(err)) return;                       // sessió caducada: cal tornar a entrar
+      var sessio = false;
+      try { sessio = A.errorSessio(err); } catch (e) { sessio = false; }
+      if (sessio) return;                                   // sessió caducada: cal tornar a entrar
       cua.shift();
       if (item.falla) { try { item.falla(err); } catch (e) { /* res */ } }
       errors.push({ accio: item.accio, missatge: err && err.message || String(err) });
-      A.toast('No s\'ha pogut desar (' + (NOMS[item.accio] || item.accio) + '): ' + (err && err.message || err), 'error');
-      pintaChip(); seguent();
+      try { A.toast('No s\'ha pogut desar (' + (NOMS[item.accio] || item.accio) + '): ' + (err && err.message || err), 'error'); } catch (e) { /* res */ }
+      try { pintaChip(); } catch (e) { /* res */ }
+      seguent();
     });
   }
 
