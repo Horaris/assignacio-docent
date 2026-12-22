@@ -1281,3 +1281,4 @@ p.avis-dot { color: var(--taronja); font-weight: 600; }
 .aules-lliures .pastilla-aula .codi-aula { font-size: 13px; }
 .seccio-grups .drop-esp, .aules-lliures .drop-esp { outline: 2px dashed var(--blau); outline-offset: -3px; background: var(--blau-clar); }
 .icona-lluna svg { width: 1.15em; height: 1.15em; }
+.xip-g.torn-erroni { outline: 2px solid #e0a100; cursor: not-allowed; }

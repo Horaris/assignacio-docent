@@ -13,6 +13,13 @@
   var LLUNA_SVG = '<svg viewBox="0 0 24 24" width="1em" height="1em" style="vertical-align:-0.15em"><path fill="#1b2f5e" d="M14.5 2.5a9.5 9.5 0 1 0 7 15.9A8 8 0 0 1 14.5 2.5z"/></svg>';
 
   function el(t, a, f) { return A.el(t, a, f); }
+  /** Torn oficial del grup segons la pestanya Grups ('matí' / 'tarda'; null si no es coneix). */
+  function tornGrup(g) {
+    var f = files('Grups').filter(function (x) { return String(x.ID) === String(g); })[0];
+    if (!f || !f.Torn) return null;
+    return /tarda/i.test(String(f.Torn)) ? 'tarda' : 'matí';
+  }
+  function tornOk(g, torn) { var t = tornGrup(g); return !t || t === torn; }
   function llunaEl() { var s = A.el('span', { class: 'icona-lluna' }); s.innerHTML = LLUNA_SVG; return s; }
   function files(nom) { return ((A.estat.pestanyes[nom] || {}).files || []).filter(function (f) { return f.Actiu !== false; }); }
   function num(x) { var n = Number(String(x == null ? '' : x).replace(',', '.')); return isNaN(n) ? 0 : n; }
@@ -157,7 +164,7 @@
           });
           if (editable) {
             gtd.addEventListener('dragover', function (ev) {
-              if (!arrossega || arrossega.torn !== k || arrossega.id === e.ID) return;
+              if (!arrossega || arrossega.torn !== k || arrossega.id === e.ID || !tornOk(arrossega.g, k)) return;
               ev.preventDefault(); ev.dataTransfer.dropEffect = 'move'; gtd.classList.add('drop-esp');
             });
             gtd.addEventListener('dragleave', function () { gtd.classList.remove('drop-esp'); });
@@ -207,7 +214,7 @@
 
       cont2.appendChild(el('h2', { class: 'titol-bloc-esp', text: 'Grups i aules de teoria' }));
       cont2.appendChild(el('p', { class: 'ajuda', text: editable
-        ? 'Arrossega un grup a una altra aula del mateix torn. Arrossega una aula a sobre d\'una altra per intercanviar-les, o a un grup pendent per assignar-l\'hi. Només és planificació.'
+        ? 'Arrossega un grup a una altra aula del seu torn (per canviar-lo de torn, fes-ho a la pestanya Grups). Arrossega una aula a sobre d\'una altra per intercanviar-les, o a un grup pendent per assignar-l\'hi. Només és planificació.'
         : 'Només lectura.' }));
 
       var assignats = {};                                   // grup → true si té alguna aula de teoria
@@ -252,6 +259,7 @@
       function xipG(g, x, torn) {
         var c = A.color(g.g), s = el('div', { class: 'xip-g', text: g.g + ':' + dos(g.h), title: g.g + ': ' + fmt(g.h) + ' h a ' + (x ? x.e.ID : '') + ' (' + torn + ')' });
         s.style.background = c.fons; s.style.color = c.text; s.style.borderColor = c.vora;
+        if (!tornOk(g.g, torn)) { s.classList.add('torn-erroni'); s.textContent = '⚠ ' + s.textContent; s.title = g.g + ' és un grup de ' + tornGrup(g.g) + ' però és a la columna de ' + torn + '. Canvia-ho a la pestanya Grups o a la taula de dalt.'; return s; }
         if (editable) {
           s.draggable = true;
           s.addEventListener('dragstart', function (ev) { arrG = { tipus: 'grup', g: g.g, h: g.h, torn: torn, de: x ? x.e.ID : null }; ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', g.g); ev.stopPropagation(); });
@@ -271,7 +279,7 @@
           p.draggable = true;
           p.addEventListener('dragstart', function (ev) { arrG = { tipus: 'aula', id: x.e.ID, sec: sec, torn: tornLliure || null }; ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', x.e.ID); });
           p.addEventListener('dragend', netejaDrop);
-          zona(p, function (m) { return m.tipus === 'grup' ? m.de !== x.e.ID : m.id !== x.e.ID; }, function (m) {
+          zona(p, function (m) { return m.tipus === 'grup' ? (m.de !== x.e.ID && tornOk(m.g, m.torn) && (!tornLliure || tornLliure === m.torn)) : (m.id !== x.e.ID && (!m.torn || !tornLliure || m.torn === tornLliure)); }, function (m) {
             if (m.tipus === 'grup') return assignaGrup(m, x, m.torn);
             intercanvia(m, x, sec, tornLliure);
           });
@@ -284,8 +292,8 @@
         r.m.forEach(function (g) { esq.appendChild(xipG(g, r.x, 'matí')); });
         r.t.forEach(function (g) { dre.appendChild(xipG(g, r.x, 'tarda')); });
         if (editable) {
-          zona(esq, function (m) { return m.tipus === 'grup' && m.torn === 'matí' && m.de !== r.x.e.ID; }, function (m) { assignaGrup(m, r.x, 'matí'); });
-          zona(dre, function (m) { return m.tipus === 'grup' && m.torn === 'tarda' && m.de !== r.x.e.ID; }, function (m) { assignaGrup(m, r.x, 'tarda'); });
+          zona(esq, function (m) { return m.tipus === 'grup' && m.torn === 'matí' && tornOk(m.g, 'matí') && m.de !== r.x.e.ID; }, function (m) { assignaGrup(m, r.x, 'matí'); });
+          zona(dre, function (m) { return m.tipus === 'grup' && m.torn === 'tarda' && tornOk(m.g, 'tarda') && m.de !== r.x.e.ID; }, function (m) { assignaGrup(m, r.x, 'tarda'); });
         }
         return el('div', { class: 'fila-g' }, [esq, el('div', { class: 'mig-g' }, [pastillaAula(r.x, sec)]), dre]);
       }
@@ -294,7 +302,7 @@
         var torn = tornDe(g), xg = xipG({ g: g, h: 0 }, null, torn);
         xg.textContent = g; xg.classList.add('pendent');
         var buida = el('div', { class: 'pastilla-aula buida', text: 'Pendent d\'assignar aula' });
-        if (editable) zona(buida, function (m) { return m.tipus === 'aula'; }, function (m) {
+        if (editable) zona(buida, function (m) { return m.tipus === 'aula' && (!m.torn || m.torn === torn); }, function (m) {
           var x = aules.filter(function (a) { return String(a.e.ID) === String(m.id); })[0];
           if (x) assignaGrup({ tipus: 'grup', g: g, h: 0, torn: torn, de: null }, x, torn);
         });
