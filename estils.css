@@ -1309,3 +1309,8 @@ p.avis-dot { color: var(--taronja); font-weight: 600; }
 .taula-plantes .pastilla-aula { display: flex; align-items: center; gap: 6px; padding: 1px 8px; min-width: 0; width: 100%; border-radius: 8px; color: #1b2f5e; }
 .taula-plantes .pastilla-aula .codi-aula { font-size: 13px; min-width: 5ch; text-align: left; }
 .taula-plantes .pastilla-aula .hores-aula { font-size: 11px; white-space: nowrap; }
+
+/* Espais: finestra amb l'horari de l'aula */
+.modal.modal-horari-aula { width: min(1100px, 96vw); max-width: none; max-height: 92vh; overflow: auto; }
+.modal-horari-aula .plan-aula { font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 6px 10px; background: #f6f8fb; border-radius: 8px; margin-bottom: 8px; }
+.taula-plantes .pastilla-aula { cursor: pointer; }

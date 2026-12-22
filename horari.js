@@ -1266,6 +1266,8 @@
       return ((A.estat.perfil && A.estat.perfil.acronims) || []).length > 0;
     },
     pinta: pinta,
+    /** Pinta l'horari real d'una aula dins d'un node (p. ex. una finestra emergent del Tauler). */
+    pintaAula: function (arrel, aula) { A = window.App; pintaAula(arrel, window.Assignacio.context(), aula); },
     _quadre: { sessions: function (ctx, acr) { return sessions(ctx, acr); }, fila: function (s, ctx, acr) { return filaQuadre(s, ctx, acr); } },
     /** Obre l'editor d'un docent, grup o aula (navegació des de l'editor). */
     obreEdicio: function (tipus, element) {

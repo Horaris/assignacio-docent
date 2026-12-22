@@ -305,6 +305,7 @@
           el('span', { class: 'codi-aula', text: x.e.ID }),
           el('span', { class: 'hores-aula' + (ocupades(x.f, 'matí') > disponibles(x.f, 'matí') ? ' sobre' : '') }, [sol(), dos(ocupades(x.f, 'matí')) + '/' + dos(disponibles(x.f, 'matí'))]),
           el('span', { class: 'hores-aula' + (ocupades(x.f, 'tarda') > disponibles(x.f, 'tarda') ? ' sobre' : '') }, [llunaEl(), dos(ocupades(x.f, 'tarda')) + '/' + dos(disponibles(x.f, 'tarda'))])]);
+        p.addEventListener('click', function () { finestraAula(x); });
         if (editable) {
           p.draggable = true;
           p.addEventListener('dragstart', function (ev) { arrG = { tipus: 'aula', id: x.e.ID }; ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', x.e.ID); });
@@ -314,6 +315,28 @@
           });
         }
         return p;
+      }
+
+      /** Finestra emergent amb l'horari real de l'espai (Blocs) i, a dalt, la planificació d'aquí. */
+      function finestraAula(x) {
+        var fons = el('div', { class: 'modal-fons' }), tanca = el('button', { type: 'button', class: 'boto boto-secundari', text: 'Tanca' });
+        var cos = el('div', { class: 'finestra-horari-aula' });
+        var plan = el('div', { class: 'plan-aula' }, [el('strong', { text: 'Planificació (aquesta taula): ' })]);
+        TORNS.forEach(function (t) {
+          var l = llegeixGrups(x.f['Grups ' + t[0]]);
+          plan.appendChild(el('span', { class: 'torn-plan' }, [t[0] === 'matí' ? sol() : llunaEl(), ' ' + dos(ocupades(x.f, t[0])) + '/' + dos(disponibles(x.f, t[0])) + ': ',
+            l.length ? l.map(function (g) { return g.g + ' ' + fmt(g.h) + 'h'; }).join(', ') : '—']));
+        });
+        function surt() { if (fons.parentNode) fons.parentNode.removeChild(fons); document.removeEventListener('keydown', esc); }
+        function esc(ev) { if (ev.key === 'Escape') surt(); }
+        tanca.addEventListener('click', surt);
+        fons.addEventListener('click', function (ev) { if (ev.target === fons) surt(); });
+        document.addEventListener('keydown', esc);
+        fons.appendChild(el('div', { class: 'modal modal-horari-aula' }, [plan, cos, el('div', { class: 'accions' }, [el('span', { class: 'espai' }), tanca])]));
+        document.body.appendChild(fons);
+        if (window.Horari && window.Horari.pintaAula && window.Assignacio && A.estat.pestanyes.Blocs) {
+          try { window.Horari.pintaAula(cos, x.e.ID); } catch (e) { cos.appendChild(el('p', { class: 'avis', text: 'No s\'ha pogut pintar l\'horari: ' + (e.message || e) })); }
+        } else cos.appendChild(el('p', { class: 'avis avis-info', text: 'L\'horari encara no està disponible.' }));
       }
 
       function filaEspai(x) {
