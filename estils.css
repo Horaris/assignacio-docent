@@ -1343,3 +1343,6 @@ p.avis-dot { color: var(--taronja); font-weight: 600; }
 .taula-llistat-esp tr.plegable-l td { cursor: pointer; user-select: none; }
 .taula-llistat-esp tr.plegable-l:hover td { background: #dde3ee; }
 .taula-llistat-esp .fletxa { display: inline-block; width: 1.1em; color: var(--suau); }
+.taula-llistat-esp .suma-seccio { font-weight: 600; font-variant-numeric: tabular-nums; padding: 0 6px; border-radius: 5px; white-space: nowrap; }
+.taula-llistat-esp .suma-seccio.s-teoria { background: #fde2a4; }
+.taula-llistat-esp .suma-seccio.s-taller { background: #d4ebfb; }
