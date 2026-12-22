@@ -19,6 +19,7 @@
     if (!f || !f.Torn) return null;
     return /tarda/i.test(String(f.Torn)) ? 'tarda' : 'matí';
   }
+  function grupsActius() { return files('Grups').filter(function (g) { return g.Actiu !== false && String(g.Actiu).toUpperCase() !== 'FALSE'; }); }
   function tornOk(g, torn) { var t = tornGrup(g); return !t || t === torn; }
   var obert = {};                                     // seccions desplegades (en obrir la pàgina, tot plegat)
   var COL_TIPUS = { 'Aula de teoria': '#fde2a4', 'Taller': '#d4ebfb', 'Laboratori': '#d9f1d6', 'Altres': '#ececec' };
@@ -333,11 +334,16 @@
       taula.appendChild(el('thead', {}, [el('tr', {}, [el('th', { text: 'Grup' }), el('th', { text: 'Torn' }),
         el('th', { colspan: '2', class: 't-teoria-cap', text: 'Aules de teoria' }), el('th', { colspan: '2', class: 't-taller-cap', text: 'Tallers i laboratoris' }), el('th', { text: 'Total' })])]));
       var cos = el('tbody');
-      var grups = files('Grups').slice();
+      var grups = grupsActius();
       SECCIONS.forEach(function (sec) {
         var l = grups.filter(function (g) { return seccioDe(g) === sec[0]; }).sort(function (a, b) { return ordre(a.ID, b.ID); });
         if (!l.length) return;
-        cos.appendChild(el('tr', { class: 'fila-seccio' }, [el('td', { colspan: '7', text: sec[1] + ' · ' + l.length + (l.length === 1 ? ' grup' : ' grups') })]));
+        var clau = 'l:' + sec[0], ob = !!obert[clau];
+        var cap = el('tr', { class: 'fila-seccio plegable-l' + (ob ? ' obert' : '') }, [el('td', { colspan: '7' }, [el('span', { class: 'fletxa', text: ob ? '▾' : '▸' }),
+          ' ' + sec[1] + ' · ' + l.length + (l.length === 1 ? ' grup' : ' grups')])]);
+        cap.addEventListener('click', function () { obert[clau] = !ob; pintaLlistat(); });
+        cos.appendChild(cap);
+        if (!ob) return;
         l.forEach(function (g) {
           var id = String(g.ID), o = per[id] || { teoria: [], altres: [] }, c = A.color(id);
           var xg = el('span', { class: 'xip-g', text: id }); xg.style.background = c.fons; xg.style.color = c.text; xg.style.borderColor = c.vora;
@@ -352,6 +358,12 @@
         });
       });
       taula.appendChild(cos);
+      var eines = el('div', { class: 'eines-plantes' }, [
+        el('button', { type: 'button', class: 'boto boto-secundari petit', text: '▾ Desplega-ho tot' }),
+        el('button', { type: 'button', class: 'boto boto-secundari petit', text: '▸ Plega-ho tot' })]);
+      eines.children[0].addEventListener('click', function () { SECCIONS.forEach(function (x) { obert['l:' + x[0]] = true; }); pintaLlistat(); });
+      eines.children[1].addEventListener('click', function () { SECCIONS.forEach(function (x) { obert['l:' + x[0]] = false; }); pintaLlistat(); });
+      cont3.appendChild(eines);
       cont3.appendChild(el('p', { class: 'ajuda', text: 'Hores de cada grup a cada espai, segons la planificació de les taules d\'aquí dalt. Entre parèntesis, hores compartides amb un altre grup al mateix espai i hora. Les aules de teoria amb doble ús compten com a aula de teoria. Els grups sense cap aula de teoria surten amb fons ataronjat.' }));
       cont3.appendChild(taula);
     }
@@ -374,7 +386,7 @@
       // Grups sense cap aula de teoria
       var teGrup = {};
       totes.forEach(function (x) { if (esTeoria(x.e)) TORNS.forEach(function (t) { llegeixGrups(x.f['Grups ' + t[0]]).forEach(function (g) { teGrup[g.g] = true; }); }); });
-      var pendents = files('Grups').map(function (g) { return String(g.ID); }).filter(function (g) { return !teGrup[g]; })
+      var pendents = grupsActius().map(function (g) { return String(g.ID); }).filter(function (g) { return !teGrup[g]; })
         .sort(function (a, b) { return a.localeCompare(b, 'ca', { numeric: true }); });
 
       var eines = el('div', { class: 'eines-plantes' }, [

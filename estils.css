@@ -1334,3 +1334,12 @@ p.avis-dot { color: var(--taronja); font-weight: 600; }
 .taula-llistat-esp .esp-llistat { line-height: 22px; }
 .xip-llistat { display: inline-block; border: 1px solid #b8c2d0; border-radius: 6px; padding: 0 6px; margin: 1px 4px 1px 0; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; white-space: nowrap; }
 .taula-llistat-esp tr.sense-teoria td { background: #fff4e2; }
+.taula-llistat-esp { width: auto; }
+.taula-llistat-esp td, .taula-llistat-esp th { padding: 2px 5px; }
+.taula-llistat-esp .hores-llistat { width: auto; padding-right: 2px; }
+.taula-llistat-esp .torn-llistat { width: auto; }
+.taula-llistat-esp .esp-llistat { white-space: nowrap; }
+.xip-llistat { margin: 1px 2px 1px 0; padding: 0 4px; }
+.taula-llistat-esp tr.plegable-l td { cursor: pointer; user-select: none; }
+.taula-llistat-esp tr.plegable-l:hover td { background: #dde3ee; }
+.taula-llistat-esp .fletxa { display: inline-block; width: 1.1em; color: var(--suau); }
