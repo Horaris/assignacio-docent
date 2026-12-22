@@ -28,8 +28,10 @@
 
   var estat = {
     token: null, perfil: null, pestanyes: {}, esquema: {}, llistes: {}, potEditar: false, rolsProtegits: [],
-    actual: null, plegats: {}, inactius: false, editant: null, opcions: {},
+    actual: (function () { try { return sessionStorage.getItem('gho_pestanya') || null; } catch (e) { return null; } })(), plegats: {}, inactius: false, editant: null, opcions: {},
     curs: (function () { try { return localStorage.getItem('gho_curs') || null; } catch (e) { return null; } })(), cursos: null,
+    // En refrescar (F5) es torna a la mateixa pestanya i a la mateixa pestanya del full
+    mode: (function () { try { return sessionStorage.getItem('gho_mode') || null; } catch (e) { return null; } })(),
     suplanta: sessionStorage.getItem('assignacio_suplanta') || null, presencia: []
   };
 
@@ -787,6 +789,7 @@
 
   function canviaMode(mode) {
     estat.mode = mode;
+    try { if (mode && mode !== 'buit') sessionStorage.setItem('gho_mode', mode); } catch (e) { /* res */ }
     Array.prototype.forEach.call(document.querySelectorAll('.vista'), function (v) { v.hidden = v.id !== 'vista-' + mode; });
     Array.prototype.forEach.call(document.querySelectorAll('.mode'), function (b) {
       b.classList.toggle('actiu', b.getAttribute('data-mode') === mode);
@@ -822,6 +825,7 @@
     }
     var canvi = estat.actual !== nom;
     estat.actual = nom;
+    try { sessionStorage.setItem('gho_pestanya', nom); } catch (e) { /* res */ }
     Array.prototype.forEach.call(document.querySelectorAll('.pestanya'), function (t) {
       t.classList.toggle('activa', t.getAttribute('data-pestanya') === nom);
     });

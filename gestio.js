@@ -8,6 +8,10 @@
     carr: { cerca: '', nomesIncidencies: false, nomesSenseDocent: false, plegats: {} },
     modal: null
   };
+  // Es recorda la vista en refrescar la pàgina (F5)
+  var MEM = 'gho_vista_gestio';
+  try { var mem = JSON.parse(sessionStorage.getItem(MEM) || 'null'); if (mem) vista.prof.sub = mem.sub || vista.prof.sub; } catch (e) { /* res */ }
+  function recorda() { try { sessionStorage.setItem(MEM, JSON.stringify({ sub: vista.prof.sub })); } catch (e) { /* res */ } }
   var $ = function (id) { return document.getElementById(id); };
   var CONTROL = ['ID', 'Actiu', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 
@@ -1242,6 +1246,7 @@
 
   /* ================= Interfície pública ================= */
   function pinta(mode) {
+    setTimeout(recorda, 0);
     A = window.App;
     if (mode === 'professorat') pintaProfessorat();
     else if (mode === 'carrecs') pintaCarrecs();

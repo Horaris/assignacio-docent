@@ -4,6 +4,10 @@
 
   var A = null;                                   // window.App (app.js)
   var vista = { dep: null, plegats: {}, editor: null, nomesProblemes: false, mostraAltres: true, sub: 'assignacio' };
+  // Es recorda la vista en refrescar la pàgina (F5)
+  var MEM = 'gho_vista_assignacio';
+  try { var mem = JSON.parse(sessionStorage.getItem(MEM) || 'null'); if (mem) { vista.dep = mem.dep || null; vista.sub = mem.sub || vista.sub; } } catch (e) { /* res */ }
+  function recorda() { try { sessionStorage.setItem(MEM, JSON.stringify({ dep: vista.dep, sub: vista.sub })); } catch (e) { /* res */ } }
   var $ = function (id) { return document.getElementById(id); };
 
   /* ================= Dades ================= */
@@ -502,6 +506,7 @@
   }
 
   function pinta() {
+    setTimeout(recorda, 0);
     A = window.App;
     var arrel = $('vista-assignacio');
     if (!arrel) return;

@@ -4,6 +4,10 @@
 
   var A = null;
   var vista = { acr: null };
+  // Es recorda la vista en refrescar la pàgina (F5)
+  var MEM = 'gho_vista_horari';
+  try { var mem = JSON.parse(sessionStorage.getItem(MEM) || 'null'); if (mem) Object.assign(vista, mem); } catch (e) { /* res */ }
+  function recorda() { try { sessionStorage.setItem(MEM, JSON.stringify({ tipus: vista.tipus, acr: vista.acr, grup: vista.grup, aula: vista.aula })); } catch (e) { /* res */ } }
   var $ = function (id) { return document.getElementById(id); };
   function el(t, a, f) { return A.el(t, a, f); }
   function files(nom) { var t = A.estat.pestanyes[nom]; return t ? t.files.filter(function (f) { return f.Actiu !== false; }) : []; }
@@ -206,6 +210,7 @@
 
   /* ================= Pintat ================= */
   function pinta() {
+    setTimeout(recorda, 0);
     A = window.App;
     var arrel = $('vista-horari');
     arrel.innerHTML = '';

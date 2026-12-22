@@ -4,6 +4,10 @@
 
   var A = null;
   var vista = { tipus: '', cerca: '', sub: 'resum' };
+  // Es recorda la vista en refrescar la pàgina (F5)
+  var MEM = 'gho_vista_tauler';
+  try { var mem = JSON.parse(sessionStorage.getItem(MEM) || 'null'); if (mem) vista.sub = mem.sub || vista.sub; } catch (e) { /* res */ }
+  function recorda() { try { sessionStorage.setItem(MEM, JSON.stringify({ sub: vista.sub })); } catch (e) { /* res */ } }
   var $ = function (id) { return document.getElementById(id); };
   function el(t, a, f) { return A.el(t, a, f); }
   function taula(nom) { return A.estat.pestanyes[nom] || { columnes: [], files: [] }; }
@@ -19,6 +23,7 @@
   }
 
   function pinta() {
+    setTimeout(recorda, 0);
     A = window.App;
     var arrel = $('vista-tauler');
     arrel.innerHTML = '';
