@@ -1267,6 +1267,8 @@
     },
     pinta: pinta,
     /** Pinta l'horari real d'una aula dins d'un node (p. ex. una finestra emergent del Tauler). */
+    /** Sessions reals (Blocs i altres sessions) que fan servir un espai. */
+    sessionsAula: function (aula) { A = window.App; return sessionsAula(window.Assignacio.context(), aula); },
     pintaAula: function (arrel, aula) { A = window.App; pintaAula(arrel, window.Assignacio.context(), aula); },
     _quadre: { sessions: function (ctx, acr) { return sessions(ctx, acr); }, fila: function (s, ctx, acr) { return filaQuadre(s, ctx, acr); } },
     /** Obre l'editor d'un docent, grup o aula (navegació des de l'editor). */

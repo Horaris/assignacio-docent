@@ -56,7 +56,64 @@
       .map(function (x) { return x.g + ':' + fmt(x.h).replace(',', '.'); }).join('; ');
   }
   function disponibles(f, t) { var v = f['Disponibles ' + t]; return buit(v) ? DEF[t] : num(v); }
-  function ocupades(f, t) { return llegeixGrups(f['Grups ' + t]).reduce(function (s, x) { return s + x.h; }, 0); }
+  /* Hores compartides: estones en què, a l'horari real, dos o més grups diferents són alhora al mateix espai.
+   * Compten una sola vegada a l'ocupació de l'espai. COMP[espai][torn] = { sh: {grup: hores compartides}, unio: hores } */
+  var COMP = {};
+  function compDe(f, t) { return (COMP[String(f.ID)] || {})[t] || null; }
+  function partsGrup(f, t, g) {                        // {sol, comp} d'un grup a l'espai f
+    var c = compDe(f, t), sh = c && c.sh[g.g] ? Math.min(c.sh[g.g], g.h) : 0;
+    return { sol: Math.max(0, g.h - sh), comp: sh };
+  }
+  function ocupades(f, t) {
+    var l = llegeixGrups(f['Grups ' + t]), base = l.reduce(function (s, x) { return s + x.h; }, 0), c = compDe(f, t);
+    if (!c) return base;
+    var sumSh = l.reduce(function (s, x) { return s + partsGrup(f, t, x).comp; }, 0);
+    return base - sumSh + Math.min(c.unio, sumSh);
+  }
+  function hores(min) { return Math.round(min / 55); }           // sessions de 55 min → hores lectives
+  function mesura(iv) {                                 // minuts coberts per una llista d'intervals [ini, fi]
+    iv = iv.slice().sort(function (a, b) { return a[0] - b[0]; });
+    var tot = 0, c = null;
+    iv.forEach(function (x) { if (c && x[0] <= c[1]) c[1] = Math.max(c[1], x[1]); else { if (c) tot += c[1] - c[0]; c = x.slice(); } });
+    return c ? tot + c[1] - c[0] : tot;
+  }
+  function intersec(a, b) {
+    var out = [];
+    a.forEach(function (x) { b.forEach(function (y) { var i = Math.max(x[0], y[0]), j = Math.min(x[1], y[1]); if (j > i) out.push([i, j]); }); });
+    return out;
+  }
+  /** Calcula COMP a partir de l'horari real, només entre els grups que la planificació posa a cada espai i torn. */
+  function calculaCompartides(totes) {
+    COMP = {};
+    if (!window.Horari || !window.Horari.sessionsAula || !window.Assignacio || !A.estat.pestanyes.Blocs) return;
+    totes.forEach(function (x) {
+      var id = String(x.e.ID), ses = null;
+      TORNS.forEach(function (t) {
+        var l = llegeixGrups(x.f['Grups ' + t[0]]);
+        if (l.length < 2) return;
+        if (!ses) { try { ses = window.Horari.sessionsAula(id); } catch (e) { ses = []; } }
+        var noms = l.map(function (g) { return g.g; }), perDia = {};
+        ses.forEach(function (s) {
+          if (noms.indexOf(s.aulaGrup) < 0 || s.ini == null || s.fi == null || !(s.fi > s.ini)) return;
+          ((perDia[s.dia] = perDia[s.dia] || {})[s.aulaGrup] = perDia[s.dia][s.aulaGrup] || []).push([s.ini, s.fi]);
+        });
+        var sh = {}, unio = 0, hi = false;
+        Object.keys(perDia).forEach(function (dia) {
+          var gs = Object.keys(perDia[dia]), totsComp = [];
+          gs.forEach(function (g) {
+            var altres = [];
+            gs.forEach(function (h) { if (h !== g) altres = altres.concat(perDia[dia][h]); });
+            var ii = intersec(perDia[dia][g], altres);
+            if (ii.length) { sh[g] = (sh[g] || 0) + mesura(ii); totsComp = totsComp.concat(ii); hi = true; }
+          });
+          unio += mesura(totsComp);
+        });
+        if (!hi) return;
+        Object.keys(sh).forEach(function (g) { sh[g] = hores(sh[g]); });
+        (COMP[id] = COMP[id] || {})[t[0]] = { sh: sh, unio: hores(unio) };
+      });
+    });
+  }
   function pct(o, d) { return d ? Math.round(o / d * 100) : (o ? 100 : 0); }
 
   /** Una fila per espai assignable (o amb planificació); els que no tenen fila es creen en desar. */
@@ -91,8 +148,11 @@
     }, function (e) { if (!A.errorSessio(e)) A.toast(e && e.message ? e.message : String(e), 'error'); repinta(); });
   }
 
-  function xipGrup(x, t) {
-    var c = A.color(x.g), s = el('span', { class: 'xip xip-esp', text: x.g + '-' + fmt(x.h) + 'h', title: x.g + ': ' + fmt(x.h) + ' h a la ' + t });
+  function xipGrup(x, t, f) {
+    var p = f ? partsGrup(f, t, x) : { sol: x.h, comp: 0 };
+    var txt = !p.comp ? fmt(x.h) + 'h' : (p.sol ? fmt(p.sol) + 'h+(' + fmt(p.comp) + 'h)' : '(' + fmt(p.comp) + 'h)');
+    var c = A.color(x.g), s = el('span', { class: 'xip xip-esp', text: x.g + '-' + txt,
+      title: x.g + ': ' + fmt(x.h) + ' h a la ' + t + (p.comp ? ' · ' + fmt(p.comp) + ' h compartides amb un altre grup (compten una sola vegada)' : '') });
     s.style.background = c.fons; s.style.color = c.text; s.style.borderColor = c.vora;
     return s;
   }
@@ -112,6 +172,7 @@
       return;
     }
     var editable = pot(), totes = filesEspais();
+    calculaCompartides(totes);
     var deps = {};
     totes.forEach(function (x) { TORNS.forEach(function (t) { String(x.f['Departament ' + t[0]] || '').split(/\s*,\s*/).forEach(function (d) { if (d) deps[d] = true; }); }); });
     var tipusL = {};
@@ -178,7 +239,7 @@
           tr.appendChild(el('td', { class: 'dep-esp ini-torn', text: f['Departament ' + k] || '' }));
           var gtd = el('td', { class: 'grups-esp punts' });
           llegeixGrups(f['Grups ' + k]).forEach(function (g) {
-            var c = xipGrup(g, k);
+            var c = xipGrup(g, k, f);
             if (editable) {
               c.draggable = true; c.classList.add('arrossegable');
               c.addEventListener('dragstart', function (ev) { arrossega = { id: e.ID, torn: k, g: g.g }; ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', g.g); });
@@ -286,8 +347,10 @@
       function tornDe(g) { return tornGrup(g) || 'matí'; }
 
       function xipG(g, x, torn, pendent) {
-        var c = A.color(g.g), s = el('div', { class: 'xip-g' + (pendent ? ' pendent' : ''), text: pendent ? g.g : g.g + ':' + dos(g.h),
-          title: pendent ? g.g + ': sense aula de teoria (' + torn + ')' : g.g + ': ' + fmt(g.h) + ' h a ' + x.e.ID + ' (' + torn + ')' });
+        var pp = x ? partsGrup(x.f, torn, g) : { sol: g.h, comp: 0 };
+        var txtH = !pp.comp ? dos(g.h) : (pp.sol ? dos(pp.sol) + '+(' + dos(pp.comp) + ')' : '(' + dos(pp.comp) + ')');
+        var c = A.color(g.g), s = el('div', { class: 'xip-g' + (pendent ? ' pendent' : ''), text: pendent ? g.g : g.g + ':' + txtH,
+          title: pendent ? g.g + ': sense aula de teoria (' + torn + ')' : g.g + ': ' + fmt(g.h) + ' h a ' + x.e.ID + ' (' + torn + ')' + (pp.comp ? ' · ' + fmt(pp.comp) + ' h compartides amb un altre grup: compten una sola vegada' : '') });
         s.style.background = c.fons; s.style.color = c.text; s.style.borderColor = c.vora;
         if (!tornOk(g.g, torn)) { s.classList.add('torn-erroni'); s.textContent = '⚠ ' + s.textContent; s.title = g.g + ' és un grup de ' + tornGrup(g.g) + ' però és a la columna de ' + torn + '. Canvia-ho a la pestanya Grups o a la taula de dalt.'; return s; }
         if (editable) {
