@@ -1320,3 +1320,17 @@ p.avis-dot { color: var(--taronja); font-weight: 600; }
 .taula-plantes .pastilla-aula .h-mati { text-align: left; }
 .taula-plantes .pastilla-aula .h-tarda { text-align: right; }
 .taula-plantes .cap-plantes, .taula-plantes .fila-g { grid-template-columns: 1fr 230px 1fr; }
+/* Espais: llistat de grups i espais */
+.taula-llistat-esp { width: 100%; border-collapse: collapse; font-size: 13px; }
+.taula-llistat-esp th { background: #f2f4f7; padding: 5px 8px; border-bottom: 1.5px solid #8a96a8; text-align: left; position: sticky; top: 0; z-index: 1; }
+.taula-llistat-esp th.t-teoria-cap { background: #fde2a4; text-align: center; }
+.taula-llistat-esp th.t-taller-cap { background: #d4ebfb; text-align: center; }
+.taula-llistat-esp td { padding: 3px 8px; border-bottom: 1px solid #e3e7ee; vertical-align: middle; }
+.taula-llistat-esp .fila-seccio td { background: #e8ecf3; font-weight: 700; border-top: 1px solid #b8c2d0; }
+.taula-llistat-esp .xip-g { min-width: 0; padding: 0 9px; font-size: 12px; line-height: 18px; display: inline-block; }
+.taula-llistat-esp .torn-llistat { text-align: center; width: 2em; }
+.taula-llistat-esp .hores-llistat { text-align: right; font-variant-numeric: tabular-nums; font-family: ui-monospace, Menlo, Consolas, monospace; white-space: nowrap; width: 4.5em; color: var(--suau); }
+.taula-llistat-esp .hores-llistat.total { color: inherit; font-weight: 700; }
+.taula-llistat-esp .esp-llistat { line-height: 22px; }
+.xip-llistat { display: inline-block; border: 1px solid #b8c2d0; border-radius: 6px; padding: 0 6px; margin: 1px 4px 1px 0; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; white-space: nowrap; }
+.taula-llistat-esp tr.sense-teoria td { background: #fff4e2; }

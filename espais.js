@@ -205,7 +205,9 @@
     cos1.appendChild(cont);
     var cont2 = plegable('grups', 'Grups i aules de teoria');
     pintaTaula();
+    var cont3 = plegable('llistat', 'Aules de cada grup');
     pintaGrups();
+    pintaLlistat();
 
     function pintaTaula() {
       cont.innerHTML = ''; resum.innerHTML = '';
@@ -281,6 +283,77 @@
         resum.appendChild(el('div', { class: 'indicador ' + (r[1][0] > r[1][1] ? 'no' : 'ok') }, [el('span', { class: 'valor', text: pct(r[1][0], r[1][1]) + ' %' }),
           el('span', { class: 'text', text: r[0] + ': ' + fmt(r[1][0]) + ' de ' + fmt(r[1][1]) + ' h ocupades' })]));
       });
+    }
+
+    /* ---------- Bloc 3: llistat de grups amb les hores a cada espai (teoria | tallers i laboratoris). Només lectura. ---------- */
+    function pintaLlistat() {
+      cont3.innerHTML = '';
+      var SECCIONS = [['ESO', 'ESO'], ['BAT', 'Batxillerat'], ['CFGB', 'Cicles de grau bàsic'], ['PFI', 'PFI'], ['IFE', 'IFE'],
+        ['CFGM', 'Cicles mitjans'], ['CFGS', 'Cicles superiors'], ['CE', 'Curs d\'especialització'], ['', 'Altres grups']];
+      var dos = function (h) { var n = Math.round(h * 100) / 100; return (n < 10 ? '0' : '') + String(n).replace('.', ',') + 'h'; };
+      var ens = {};
+      files('Cicles').forEach(function (c) { ens[String(c.ID)] = String(c.Ensenyament || ''); });
+      var seccioDe = function (g) {
+        var s = ens[String(g.Cicle)] || '';
+        return SECCIONS.some(function (x) { return x[0] === s; }) ? s : '';
+      };
+      // grup → { teoria: [{x, torn, g}], altres: [...] }
+      var per = {};
+      totes.forEach(function (x) {
+        var teo = String(x.e.Tipus || '') === 'Aula de teoria';
+        TORNS.forEach(function (t) {
+          llegeixGrups(x.f['Grups ' + t[0]]).forEach(function (g) {
+            var o = per[g.g] = per[g.g] || { teoria: [], altres: [] };
+            (teo ? o.teoria : o.altres).push({ x: x, torn: t[0], g: g });
+          });
+        });
+      });
+      var ordre = function (a, b) {                          // mateix curs: primer els grups de modalitat (1BAT-CT), després les optatives
+        a = String(a); b = String(b);
+        if (a.slice(0, 4) !== b.slice(0, 4)) return a.localeCompare(b, 'ca', { numeric: true });
+        return (a.indexOf('-') >= 0 ? 0 : 1) - (b.indexOf('-') >= 0 ? 0 : 1) || a.localeCompare(b, 'ca', { numeric: true });
+      };
+      function pastilles(l) {
+        var cel = el('td', { class: 'esp-llistat' });
+        if (!l.length) { cel.appendChild(el('span', { class: 'suau', text: '—' })); return cel; }
+        l.sort(function (a, b) { return b.g.h - a.g.h || String(a.x.e.ID).localeCompare(String(b.x.e.ID), 'ca', { numeric: true }); });
+        l.forEach(function (r) {
+          var p = partsGrup(r.x.f, r.torn, r.g);
+          var h = !p.comp ? dos(r.g.h) : (p.sol ? dos(p.sol) + '+(' + dos(p.comp) + ')' : '(' + dos(p.comp) + ')');
+          var tip = tipusDe(r.x.e);
+          cel.appendChild(el('span', { class: 'xip-llistat', style: fonsTipus(tip),
+            title: r.x.e.ID + ' · ' + (r.x.e.Nom || '') + ' · ' + tip.join(' + ') + ' · ' + r.torn + (p.comp ? ' · ' + fmt(p.comp) + ' h compartides amb un altre grup' : '') },
+            [h + ':', el('strong', { text: r.x.e.ID })]));
+        });
+        return cel;
+      }
+      var suma = function (l) { return l.reduce(function (s, r) { var p = partsGrup(r.x.f, r.torn, r.g); return s + p.sol + p.comp; }, 0); };
+
+      var taula = el('table', { class: 'taula-llistat-esp' });
+      taula.appendChild(el('thead', {}, [el('tr', {}, [el('th', { text: 'Grup' }), el('th', { text: 'Torn' }),
+        el('th', { colspan: '2', class: 't-teoria-cap', text: 'Aules de teoria' }), el('th', { colspan: '2', class: 't-taller-cap', text: 'Tallers i laboratoris' }), el('th', { text: 'Total' })])]));
+      var cos = el('tbody');
+      var grups = files('Grups').slice();
+      SECCIONS.forEach(function (sec) {
+        var l = grups.filter(function (g) { return seccioDe(g) === sec[0]; }).sort(function (a, b) { return ordre(a.ID, b.ID); });
+        if (!l.length) return;
+        cos.appendChild(el('tr', { class: 'fila-seccio' }, [el('td', { colspan: '7', text: sec[1] + ' · ' + l.length + (l.length === 1 ? ' grup' : ' grups') })]));
+        l.forEach(function (g) {
+          var id = String(g.ID), o = per[id] || { teoria: [], altres: [] }, c = A.color(id);
+          var xg = el('span', { class: 'xip-g', text: id }); xg.style.background = c.fons; xg.style.color = c.text; xg.style.borderColor = c.vora;
+          var ht = suma(o.teoria), ha = suma(o.altres);
+          var torn = /tarda/i.test(String(g.Torn || '')) ? 'tarda' : 'matí';
+          cos.appendChild(el('tr', { class: !o.teoria.length ? 'sense-teoria' : '' }, [
+            el('td', {}, [xg]),
+            el('td', { class: 'torn-llistat' }, [torn === 'tarda' ? llunaEl() : el('span', { class: 'icona-sol', text: '☀\uFE0E' })]),
+            el('td', { class: 'hores-llistat', text: ht ? dos(ht) : '' }), pastilles(o.teoria),
+            el('td', { class: 'hores-llistat', text: ha ? dos(ha) : '' }), pastilles(o.altres),
+            el('td', { class: 'hores-llistat total', text: dos(ht + ha) })]));
+        });
+      });
+      taula.appendChild(cos);
+      cont3.appendChild(el('p', { class: 'ajuda', text: 'Hores de cada grup a cada espai, segons la planificació de les taules d\'aquí dalt. Entre parèntesis, hores compartides amb un altre grup al mateix espai i hora. Les aules de teoria amb doble ús compten com a aula de teoria. Els grups sense cap aula de teoria surten amb fons ataronjat.' }));
+      cont3.appendChild(taula);
     }
 
     /* ---------- Bloc 2: grups i aules de teoria, per plantes (fila = [grups de matí] · espai · [grups de tarda]) ---------- */
