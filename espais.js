@@ -21,7 +21,11 @@
   }
   function grupsActius() { return files('Grups').filter(function (g) { return g.Actiu !== false && String(g.Actiu).toUpperCase() !== 'FALSE'; }); }
   function tornOk(g, torn) { var t = tornGrup(g); return !t || t === torn; }
-  var obert = {};                                     // seccions desplegades (en obrir la pàgina, tot plegat)
+  // Seccions desplegades. En triar la subpestanya Espais: els tres apartats oberts i tot el que hi ha a dins, plegat.
+  var INICI = { dist: true, grups: true, llistat: true };
+  var obert = Object.assign({}, INICI), CLAUS = {};   // CLAUS: totes les seccions plegables que s'han pintat
+  function reinicia() { obert = Object.assign({}, INICI); }
+  function esObert(k) { CLAUS[k] = true; return !!obert[k]; }
   var COL_TIPUS = { 'Aula de teoria': '#fde2a4', 'Taller': '#d4ebfb', 'Laboratori': '#d9f1d6', 'Altres': '#ececec' };
   /** Tipus d'un espai: el principal + els de «També és» (p. ex. un taller que també és aula de teoria). */
   function tipusDe(e) {
@@ -190,13 +194,19 @@
     selT.addEventListener('change', function () { vista.tipus = selT.value; pintaTaula(); });
     selD.addEventListener('change', function () { vista.dep = selD.value; pintaTaula(); });
     function plegable(clau, titol) {
-      var ob = !!obert[clau], cos = el('div', { class: 'cos-plegable' });
+      var ob = esObert(clau), cos = el('div', { class: 'cos-plegable' });
       var cap = el('h2', { class: 'cap-plegable' + (ob ? ' obert' : '') }, [el('span', { class: 'fletxa', text: ob ? '▾' : '▸' }), ' ' + titol]);
       cos.hidden = !ob;
       cap.addEventListener('click', function () { obert[clau] = !obert[clau]; cos.hidden = !obert[clau]; cap.classList.toggle('obert', obert[clau]); cap.firstChild.textContent = obert[clau] ? '▾' : '▸'; });
       arrel.appendChild(el('div', { class: 'seccio-plegable' }, [cap, cos]));
       return cos;
     }
+    var totBar = el('div', { class: 'eines-plantes eines-espais' }, [
+      el('button', { type: 'button', class: 'boto boto-secundari petit', text: '▾ Desplega-ho tot' }),
+      el('button', { type: 'button', class: 'boto boto-secundari petit', text: '▸ Plega-ho tot' })]);
+    totBar.children[0].addEventListener('click', function () { Object.keys(CLAUS).forEach(function (k) { obert[k] = true; }); repinta(); });
+    totBar.children[1].addEventListener('click', function () { Object.keys(CLAUS).forEach(function (k) { obert[k] = false; }); repinta(); });
+    arrel.appendChild(totBar);
     var cos1 = plegable('dist', 'Distribució d\'espai');
     cos1.appendChild(el('div', { class: 'eines-gestio' }, [cerca, selT, selD,
       el('span', { class: 'ajuda', text: 'Hores disponibles per defecte: matí ' + DEF['matí'] + ' h, tarda ' + DEF.tarda + ' h (sense el dimarts de 15:00 a 17:45). ' +
@@ -226,10 +236,19 @@
           el('th', { rowspan: '2', text: 'Tot el dia' }), el('th', { rowspan: '2', text: 'Observacions' })]),
         el('tr', {}, [el('th', { class: 'torn-mati ini-torn', text: 'Departament' }), el('th', { class: 'torn-mati punts', text: 'Grups' }), el('th', { class: 'torn-mati fi-torn', text: 'Ocupació' }),
           el('th', { class: 'torn-tarda ini-torn', text: 'Departament' }), el('th', { class: 'torn-tarda punts', text: 'Grups' }), el('th', { class: 'torn-tarda fi-torn', text: 'Ocupació' })])]));
-      var cos = el('tbody'), tot = { 'matí': [0, 0], tarda: [0, 0] }, tipusAnt = null;
+      var cos = el('tbody'), tot = { 'matí': [0, 0], tarda: [0, 0] }, tipusAnt = null, obT = true;
+      var filtrant = !!(vista.cerca || vista.tipus || vista.dep);   // amb un filtre posat, es veu tot
       llista.forEach(function (x) {
         var f = x.f, e = x.e;
-        if (e.Tipus !== tipusAnt) { tipusAnt = e.Tipus; cos.appendChild(el('tr', { class: 'fila-seccio' }, [el('td', { colspan: '9', text: e.Tipus || 'Altres' })])); }
+        if (e.Tipus !== tipusAnt) {
+          tipusAnt = e.Tipus;
+          var claut = 'd:' + (e.Tipus || 'Altres'), nT = llista.filter(function (y) { return y.e.Tipus === e.Tipus; }).length;
+          obT = filtrant || esObert(claut);
+          var capT = el('tr', { class: 'fila-seccio plegable-d' }, [el('td', { colspan: '9' }, [el('span', { class: 'fletxa', text: obT ? '▾' : '▸' }), ' ' + (e.Tipus || 'Altres'),
+            el('span', { class: 'suau', text: ' · ' + nT + ' espais' })])]);
+          if (!filtrant) capT.addEventListener('click', (function (k) { return function () { obert[k] = !obert[k]; pintaTaula(); }; })(claut));
+          cos.appendChild(capT);
+        }
         // «A003b - 33P - Aula CNC»: codi i pupitres en lletra d'amplada fixa perquè quedin alineats
         var id = String(e.ID), pup = buit(f.Pupitres) ? '' : fmt(num(f.Pupitres)) + 'P';
         // «B013 - 33P - Aula de Teoria» · sense pupitres: «B005 ─────── Aula d'acollida» (línia contínua)
@@ -272,7 +291,7 @@
         tr.appendChild(cellaOcup(od, dd));
         tr.appendChild(el('td', { class: 'suau', text: f.Observacions || '' }));
         if (editable) tr.addEventListener('click', function () { editor(x); });
-        cos.appendChild(tr);
+        if (obT) cos.appendChild(tr);
       });
       var tm = tot['matí'], tta = tot.tarda;
       var c1 = cellaOcup(tm[0], tm[1]), c2 = cellaOcup(tta[0], tta[1]); c1.classList.add('fi-torn'); c2.classList.add('fi-torn');
@@ -338,7 +357,7 @@
       SECCIONS.forEach(function (sec) {
         var l = grups.filter(function (g) { return seccioDe(g) === sec[0]; }).sort(function (a, b) { return ordre(a.ID, b.ID); });
         if (!l.length) return;
-        var clau = 'l:' + sec[0], ob = !!obert[clau];
+        var clau = 'l:' + sec[0], ob = esObert(clau);
         var tot = { teoria: { 'matí': 0, tarda: 0 }, altres: { 'matí': 0, tarda: 0 } };
         l.forEach(function (g) {
           var o = per[String(g.ID)]; if (!o) return;
@@ -420,7 +439,7 @@
         var llista = perPlanta[p].slice().sort(function (a, b) { return String(a.e.ID).localeCompare(String(b.e.ID), 'ca', { numeric: true }); });
         var om = 0, dm = 0, ot = 0, dt = 0;
         llista.forEach(function (x) { om += ocupades(x.f, 'matí'); dm += disponibles(x.f, 'matí'); ot += ocupades(x.f, 'tarda'); dt += disponibles(x.f, 'tarda'); });
-        var ob = !!obert['p:' + p];
+        var ob = esObert('p:' + p);
         var cap = el('div', { class: 'cap-planta' + (ob ? ' obert' : '') }, [
           el('span', { class: 'fletxa', text: ob ? '▾' : '▸' }), el('strong', { text: p }), el('span', { class: 'suau', text: ' · ' + llista.length + ' espais' }),
           el('span', { class: 'hores-planta' }, [sol(), ' ' + dos(om) + '/' + dos(dm) + '   ', llunaEl(), ' ' + dos(ot) + '/' + dos(dt)])]);
@@ -430,7 +449,7 @@
       });
 
       // Pendents d'assignar aula de teoria
-      var obP = !!obert['p:_pend'];
+      var obP = esObert('p:_pend');
       var capP = el('div', { class: 'cap-planta pendents' + (obP ? ' obert' : '') }, [el('span', { class: 'fletxa', text: obP ? '▾' : '▸' }),
         el('strong', { text: 'Pendents d\'assignar aula de teoria' }), el('span', { class: 'suau', text: ' · ' + pendents.length + ' grups' })]);
       capP.addEventListener('click', function () { obert['p:_pend'] = !obP; pintaGrups(); });
@@ -652,5 +671,5 @@
     }
   }
 
-  window.EspaisOcupacio = { pinta: pinta, disponible: function () { A = window.App; return !!A.estat.pestanyes[PEST]; } };
+  window.EspaisOcupacio = { pinta: pinta, reinicia: reinicia, disponible: function () { A = window.App; return !!A.estat.pestanyes[PEST]; } };
 })();

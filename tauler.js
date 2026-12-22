@@ -39,7 +39,7 @@
     var barra = el('div', { class: 'subvistes' });
     subs.forEach(function (s) {
       var b = el('button', { type: 'button', class: 'subvista' + (vista.sub === s[0] ? ' actiu' : ''), text: s[1] });
-      b.addEventListener('click', function () { vista.sub = s[0]; pinta(); });
+      b.addEventListener('click', function () { if (s[0] === 'espais' && window.EspaisOcupacio && window.EspaisOcupacio.reinicia) window.EspaisOcupacio.reinicia(); vista.sub = s[0]; pinta(); });
       barra.appendChild(b);
     });
     if (subs.length > 1) arrel.appendChild(barra);

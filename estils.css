@@ -1356,3 +1356,7 @@ p.avis-dot { color: var(--taronja); font-weight: 600; }
 .taula-llistat-esp .num-seccio { display: inline-block; min-width: 4.2ch; text-align: right; font-family: ui-monospace, Menlo, Consolas, monospace; margin-left: 3px; }
 .taula-llistat-esp .punt-seccio { display: inline-block; width: 1.6ch; text-align: center; color: #6b7686; }
 .taula-llistat-esp .num-seccio { text-align: left; margin-left: 2px; min-width: 4ch; }
+.taula-esp tr.plegable-d td { cursor: pointer; user-select: none; }
+.taula-esp tr.plegable-d:hover td { background: #dde3ee; }
+.taula-esp tr.plegable-d .fletxa { display: inline-block; width: 1.1em; color: var(--suau); }
+.eines-espais { margin: 4px 0 2px; }
