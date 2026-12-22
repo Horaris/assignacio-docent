@@ -46,6 +46,28 @@
     c.forEach(function (col, i) { parts.push(col + ' ' + (i * w) + 'px ' + ((i + 1) * w) + 'px'); });
     return 'background:repeating-linear-gradient(135deg,' + parts.join(',') + ')';
   }
+  /** Finestra emergent amb l'horari d'un grup o d'un espai, a 2/3 de la mida de la pestanya Horaris. */
+  function finestraHorari(tipus, id) {
+    var fons = el('div', { class: 'modal-fons' }), tanca = el('button', { type: 'button', class: 'boto boto-secundari', text: 'Tanca' });
+    var cos = el('div', { class: 'horari-petit' });
+    function surt() { if (fons.parentNode) fons.parentNode.removeChild(fons); document.removeEventListener('keydown', esc); }
+    function esc(ev) { if (ev.key === 'Escape') surt(); }
+    tanca.addEventListener('click', surt);
+    fons.addEventListener('click', function (ev) { if (ev.target === fons) surt(); });
+    document.addEventListener('keydown', esc);
+    fons.appendChild(el('div', { class: 'modal modal-horari-petit' }, [cos, el('div', { class: 'accions' }, [el('span', { class: 'espai' }), tanca])]));
+    document.body.appendChild(fons);
+    var H = window.Horari, fn = H && (tipus === 'grup' ? H.pintaGrup : H.pintaAula);
+    if (fn && window.Assignacio && A.estat.pestanyes.Blocs) {
+      try { fn(cos, id); } catch (e) { cos.appendChild(el('p', { class: 'avis', text: 'No s\'ha pogut pintar l\'horari: ' + (e.message || e) })); }
+    } else cos.appendChild(el('p', { class: 'avis avis-info', text: 'L\'horari encara no està disponible.' }));
+  }
+  /** Fa que clicar una pastilla obri l'horari (sense interferir amb arrossegar-la). */
+  function clicHorari(node, tipus, id) {
+    node.classList.add('amb-horari');
+    node.addEventListener('click', function (ev) { ev.stopPropagation(); finestraHorari(tipus, id); });
+    return node;
+  }
   function llunaEl() { var s = A.el('span', { class: 'icona-lluna' }); s.innerHTML = LLUNA_SVG; return s; }
   function files(nom) { return ((A.estat.pestanyes[nom] || {}).files || []).filter(function (f) { return f.Actiu !== false; }); }
   function num(x) { var n = Number(String(x == null ? '' : x).replace(',', '.')); return isNaN(n) ? 0 : n; }
@@ -273,6 +295,7 @@
           var gtd = el('td', { class: 'grups-esp punts' });
           llegeixGrups(f['Grups ' + k]).forEach(function (g) {
             var c = xipGrup(g, k, f);
+            clicHorari(c, 'grup', g.g);
             if (editable) {
               c.draggable = true; c.classList.add('arrossegable');
               c.addEventListener('dragstart', function (ev) { arrossega = { id: e.ID, torn: k, g: g.g }; ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', g.g); });
@@ -524,9 +547,9 @@
           var p = partsGrup(r.x.f, r.torn, r.g);
           var h = !p.comp ? dos(r.g.h) : (p.sol ? dos(p.sol) + '+(' + dos(p.comp) + ')' : '(' + dos(p.comp) + ')');
           var tip = tipusDe(r.x.e);
-          cel.appendChild(el('span', { class: 'xip-llistat', style: fonsTipus(tip),
+          cel.appendChild(clicHorari(el('span', { class: 'xip-llistat', style: fonsTipus(tip),
             title: r.x.e.ID + ' · ' + (r.x.e.Nom || '') + ' · ' + tip.join(' + ') + ' · ' + r.torn + (p.comp ? ' · ' + fmt(p.comp) + ' h compartides amb un altre grup' : '') },
-            [h + ':', el('strong', { text: r.x.e.ID })]));
+            [h + ':', el('strong', { text: r.x.e.ID })]), 'aula', r.x.e.ID));
         });
         return cel;
       }
@@ -562,6 +585,7 @@
         l.forEach(function (g) {
           var id = String(g.ID), o = per[id] || { teoria: [], altres: [] }, c = A.color(id);
           var xg = el('span', { class: 'xip-g', text: id }); xg.style.background = c.fons; xg.style.color = c.text; xg.style.borderColor = c.vora;
+          clicHorari(xg, 'grup', id);
           var ht = suma(o.teoria), ha = suma(o.altres);
           var torn = /tarda/i.test(String(g.Torn || '')) ? 'tarda' : 'matí';
           cos.appendChild(el('tr', { class: !o.teoria.length ? 'sense-teoria' : '' }, [
@@ -652,6 +676,7 @@
         var c = A.color(g.g), s = el('div', { class: 'xip-g' + (pendent ? ' pendent' : ''), text: pendent ? g.g : g.g + ':' + txtH,
           title: pendent ? g.g + ': sense aula de teoria (' + torn + ')' : g.g + ': ' + fmt(g.h) + ' h a ' + x.e.ID + ' (' + torn + ')' + (pp.comp ? ' · ' + fmt(pp.comp) + ' h compartides amb un altre grup: compten una sola vegada' : '') });
         s.style.background = c.fons; s.style.color = c.text; s.style.borderColor = c.vora;
+        clicHorari(s, 'grup', g.g);
         if (!tornOk(g.g, torn)) { s.classList.add('torn-erroni'); s.textContent = '⚠ ' + s.textContent; s.title = g.g + ' és un grup de ' + tornGrup(g.g) + ' però és a la columna de ' + torn + '. Canvia-ho a la pestanya Grups o a la taula de dalt.'; return s; }
         if (editable) {
           s.draggable = true;

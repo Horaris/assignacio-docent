@@ -1363,3 +1363,8 @@ p.avis-dot { color: var(--taronja); font-weight: 600; }
 .eines-espais .boto-exporta { margin-left: auto; }
 /* Fletxes ◀ ▶ sempre juntes (no es parteixen en pantalles petites) */
 .parell-fletxes { display: inline-flex; gap: 4px; flex-wrap: nowrap; white-space: nowrap; align-items: center; }
+/* Espais: horari d'un grup o espai en finestra emergent, a 2/3 de la mida normal */
+.modal.modal-horari-petit { width: min(820px, 96vw); max-width: none; max-height: 92vh; overflow: auto; padding: 12px 14px; }
+.horari-petit { zoom: 0.667; }
+.amb-horari { cursor: pointer; }
+.amb-horari:hover { filter: brightness(0.95); box-shadow: 0 0 0 2px rgba(27, 47, 94, .25); }
