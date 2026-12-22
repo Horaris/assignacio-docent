@@ -19,7 +19,10 @@
     if (!f || !f.Torn) return null;
     return /tarda/i.test(String(f.Torn)) ? 'tarda' : 'matí';
   }
-  function grupsActius() { return files('Grups').filter(function (g) { return g.Actiu !== false && String(g.Actiu).toUpperCase() !== 'FALSE'; }); }
+  /** Grups d'optativa d'ESO i Batxillerat (3ESOBIA, 1BATDT…): guarden els blocs de les optatives, però no són grups-classe. */
+  function esOptativa(id) { return /^\d(ESO|BAT)[A-Z]/i.test(String(id)); }
+  /** Grups-classe actius (sense els grups d'optativa). */
+  function grupsActius() { return files('Grups').filter(function (g) { return g.Actiu !== false && String(g.Actiu).toUpperCase() !== 'FALSE' && !esOptativa(g.ID); }); }
   function tornOk(g, torn) { var t = tornGrup(g); return !t || t === torn; }
   // Seccions desplegades. En triar la subpestanya Espais: els tres apartats oberts i tot el que hi ha a dins, plegat.
   var INICI = { dist: true, grups: true, llistat: true };
