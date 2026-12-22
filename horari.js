@@ -306,7 +306,7 @@
       });
       eines.push(seg);
     }
-    if (opcions.length > 1) eines.push(anterior, sel, seguent);
+    if (opcions.length > 1) eines.push(sel, el('span', { class: 'parell-fletxes' }, [anterior, seguent]));   // les dues fletxes sempre juntes
     eines.push(imprimeix);
     if (vista.tipus === 'docent' && vista.acr && veuQuadres()) eines.push(quadre);
     if (vista.tipus === 'docent' && veuQuadres()) { eines.push(quadres); eines.push(quadresFP); }
