@@ -19,8 +19,9 @@
     if (!f || !f.Torn) return null;
     return /tarda/i.test(String(f.Torn)) ? 'tarda' : 'matí';
   }
-  /** Grups d'optativa d'ESO i Batxillerat (3ESOBIA, 1BATDT…): guarden els blocs de les optatives, però no són grups-classe. */
-  function esOptativa(id) { return /^\d(ESO|BAT)[A-Z]/i.test(String(id)); }
+  /** Grups d'optativa o de matèria d'ESO i Batxillerat (3ESOBIA, 1BATDT, 4ESO-MAT…): guarden els blocs de les optatives, però no són grups-classe. */
+  // Grup-classe d'ESO = 2ESO-A, 3ESO-B…; de Batxillerat = 1BAT-CT, 2BAT-HS… Tota la resta d'ESO/Batxillerat són grups de matèria (3ESOBIA, 4ESO-MAT…).
+  function esOptativa(id) { id = String(id); return /^\d(ESO|BAT)/i.test(id) && !/^\dESO-[A-Z]$/i.test(id) && !/^\dBAT-[A-Z]{2}$/i.test(id); }
   /** Grups-classe actius (sense els grups d'optativa). */
   function grupsActius() { return files('Grups').filter(function (g) { return g.Actiu !== false && String(g.Actiu).toUpperCase() !== 'FALSE' && !esOptativa(g.ID); }); }
   function tornOk(g, torn) { var t = tornGrup(g); return !t || t === torn; }

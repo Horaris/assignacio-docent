@@ -251,9 +251,9 @@
     } else if (esGrup) {
       var ambBlocs = {};
       ctx.blocs.forEach(function (b) { if (b.Grup) ambBlocs[String(b.Grup)] = true; });
-      // A la consulta no surten els grups d'optativa d'ESO i Batxillerat (3ESOBIA, 1BATDT…): les optatives ja surten a l'horari
+      // A la consulta no surten els grups d'optativa d'ESO i Batxillerat (3ESOBIA, 1BATDT, 4ESO-MAT…): les optatives ja surten a l'horari
       // de cada grup-classe. A l'edició sí que hi són, perquè és on es desen els blocs de les optatives.
-      var esOpt = function (g) { return vista.tipus === 'grup' && /^\d(ESO|BAT)[A-Z]/i.test(g); };
+      var esOpt = function (g) { return vista.tipus === 'grup' && esGrupMateria(g); };
       opcions = Object.keys(ctx.grups).filter(function (g) { return ambBlocs[g] && !esOpt(g); }).sort(ordreGrups);
       if (!vista.grup || opcions.indexOf(vista.grup) < 0) vista.grup = opcions[0] || null;
       etiq = function (g) { var x = ctx.grups[g]; return g + (x && x.Nom ? ' · ' + x.Nom : ''); };
@@ -341,12 +341,14 @@
   }
   function ordreGrups(a, b) { return a.localeCompare(b, 'ca', { numeric: true }); }
 
+  /** Grup d'optativa o de matèria d'ESO/Batxillerat (3ESOBIA, 1BATDT, 4ESO-MAT…): no és grup-classe (2ESO-A, 1BAT-CT…). */
+  function esGrupMateria(g) { g = String(g); return /^\d(ESO|BAT)/i.test(g) && !/^\dESO-[A-Z]$/i.test(g) && !/^\dBAT-[A-Z]{2}$/i.test(g); }
   /** Sessions d'un grup: les seves classes (i, si és un grup-classe d'ESO/Batxillerat, les optatives del curs), tutoria i pla lector. */
   function sessionsGrup(ctx, g) {
     var gr = ctx.grups[g] || {}, incl = [g];
-    if (g.indexOf('-') >= 0 && gr.Cicle) {
+    if (esGrupMateria(g) === false && /^\d(ESO|BAT)/i.test(g) && gr.Cicle) {
       Object.keys(ctx.grups).forEach(function (x) {
-        if (x !== g && x.indexOf('-') < 0 && String(ctx.grups[x].Cicle) === String(gr.Cicle)) incl.push(x);
+        if (x !== g && esGrupMateria(x) && String(ctx.grups[x].Cicle) === String(gr.Cicle)) incl.push(x);
       });
     }
     var llista = [];
