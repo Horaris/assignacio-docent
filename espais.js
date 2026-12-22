@@ -20,6 +20,23 @@
     return /tarda/i.test(String(f.Torn)) ? 'tarda' : 'matí';
   }
   function tornOk(g, torn) { var t = tornGrup(g); return !t || t === torn; }
+  var obert = {};                                     // seccions desplegades (en obrir la pàgina, tot plegat)
+  var COL_TIPUS = { 'Aula de teoria': '#fde2a4', 'Taller': '#d4ebfb', 'Laboratori': '#d9f1d6', 'Altres': '#ececec' };
+  /** Tipus d'un espai: el principal + els de «També és» (p. ex. un taller que també és aula de teoria). */
+  function tipusDe(e) {
+    var l = [String(e.Tipus || '')].concat(String(e['També és'] || '').split(/\s*,\s*/)).filter(Boolean);
+    return l.filter(function (t, i) { return l.indexOf(t) === i; });
+  }
+  function esTeoria(e) { return tipusDe(e).indexOf('Aula de teoria') >= 0; }
+  /** Fons: un color per tipus; si en té més d'un, ratllat fi amb els colors de cada tipus. */
+  function fonsTipus(l) {
+    var c = l.map(function (t) { return COL_TIPUS[t] || COL_TIPUS.Altres; });
+    if (!c.length) return 'background:#fff';
+    if (c.length === 1) return 'background:' + c[0];
+    var parts = [], w = 4;
+    c.forEach(function (col, i) { parts.push(col + ' ' + (i * w) + 'px ' + ((i + 1) * w) + 'px'); });
+    return 'background:repeating-linear-gradient(135deg,' + parts.join(',') + ')';
+  }
   function llunaEl() { var s = A.el('span', { class: 'icona-lluna' }); s.innerHTML = LLUNA_SVG; return s; }
   function files(nom) { return ((A.estat.pestanyes[nom] || {}).files || []).filter(function (f) { return f.Actiu !== false; }); }
   function num(x) { var n = Number(String(x == null ? '' : x).replace(',', '.')); return isNaN(n) ? 0 : n; }
@@ -110,14 +127,22 @@
     cerca.addEventListener('input', function () { clearTimeout(temps); temps = setTimeout(function () { vista.cerca = cerca.value; pintaTaula(); }, 150); });
     selT.addEventListener('change', function () { vista.tipus = selT.value; pintaTaula(); });
     selD.addEventListener('change', function () { vista.dep = selD.value; pintaTaula(); });
-    arrel.appendChild(el('div', { class: 'eines-gestio' }, [cerca, selT, selD,
+    function plegable(clau, titol) {
+      var ob = !!obert[clau], cos = el('div', { class: 'cos-plegable' });
+      var cap = el('h2', { class: 'cap-plegable' + (ob ? ' obert' : '') }, [el('span', { class: 'fletxa', text: ob ? '▾' : '▸' }), ' ' + titol]);
+      cos.hidden = !ob;
+      cap.addEventListener('click', function () { obert[clau] = !obert[clau]; cos.hidden = !obert[clau]; cap.classList.toggle('obert', obert[clau]); cap.firstChild.textContent = obert[clau] ? '▾' : '▸'; });
+      arrel.appendChild(el('div', { class: 'seccio-plegable' }, [cap, cos]));
+      return cos;
+    }
+    var cos1 = plegable('dist', 'Distribució d\'espai');
+    cos1.appendChild(el('div', { class: 'eines-gestio' }, [cerca, selT, selD,
       el('span', { class: 'ajuda', text: 'Hores disponibles per defecte: matí ' + DEF['matí'] + ' h, tarda ' + DEF.tarda + ' h (sense el dimarts de 15:00 a 17:45). ' +
         (editable ? 'Arrossega un grup a una altra aula del mateix torn. Clica una fila per editar-la. Només és planificació: l\'horari no canvia.' : 'Només lectura.') })]));
     var resum = el('div', { class: 'indicadors' });
-    arrel.appendChild(resum);
-    arrel.appendChild(cont);
-    var cont2 = el('div', { class: 'bloc-grups-esp' });
-    arrel.appendChild(cont2);
+    cos1.appendChild(resum);
+    cos1.appendChild(cont);
+    var cont2 = plegable('grups', 'Grups i aules de teoria');
     pintaTaula();
     pintaGrups();
 
@@ -197,67 +222,72 @@
       });
     }
 
-    /* ---------- Bloc 2: grups i aules de teoria (fila = [grups de matí] · aula · [grups de tarda]) ---------- */
+    /* ---------- Bloc 2: grups i aules de teoria, per plantes (fila = [grups de matí] · espai · [grups de tarda]) ---------- */
     function pintaGrups() {
       cont2.innerHTML = '';
-      var SECCIONS = [['ESO', 'ESO'], ['BAT', 'Batxillerat'], ['PFI', 'PFI'], ['IFE', 'IFE'], ['CFGB', 'Cicles de grau bàsic'],
-        ['CFGM', 'Cicles mitjans'], ['CFGS', 'Cicles superiors'], ['CE', 'Curs d\'especialització'], ['', 'Altres grups']];
-      var ens = {}, grups = {};
-      files('Cicles').forEach(function (c) { ens[String(c.ID)] = String(c.Ensenyament || ''); });
-      files('Grups').forEach(function (g) { grups[String(g.ID)] = { torn: /tarda/i.test(String(g.Torn || '')) ? 'tarda' : 'matí', sec: ens[String(g.Cicle)] || '' }; });
-      function seccioDe(g) { var s = (grups[g] || {}).sec || ''; return SECCIONS.some(function (x) { return x[0] === s; }) ? s : ''; }
-      function tornDe(g) { return (grups[g] || {}).torn || 'matí'; }
-      var aules = totes.filter(function (x) { return x.e.Tipus === 'Aula de teoria'; });
+      var ORDRE = ['B0', 'B1', 'B2', 'E0', 'E3', 'E4', 'A0', 'A1', 'A2', 'C0', 'C1', 'C2', 'F0', 'L0', 'P0', 'T0'];
       var dos = function (h) { var n = Math.round(h * 100) / 100; return (n < 10 ? '0' : '') + String(n).replace('.', ',') + 'h'; };
-      var lluna = function () { return llunaEl(); };
       var sol = function () { return el('span', { class: 'icona-sol', text: '☀\uFE0E' }); };
+      var perHores = function (a, b) { return b.h - a.h || a.g.localeCompare(b.g, 'ca', { numeric: true }); };
+      var planta = function (x) { return String(x.e.ID).slice(0, 2).toUpperCase(); };
 
-      cont2.appendChild(el('h2', { class: 'titol-bloc-esp', text: 'Grups i aules de teoria' }));
-      cont2.appendChild(el('p', { class: 'ajuda', text: editable
-        ? 'Arrossega un grup a una altra aula del seu torn (per canviar-lo de torn, fes-ho a la pestanya Grups). Arrossega una aula a sobre d\'una altra per intercanviar-les, o a un grup pendent per assignar-l\'hi. Només és planificació.'
-        : 'Només lectura.' }));
+      // Plantes en l'ordre demanat (les que no hi són, al final)
+      var perPlanta = {};
+      totes.forEach(function (x) { (perPlanta[planta(x)] = perPlanta[planta(x)] || []).push(x); });
+      var plantes = ORDRE.filter(function (p) { return perPlanta[p]; })
+        .concat(Object.keys(perPlanta).filter(function (p) { return ORDRE.indexOf(p) < 0; }).sort());
 
-      var assignats = {};                                   // grup → true si té alguna aula de teoria
-      aules.forEach(function (x) { TORNS.forEach(function (t) { llegeixGrups(x.f['Grups ' + t[0]]).forEach(function (g) { assignats[g.g] = true; }); }); });
+      // Grups sense cap aula de teoria
+      var teGrup = {};
+      totes.forEach(function (x) { if (esTeoria(x.e)) TORNS.forEach(function (t) { llegeixGrups(x.f['Grups ' + t[0]]).forEach(function (g) { teGrup[g.g] = true; }); }); });
+      var pendents = files('Grups').map(function (g) { return String(g.ID); }).filter(function (g) { return !teGrup[g]; })
+        .sort(function (a, b) { return a.localeCompare(b, 'ca', { numeric: true }); });
 
-      SECCIONS.forEach(function (sec) {
-        var files_ = [];
-        aules.forEach(function (x) {
-          var m = llegeixGrups(x.f['Grups matí']).filter(function (g) { return seccioDe(g.g) === sec[0]; });
-          var t = llegeixGrups(x.f['Grups tarda']).filter(function (g) { return seccioDe(g.g) === sec[0]; });
-          if (!m.length && !t.length) return;
-          var perHores = function (a, b) { return b.h - a.h || ordreGrup(a.g, b.g); };
-          m.sort(perHores); t.sort(perHores);
-          var gran = m.concat(t).sort(perHores)[0];            // la fila s'ordena pel grup principal (el de més hores)
-          files_.push({ x: x, m: m, t: t, clau: gran.g });
-        });
-        var pendents = Object.keys(grups).filter(function (g) { return seccioDe(g) === sec[0] && !assignats[g]; }).sort(ordreGrup);
-        if (!files_.length && !pendents.length) return;
-        files_.sort(function (a, b) { return ordreGrup(a.clau, b.clau); });
-        var bloc = el('div', { class: 'seccio-grups' }, [el('div', { class: 'cap-seccio-grups' }, [
-          el('div', { class: 'titol-torn-g' }, [sol(), ' Matí ', sol()]), el('div', { class: 'titol-seccio-g', text: sec[1] }), el('div', { class: 'titol-torn-g' }, [lluna(), ' Tarda ', lluna()])])]);
-        files_.forEach(function (r) { bloc.appendChild(filaAula(r, sec[0])); });
-        pendents.forEach(function (g) { bloc.appendChild(filaPendent(g)); });
-        cont2.appendChild(bloc);
+      var eines = el('div', { class: 'eines-plantes' }, [
+        el('button', { type: 'button', class: 'boto boto-secundari petit', text: '▾ Desplega-ho tot' }),
+        el('button', { type: 'button', class: 'boto boto-secundari petit', text: '▸ Plega-ho tot' }),
+        el('span', { class: 'llegenda-esp' }, [el('span', { class: 'mostra t-teoria' }), ' Aula de teoria ', el('span', { class: 'mostra t-taller' }), ' Taller ',
+          el('span', { class: 'mostra t-lab' }), ' Laboratori ', el('span', { class: 'mostra', style: fonsTipus(['Aula de teoria', 'Taller']) }), ' Dos usos']),
+        el('span', { class: 'ajuda', text: editable ? 'Arrossega un grup a un altre espai del seu torn (per canviar-lo de torn, ves a la pestanya Grups). Arrossega un espai sobre un altre per intercanviar-ne els grups.' : 'Només lectura.' })]);
+      eines.children[0].addEventListener('click', function () { plantes.concat(['_pend']).forEach(function (p) { obert['p:' + p] = true; }); pintaGrups(); });
+      eines.children[1].addEventListener('click', function () { plantes.concat(['_pend']).forEach(function (p) { obert['p:' + p] = false; }); pintaGrups(); });
+      cont2.appendChild(eines);
+
+      var taula = el('div', { class: 'taula-plantes' });
+      taula.appendChild(el('div', { class: 'cap-plantes' }, [el('div', { class: 'titol-torn-g' }, [sol(), ' Matí ', sol()]), el('div', { class: 'titol-seccio-g', text: 'Espai' }),
+        el('div', { class: 'titol-torn-g' }, [llunaEl(), ' Tarda ', llunaEl()])]));
+
+      plantes.forEach(function (p) {
+        var llista = perPlanta[p].slice().sort(function (a, b) { return String(a.e.ID).localeCompare(String(b.e.ID), 'ca', { numeric: true }); });
+        var om = 0, dm = 0, ot = 0, dt = 0;
+        llista.forEach(function (x) { om += ocupades(x.f, 'matí'); dm += disponibles(x.f, 'matí'); ot += ocupades(x.f, 'tarda'); dt += disponibles(x.f, 'tarda'); });
+        var ob = !!obert['p:' + p];
+        var cap = el('div', { class: 'cap-planta' + (ob ? ' obert' : '') }, [
+          el('span', { class: 'fletxa', text: ob ? '▾' : '▸' }), el('strong', { text: p }), el('span', { class: 'suau', text: ' · ' + llista.length + ' espais' }),
+          el('span', { class: 'hores-planta' }, [sol(), ' ' + dos(om) + '/' + dos(dm) + '   ', llunaEl(), ' ' + dos(ot) + '/' + dos(dt)])]);
+        cap.addEventListener('click', function () { obert['p:' + p] = !ob; pintaGrups(); });
+        taula.appendChild(cap);
+        if (ob) llista.forEach(function (x) { taula.appendChild(filaEspai(x)); });
       });
-      // Aules de teoria sense cap grup en un torn: es poden arrossegar a un grup pendent o a sobre d'una aula
-      var lliures = el('div', { class: 'aules-lliures' }, [el('strong', { text: 'Aules de teoria lliures: ' })]);
-      TORNS.forEach(function (t) {
-        var ll = aules.filter(function (x) { return !llegeixGrups(x.f['Grups ' + t[0]]).length; });
-        lliures.appendChild(el('span', { class: 'suau', text: (t[0] === 'matí' ? ' ☀ ' : ' ☾ ') }));
-        ll.forEach(function (x) { lliures.appendChild(pastillaAula(x, null, t[0])); });
-        if (!ll.length) lliures.appendChild(el('span', { class: 'suau', text: 'cap' }));
-      });
-      cont2.appendChild(lliures);
 
-      function ordreGrup(a, b) {                          // mateix curs: primer els grups de modalitat (1BAT-CT), després les optatives
-        a = String(a); b = String(b);
-        if (a.slice(0, 4) !== b.slice(0, 4)) return a.localeCompare(b, 'ca', { numeric: true });
-        return (a.indexOf('-') >= 0 ? 0 : 1) - (b.indexOf('-') >= 0 ? 0 : 1) || a.localeCompare(b, 'ca', { numeric: true });
+      // Pendents d'assignar aula de teoria
+      var obP = !!obert['p:_pend'];
+      var capP = el('div', { class: 'cap-planta pendents' + (obP ? ' obert' : '') }, [el('span', { class: 'fletxa', text: obP ? '▾' : '▸' }),
+        el('strong', { text: 'Pendents d\'assignar aula de teoria' }), el('span', { class: 'suau', text: ' · ' + pendents.length + ' grups' })]);
+      capP.addEventListener('click', function () { obert['p:_pend'] = !obP; pintaGrups(); });
+      taula.appendChild(capP);
+      if (obP) {
+        var esq = el('div', { class: 'bloc-g bloc-mati' }), dre = el('div', { class: 'bloc-g bloc-tarda' });
+        pendents.forEach(function (g) { var t = tornDe(g); (t === 'tarda' ? dre : esq).appendChild(xipG({ g: g, h: 0 }, null, t, true)); });
+        taula.appendChild(el('div', { class: 'fila-g fila-pendent' }, [esq, el('div', { class: 'mig-g suau', text: pendents.length ? 'Arrossega\'ls a un espai' : 'Cap' }), dre]));
       }
+      cont2.appendChild(taula);
 
-      function xipG(g, x, torn) {
-        var c = A.color(g.g), s = el('div', { class: 'xip-g', text: g.g + ':' + dos(g.h), title: g.g + ': ' + fmt(g.h) + ' h a ' + (x ? x.e.ID : '') + ' (' + torn + ')' });
+      function tornDe(g) { return tornGrup(g) || 'matí'; }
+
+      function xipG(g, x, torn, pendent) {
+        var c = A.color(g.g), s = el('div', { class: 'xip-g' + (pendent ? ' pendent' : ''), text: pendent ? g.g : g.g + ':' + dos(g.h),
+          title: pendent ? g.g + ': sense aula de teoria (' + torn + ')' : g.g + ': ' + fmt(g.h) + ' h a ' + x.e.ID + ' (' + torn + ')' });
         s.style.background = c.fons; s.style.color = c.text; s.style.borderColor = c.vora;
         if (!tornOk(g.g, torn)) { s.classList.add('torn-erroni'); s.textContent = '⚠ ' + s.textContent; s.title = g.g + ' és un grup de ' + tornGrup(g.g) + ' però és a la columna de ' + torn + '. Canvia-ho a la pestanya Grups o a la taula de dalt.'; return s; }
         if (editable) {
@@ -268,47 +298,33 @@
         return s;
       }
 
-      function pastillaAula(x, sec, tornLliure) {
-        var p = el('div', { class: 'pastilla-aula', title: (x.e.Nom || '') + (buit(x.f.Pupitres) ? '' : ' · ' + fmt(num(x.f.Pupitres)) + ' pupitres') }, [el('div', { class: 'codi-aula', text: x.e.ID })]);
-        TORNS.forEach(function (t) {
-          var o = ocupades(x.f, t[0]), d = disponibles(x.f, t[0]);
-          if (tornLliure ? t[0] !== tornLliure : !o) return;
-          p.appendChild(el('div', { class: 'hores-aula' + (o > d ? ' sobre' : '') }, [t[0] === 'matí' ? sol() : lluna(), ' ' + dos(o) + '/' + dos(d)]));
-        });
+      function pastilla(x) {
+        var tipus = tipusDe(x.e);
+        var p = el('div', { class: 'pastilla-aula', style: fonsTipus(tipus),
+          title: x.e.ID + ' · ' + (x.e.Nom || '') + ' · ' + tipus.join(' + ') + (buit(x.f.Pupitres) ? '' : ' · ' + fmt(num(x.f.Pupitres)) + ' pupitres') }, [
+          el('span', { class: 'codi-aula', text: x.e.ID }),
+          el('span', { class: 'hores-aula' + (ocupades(x.f, 'matí') > disponibles(x.f, 'matí') ? ' sobre' : '') }, [sol(), dos(ocupades(x.f, 'matí')) + '/' + dos(disponibles(x.f, 'matí'))]),
+          el('span', { class: 'hores-aula' + (ocupades(x.f, 'tarda') > disponibles(x.f, 'tarda') ? ' sobre' : '') }, [llunaEl(), dos(ocupades(x.f, 'tarda')) + '/' + dos(disponibles(x.f, 'tarda'))])]);
         if (editable) {
           p.draggable = true;
-          p.addEventListener('dragstart', function (ev) { arrG = { tipus: 'aula', id: x.e.ID, sec: sec, torn: tornLliure || null }; ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', x.e.ID); });
+          p.addEventListener('dragstart', function (ev) { arrG = { tipus: 'aula', id: x.e.ID }; ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', x.e.ID); });
           p.addEventListener('dragend', netejaDrop);
-          zona(p, function (m) { return m.tipus === 'grup' ? (m.de !== x.e.ID && tornOk(m.g, m.torn) && (!tornLliure || tornLliure === m.torn)) : (m.id !== x.e.ID && (!m.torn || !tornLliure || m.torn === tornLliure)); }, function (m) {
-            if (m.tipus === 'grup') return assignaGrup(m, x, m.torn);
-            intercanvia(m, x, sec, tornLliure);
+          zona(p, function (m) { return m.tipus === 'grup' ? (m.de !== x.e.ID && tornOk(m.g, m.torn)) : m.id !== x.e.ID; }, function (m) {
+            if (m.tipus === 'grup') assignaGrup(m, x, m.torn); else intercanvia(perId(m.id), x);
           });
         }
         return p;
       }
 
-      function filaAula(r, sec) {
+      function filaEspai(x) {
         var esq = el('div', { class: 'bloc-g bloc-mati' }), dre = el('div', { class: 'bloc-g bloc-tarda' });
-        r.m.forEach(function (g) { esq.appendChild(xipG(g, r.x, 'matí')); });
-        r.t.forEach(function (g) { dre.appendChild(xipG(g, r.x, 'tarda')); });
+        llegeixGrups(x.f['Grups matí']).sort(perHores).forEach(function (g) { esq.appendChild(xipG(g, x, 'matí')); });
+        llegeixGrups(x.f['Grups tarda']).sort(perHores).forEach(function (g) { dre.appendChild(xipG(g, x, 'tarda')); });
         if (editable) {
-          zona(esq, function (m) { return m.tipus === 'grup' && m.torn === 'matí' && tornOk(m.g, 'matí') && m.de !== r.x.e.ID; }, function (m) { assignaGrup(m, r.x, 'matí'); });
-          zona(dre, function (m) { return m.tipus === 'grup' && m.torn === 'tarda' && tornOk(m.g, 'tarda') && m.de !== r.x.e.ID; }, function (m) { assignaGrup(m, r.x, 'tarda'); });
+          zona(esq, function (m) { return m.tipus === 'grup' && m.torn === 'matí' && tornOk(m.g, 'matí') && m.de !== x.e.ID; }, function (m) { assignaGrup(m, x, 'matí'); });
+          zona(dre, function (m) { return m.tipus === 'grup' && m.torn === 'tarda' && tornOk(m.g, 'tarda') && m.de !== x.e.ID; }, function (m) { assignaGrup(m, x, 'tarda'); });
         }
-        return el('div', { class: 'fila-g' }, [esq, el('div', { class: 'mig-g' }, [pastillaAula(r.x, sec)]), dre]);
-      }
-
-      function filaPendent(g) {
-        var torn = tornDe(g), xg = xipG({ g: g, h: 0 }, null, torn);
-        xg.textContent = g; xg.classList.add('pendent');
-        var buida = el('div', { class: 'pastilla-aula buida', text: 'Pendent d\'assignar aula' });
-        if (editable) zona(buida, function (m) { return m.tipus === 'aula' && (!m.torn || m.torn === torn); }, function (m) {
-          var x = aules.filter(function (a) { return String(a.e.ID) === String(m.id); })[0];
-          if (x) assignaGrup({ tipus: 'grup', g: g, h: 0, torn: torn, de: null }, x, torn);
-        });
-        var esq = el('div', { class: 'bloc-g bloc-mati' }), dre = el('div', { class: 'bloc-g bloc-tarda' });
-        (torn === 'matí' ? esq : dre).appendChild(xg);
-        return el('div', { class: 'fila-g fila-pendent' }, [esq, el('div', { class: 'mig-g' }, [buida]), dre]);
+        return el('div', { class: 'fila-g' }, [esq, el('div', { class: 'mig-g' }, [pastilla(x)]), dre]);
       }
 
       function zona(node, pot, fes) {
@@ -330,7 +346,7 @@
         return p;
       }
 
-      /** Mou un grup (amb totes les hores) a una aula; si ve de «pendent», demana les hores. */
+      /** Mou un grup (amb totes les hores) a un espai; si ve de «pendents», demana les hores. */
       function assignaGrup(m, desti, torn) {
         function fes(h) {
           var canvis = {}, k = 'Grups ' + torn;
@@ -348,18 +364,11 @@
         demanaHores(m.g, desti.e.ID, torn, fes);
       }
 
-      /** Aula sobre aula: s'intercanvien els grups d'aquesta secció (des de les aules lliures, només aquell torn). */
-      function intercanvia(m, y, secDesti, tornLliure) {
-        var x = perId(m.id), sec = m.sec != null ? m.sec : secDesti, torns = m.torn ? [m.torn] : (tornLliure ? [tornLliure] : ['matí', 'tarda']);
+      /** Espai sobre espai: s'intercanvien tots els grups (cada torn al seu lloc). */
+      function intercanvia(x, y) {
         if (!x || !y) return;
         var cx = {}, cy = {};
-        torns.forEach(function (t) {
-          var k = 'Grups ' + t, lx = llegeixGrups(x.f[k]), ly = llegeixGrups(y.f[k]);
-          var ex = function (g) { return sec == null || seccioDe(g.g) === sec; };
-          var movX = lx.filter(ex), movY = ly.filter(function (g) { return sec == null || seccioDe(g.g) === sec; });
-          cx[k] = escriuGrups(lx.filter(function (g) { return !ex(g); }).concat(movY));
-          cy[k] = escriuGrups(ly.filter(function (g) { return !(sec == null || seccioDe(g.g) === sec); }).concat(movX));
-        });
+        TORNS.forEach(function (t) { var k = 'Grups ' + t[0]; cx[k] = escriuGrups(llegeixGrups(y.f[k])); cy[k] = escriuGrups(llegeixGrups(x.f[k])); });
         var canvis = {}; canvis[x.e.ID] = cx; canvis[y.e.ID] = cy;
         A.toast(x.e.ID + ' ⇄ ' + y.e.ID, 'ok');
         desaVaries(canvis);

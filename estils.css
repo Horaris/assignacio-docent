@@ -1282,3 +1282,30 @@ p.avis-dot { color: var(--taronja); font-weight: 600; }
 .seccio-grups .drop-esp, .aules-lliures .drop-esp { outline: 2px dashed var(--blau); outline-offset: -3px; background: var(--blau-clar); }
 .icona-lluna svg { width: 1.15em; height: 1.15em; }
 .xip-g.torn-erroni { outline: 2px solid #e0a100; cursor: not-allowed; }
+/* Espais: seccions plegables i taula per plantes (compacta) */
+.seccio-plegable { margin: 10px 0 14px; }
+.cap-plegable { font-size: 17px; margin: 0; padding: 8px 12px; background: #eef1f6; border: 1px solid #c9d1dd; border-radius: 8px; cursor: pointer; user-select: none; }
+.cap-plegable.obert { border-radius: 8px 8px 0 0; }
+.cap-plegable .fletxa, .cap-planta .fletxa { display: inline-block; width: 1.1em; color: var(--suau); }
+.cos-plegable { border: 1px solid #c9d1dd; border-top: 0; border-radius: 0 0 8px 8px; padding: 10px 12px; background: #fff; }
+.eines-plantes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.boto.petit { padding: 3px 10px; font-size: 12px; }
+.llegenda-esp { font-size: 12px; display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; }
+.llegenda-esp .mostra { display: inline-block; width: 22px; height: 12px; border: 1px solid #b8c2d0; border-radius: 3px; margin-left: 6px; }
+.mostra.t-teoria { background: #fde2a4; } .mostra.t-taller { background: #d4ebfb; } .mostra.t-lab { background: #d9f1d6; }
+.taula-plantes { border: 1.5px solid #8a96a8; border-radius: 10px; overflow: hidden; }
+.cap-plantes { display: grid; grid-template-columns: 1fr 210px 1fr; background: #f2f4f7; border-bottom: 1.5px solid #8a96a8; position: sticky; top: 0; z-index: 2; }
+.cap-plantes > div { padding: 4px 10px; text-align: center; }
+.cap-planta { padding: 4px 10px; background: #e8ecf3; border-top: 1px solid #b8c2d0; cursor: pointer; user-select: none; font-size: 13px; display: flex; align-items: center; gap: 4px; }
+.cap-planta:hover { background: #dde3ee; }
+.cap-planta .hores-planta { margin-left: auto; font-variant-numeric: tabular-nums; white-space: pre; color: var(--suau); }
+.cap-planta.pendents { background: #fdf3e1; }
+.taula-plantes .fila-g { grid-template-columns: 1fr 210px 1fr; border-top: 1px solid #e3e7ee; }
+.taula-plantes .bloc-g { flex-direction: row; flex-wrap: wrap; gap: 3px; padding: 3px 8px; min-height: 0; align-content: center; }
+.taula-plantes .bloc-mati { justify-content: flex-end; }
+.taula-plantes .bloc-tarda { justify-content: flex-start; }
+.taula-plantes .mig-g { padding: 2px 4px; }
+.taula-plantes .xip-g { min-width: 0; padding: 0 7px; font-size: 12px; line-height: 18px; }
+.taula-plantes .pastilla-aula { display: flex; align-items: center; gap: 6px; padding: 1px 8px; min-width: 0; width: 100%; border-radius: 8px; color: #1b2f5e; }
+.taula-plantes .pastilla-aula .codi-aula { font-size: 13px; min-width: 5ch; text-align: left; }
+.taula-plantes .pastilla-aula .hores-aula { font-size: 11px; white-space: nowrap; }

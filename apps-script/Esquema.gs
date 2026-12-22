@@ -165,6 +165,7 @@ var ESQUEMA = {
   'Espais': { comunes: true, cols: [
     { nom: 'Nom', tipus: 'text' },
     { nom: 'Tipus', tipus: 'text', llista: 'Tipus d\'espai' },
+    { nom: 'També és', tipus: 'text' },                    // altres usos, separats per comes (p. ex. «Aula de teoria, Laboratori»)
     { nom: 'Assignable a classes', tipus: 'bool' },
     { nom: 'Superfície (m²)', tipus: 'num', min: 0 },
     { nom: 'Aforament', tipus: 'num', min: 0 }
