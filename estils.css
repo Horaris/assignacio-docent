@@ -1360,3 +1360,4 @@ p.avis-dot { color: var(--taronja); font-weight: 600; }
 .taula-esp tr.plegable-d:hover td { background: #dde3ee; }
 .taula-esp tr.plegable-d .fletxa { display: inline-block; width: 1.1em; color: var(--suau); }
 .eines-espais { margin: 4px 0 2px; }
+.eines-espais .boto-exporta { margin-left: auto; }

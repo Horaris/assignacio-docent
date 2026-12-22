@@ -194,6 +194,51 @@ var ACCIONS = {
   },
 
   /**
+   * Tauler › Espais: exporta les tres taules (Distribució d'espai, Grups i aules de teoria, Aules de cada grup) a un full de Google nou,
+   * amb els colors de les pastilles. params: { fulls: [{ nom, files: [[valor]], fons: [[#color|null]], lletra: [[#color|null]], negreta: [fila], centra }] }
+   */
+  exportaEspais: function (u, p) {
+    if (u.sucre || !(te_(u, 'Administrador') || te_(u, 'Equip directiu'))) throw errorPublic_('Només l\'administrador i l\'equip directiu poden exportar els espais.', 'permis');
+    if (!p.fulls || !p.fulls.length || p.fulls.length > 3) throw errorPublic_('Dades d\'exportació incorrectes.', 'valor');
+    var curs = String(configuracio_('curs_actiu', '') || '');
+    var titol = 'Espais' + (curs ? ' · ' + curs : '') + ' · ' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd-MM-yyyy HH.mm');
+    var ss = SpreadsheetApp.create(titol);
+    var esColor = function (c) { return typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : null; };
+    p.fulls.forEach(function (f, i) {
+      var files = (f.files || []).slice(0, 3000);
+      var ample = Math.min(60, files.reduce(function (m, r) { return Math.max(m, (r || []).length); }, 1));
+      var quadra = function (mat, net) {
+        return files.map(function (r, k) {
+          var o = ((mat || [])[k] || []).slice(0, ample).map(net);
+          while (o.length < ample) o.push(net(null));
+          return o;
+        });
+      };
+      var valors = quadra(files, function (v) { return v === null || v === undefined ? '' : (typeof v === 'number' || typeof v === 'boolean' ? v : String(v).slice(0, 500)); });
+      var fons = quadra(f.fons, esColor), lletra = quadra(f.lletra, function (c) { return esColor(c) || '#000000'; });
+      (f.negreta || []).forEach(function (n) {             // les files de títol, amb el color de fons d'una punta a l'altra
+        var r = fons[n - 1]; if (!r) return;
+        var c = r[0];
+        for (var k = 0; k < r.length; k++) { if (r[k]) c = r[k]; else r[k] = c; }
+      });
+      var sh = i === 0 ? ss.getSheets()[0] : ss.insertSheet();
+      sh.setName(String(f.nom || ('Full ' + (i + 1))).slice(0, 90));
+      if (!valors.length) return;
+      var rg = sh.getRange(1, 1, valors.length, ample);
+      rg.setNumberFormat('@').setValues(valors).setBackgrounds(fons).setFontColors(lletra).setVerticalAlignment('middle')
+        .setFontFamily('Roboto Mono').setFontSize(9);
+      if (f.centra) rg.setHorizontalAlignment('center');
+      (f.negreta || []).forEach(function (n) { if (n >= 1 && n <= valors.length) sh.getRange(n, 1, 1, ample).setFontWeight('bold'); });
+      sh.setFrozenRows(1);
+      sh.autoResizeColumns(1, ample);
+    });
+    var compartit = true;
+    try { ss.addEditor(u.real || u.email); } catch (e) { compartit = false; }
+    registrar_(u, 'Exportació a Google Sheets', 'Ocupació espais', '', '', ss.getUrl());
+    return { url: ss.getUrl(), nom: titol, compartit: compartit };
+  },
+
+  /**
    * Fase 5 · Registre d'accions (només administrador). params: { des, fins (yyyy-mm-dd), limit }
    * Retorna les files més recents primer.
    */
@@ -1201,7 +1246,7 @@ function mouADotacions_(u, acr, sit, registres) {
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
 /** Versió del codi del servidor: l'app l'ensenya per saber si l'Apps Script publicat és l'últim. */
-var VERSIO_API = '2026-12-21e';
+var VERSIO_API = '2026-12-22a';
 
 var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-', 'Dotacions': 'DOT-' };
 

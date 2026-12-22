@@ -27,7 +27,7 @@ var CAP_CURSOS = ['ID', 'Curs', 'Full', 'Estat', 'Per defecte', 'Visible al prof
 /** Pestanyes que comencen buides en un curs nou. */
 var BUIDES_CURS_NOU = ['Blocs', 'Altres sessions', 'Substitucions', 'Disponibilitat', 'Registre'];
 /** Accions que no escriuen dades del curs (permeses als cursos tancats). */
-var ACCIONS_LECTURA = ['sessio', 'dades', 'pestanya', 'registre', 'presencia', 'exportaDepartament', 'cursos', 'nouCurs', 'esborraCurs', 'desaCurs', 'propostes'];
+var ACCIONS_LECTURA = ['sessio', 'dades', 'pestanya', 'registre', 'presencia', 'exportaDepartament', 'exportaEspais', 'cursos', 'nouCurs', 'esborraCurs', 'desaCurs', 'propostes'];
 
 var CURS_ = null;       // curs d'aquesta petició: { ID, Curs, Full, Estat, ..., ss }
 var MESTRE_ = undefined;
