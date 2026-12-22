@@ -1351,3 +1351,7 @@ p.avis-dot { color: var(--taronja); font-weight: 600; }
 .taula-llistat-esp tr.fila-seccio td.suma-seccio.s-teoria { background: #fde2a4; }
 .taula-llistat-esp tr.fila-seccio td.suma-seccio.s-taller { background: #d4ebfb; }
 .taula-llistat-esp tr.fila-seccio td.nom-seccio { background: #e8ecf3; }
+.taula-llistat-esp .nom-seccio-in { display: flex; justify-content: space-between; gap: 14px; }
+.taula-llistat-esp .n-grups { font-weight: 600; color: var(--suau); font-variant-numeric: tabular-nums; }
+.taula-llistat-esp .num-seccio { display: inline-block; min-width: 4.2ch; text-align: right; font-family: ui-monospace, Menlo, Consolas, monospace; margin-left: 3px; }
+.taula-llistat-esp .punt-seccio { display: inline-block; width: 1.6ch; text-align: center; color: #6b7686; }
