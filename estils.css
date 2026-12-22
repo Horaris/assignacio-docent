@@ -1314,3 +1314,9 @@ p.avis-dot { color: var(--taronja); font-weight: 600; }
 .modal.modal-horari-aula { width: min(1100px, 96vw); max-width: none; max-height: 92vh; overflow: auto; }
 .modal-horari-aula .plan-aula { font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 6px 10px; background: #f6f8fb; border-radius: 8px; margin-bottom: 8px; }
 .taula-plantes .pastilla-aula { cursor: pointer; }
+/* Pastilla d'espai: hores de matí tocant l'esquerra, codi al mig, hores de tarda tocant la dreta */
+.taula-plantes .pastilla-aula { justify-content: space-between; padding: 1px 6px; gap: 4px; }
+.taula-plantes .pastilla-aula .codi-aula { flex: 1; text-align: center; min-width: 0; }
+.taula-plantes .pastilla-aula .h-mati { text-align: left; }
+.taula-plantes .pastilla-aula .h-tarda { text-align: right; }
+.taula-plantes .cap-plantes, .taula-plantes .fila-g { grid-template-columns: 1fr 230px 1fr; }

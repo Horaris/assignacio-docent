@@ -365,9 +365,9 @@
         var tipus = tipusDe(x.e);
         var p = el('div', { class: 'pastilla-aula', style: fonsTipus(tipus),
           title: x.e.ID + ' · ' + (x.e.Nom || '') + ' · ' + tipus.join(' + ') + (buit(x.f.Pupitres) ? '' : ' · ' + fmt(num(x.f.Pupitres)) + ' pupitres') }, [
+          el('span', { class: 'hores-aula h-mati' + (ocupades(x.f, 'matí') > disponibles(x.f, 'matí') ? ' sobre' : '') }, [sol(), dos(ocupades(x.f, 'matí')) + '/' + dos(disponibles(x.f, 'matí'))]),
           el('span', { class: 'codi-aula', text: x.e.ID }),
-          el('span', { class: 'hores-aula' + (ocupades(x.f, 'matí') > disponibles(x.f, 'matí') ? ' sobre' : '') }, [sol(), dos(ocupades(x.f, 'matí')) + '/' + dos(disponibles(x.f, 'matí'))]),
-          el('span', { class: 'hores-aula' + (ocupades(x.f, 'tarda') > disponibles(x.f, 'tarda') ? ' sobre' : '') }, [llunaEl(), dos(ocupades(x.f, 'tarda')) + '/' + dos(disponibles(x.f, 'tarda'))])]);
+          el('span', { class: 'hores-aula h-tarda' + (ocupades(x.f, 'tarda') > disponibles(x.f, 'tarda') ? ' sobre' : '') }, [dos(ocupades(x.f, 'tarda')) + '/' + dos(disponibles(x.f, 'tarda')), llunaEl()])]);
         p.addEventListener('click', function () { finestraAula(x); });
         if (editable) {
           p.draggable = true;
