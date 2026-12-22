@@ -251,7 +251,10 @@
     } else if (esGrup) {
       var ambBlocs = {};
       ctx.blocs.forEach(function (b) { if (b.Grup) ambBlocs[String(b.Grup)] = true; });
-      opcions = Object.keys(ctx.grups).filter(function (g) { return ambBlocs[g]; }).sort(ordreGrups);
+      // A la consulta no surten els grups d'optativa d'ESO i Batxillerat (3ESOBIA, 1BATDT…): les optatives ja surten a l'horari
+      // de cada grup-classe. A l'edició sí que hi són, perquè és on es desen els blocs de les optatives.
+      var esOpt = function (g) { return vista.tipus === 'grup' && /^\d(ESO|BAT)[A-Z]/i.test(g); };
+      opcions = Object.keys(ctx.grups).filter(function (g) { return ambBlocs[g] && !esOpt(g); }).sort(ordreGrups);
       if (!vista.grup || opcions.indexOf(vista.grup) < 0) vista.grup = opcions[0] || null;
       etiq = function (g) { var x = ctx.grups[g]; return g + (x && x.Nom ? ' · ' + x.Nom : ''); };
     } else {
