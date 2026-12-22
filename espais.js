@@ -224,6 +224,8 @@
     var cont3 = plegable('llistat', 'Aules de cada grup');
     pintaGrups();
     pintaLlistat();
+    // Ordre a la pantalla: Aules de cada grup · Grups i aules de teoria · Distribució d'espai
+    [cont3, cont2, cos1].forEach(function (c) { arrel.appendChild(c.parentNode); });
 
     function pintaTaula() {
       cont.innerHTML = ''; resum.innerHTML = '';
@@ -465,7 +467,7 @@
       boto.disabled = true;
       var txt = boto.textContent; boto.textContent = 'Creant el full…';
       f2.centra = true; f3.centra = true;
-      A.api('exportaEspais', { fulls: [f1, f2, f3] }).then(function (res) {
+      A.api('exportaEspais', { fulls: [f3, f2, f1] }).then(function (res) {
         boto.disabled = false; boto.textContent = txt;
         A.toast('Full creat i compartit amb tu', 'ok');
         var w = window.open(res.url, '_blank');
