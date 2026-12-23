@@ -781,6 +781,101 @@ var ACCIONS = {
    * Sense id = fila nova. Esborrar = treure la fila (és una preferència, no cal guardar-la).
    * Retorna { pestanya } amb totes les files, per substituir-la a l'app.
    */
+  /** Desiderates d'un docent pintades a la graella (Horari › Desiderates). Clau: docent + dia + franja.
+   *  params: { docent, cel·les: [{ Dia, Inici, Final, Nivell }] } — Nivell «Es podria» (o buit) = esborrar (és el blau per defecte). */
+  desaDesiderates: function (u, p) {
+    var docent = net(p.docent);
+    if (!docent) throw errorPublic_('Falta el docent.', 'valor');
+    var permes = potDesiderates_(u, docent);
+    if (!permes && potHoraris_(u)) { var lim = limitHoraris_(u); if (lim) { lim.docent(docent); permes = true; } else permes = true; }
+    if (!permes) throw errorPublic_('Ara no pots entrar desiderates. Si creus que és un error, parla amb l\'equip directiu.', 'permis');
+    var cel = p['cel·les'] || p.celles || [];
+    if (cel.length > 200) throw errorPublic_('Massa canvis alhora.', 'valor');
+    var direccio = te_(u, 'Administrador') || te_(u, 'Equip directiu'), registres = [];
+    cel.forEach(function (c) {
+      if (LLISTES['Dia'].indexOf(c.Dia) < 0) throw errorPublic_('Dia no vàlid: ' + c.Dia, 'valor');
+      ['Inici', 'Final'].forEach(function (k) { if (!/^\d{1,2}:\d{2}$/.test(String(c[k] || ''))) throw errorPublic_(k + ' no vàlid: ' + c[k], 'valor'); });
+      if (c.Nivell && LLISTES['Nivell de disponibilitat'].indexOf(c.Nivell) < 0) throw errorPublic_('Nivell no vàlid: ' + c.Nivell, 'valor');
+    });
+    var lock = LockService.getDocumentLock();
+    lock.waitLock(30000);
+    try {
+      var sh = full_('Disponibilitat');
+      asseguraColumna_(sh, 'Validació', '@'); asseguraColumna_(sh, 'Validat per', '@');
+      var valors = sh.getDataRange().getValues(), cap = capcalera_(valors), iId = cap.indexOf('ID');
+      var hh = function (v) { return v instanceof Date ? Utilities.formatDate(v, Session.getScriptTimeZone(), 'H:mm') : String(v).replace(/^0(\d):/, '$1:'); };
+      var clau = function (dia, ini, fi) { return [dia, hh(ini), hh(fi)].join('|'); };
+      var fila = {}, existents = {};
+      for (var i = 1; i < valors.length; i++) {
+        existents[String(valors[i][iId])] = true;
+        var o = filaObjecte_(cap, valors[i]);
+        if (o.Tipus === 'Docent' && String(o.Element) === docent) fila[clau(o.Dia, o.Inici, o.Final)] = i;
+      }
+      var esborrar = [];
+      cel.forEach(function (c) {
+        var k = clau(c.Dia, c.Inici, c.Final), r = fila[k], niv = c.Nivell && c.Nivell !== 'Es podria' ? c.Nivell : '';
+        var val = niv === 'No' ? (direccio ? 'Validada' : 'Pendent') : '', valPer = niv === 'No' && direccio ? (u.real || u.email) : '';
+        if (r !== undefined) {
+          var act = filaObjecte_(cap, valors[r]);
+          if (!niv) { esborrar.push(r); registres.push([u, 'Desiderata esborrada', 'Disponibilitat', act.ID, [docent, act.Dia, hh(act.Inici) + '–' + hh(act.Final), act.Nivell].join(' · '), '']); return; }
+          if (act.Nivell === niv) return;
+          sh.getRange(r + 1, cap.indexOf('Nivell') + 1).setValue(niv);
+          sh.getRange(r + 1, cap.indexOf('Validació') + 1).setValue(val);
+          sh.getRange(r + 1, cap.indexOf('Validat per') + 1).setValue(valPer);
+          marcaControl_(sh, cap, r + 1, u, (Number(act['Versió']) || 0) + 1);
+          registres.push([u, 'Desiderata modificada', 'Disponibilitat', act.ID, act.Nivell, niv]);
+          return;
+        }
+        if (!niv) return;
+        var id = idAutomatic_('Disponibilitat', {}, existents); existents[id] = true;
+        var nova = cap.map(function (col) {
+          return ({ 'ID': id, 'Actiu': true, 'Tipus': 'Docent', 'Element': docent, 'Dia': c.Dia, 'Inici': String(c.Inici), 'Final': String(c.Final), 'Nivell': niv,
+            'Motiu': '', 'Validació': val, 'Validat per': valPer, 'Darrera modificació': new Date(), 'Modificat per': u.real || u.email, 'Versió': 1 })[col];
+        });
+        var n = sh.getLastRow() + 1;
+        sh.getRange(n, cap.indexOf('Inici') + 1, 1, 2).setNumberFormat('@');
+        sh.getRange(n, 1, 1, nova.length).setValues([nova.map(function (v) { return v === undefined ? '' : v; })]);
+        registres.push([u, 'Desiderata nova', 'Disponibilitat', id, '', [docent, c.Dia, c.Inici + '–' + c.Final, niv].join(' · ')]);
+      });
+      esborrar.sort(function (a, b) { return b - a; }).forEach(function (r) { sh.deleteRow(r + 1); });
+      SpreadsheetApp.flush();
+    } finally {
+      lock.releaseLock();
+      registres.forEach(function (x) { registrar_.apply(null, x); });
+    }
+    return { pestanya: dadesPestanya_(u, 'Disponibilitat', false) };
+  },
+
+  /** El director valida o rebutja franges vermelles. params: { ids: [...], estat: 'Validada' | 'Rebutjada' | 'Pendent' } */
+  validaDesiderates: function (u, p) {
+    if (!esDirector_(u)) throw errorPublic_('Només el director (cap de personal) pot validar les desiderates.', 'permis');
+    if (LLISTES['Validació de desiderata'].indexOf(p.estat) < 0) throw errorPublic_('Estat no vàlid.', 'valor');
+    var ids = (p.ids || []).map(String), registres = [];
+    var lock = LockService.getDocumentLock();
+    lock.waitLock(30000);
+    try {
+      var sh = full_('Disponibilitat');
+      asseguraColumna_(sh, 'Validació', '@'); asseguraColumna_(sh, 'Validat per', '@');
+      var valors = sh.getDataRange().getValues(), cap = capcalera_(valors), iId = cap.indexOf('ID');
+      for (var i = 1; i < valors.length; i++) {
+        if (ids.indexOf(String(valors[i][iId])) < 0) continue;
+        var o = filaObjecte_(cap, valors[i]);
+        if (o.Nivell !== 'No') continue;
+        sh.getRange(i + 1, cap.indexOf('Validació') + 1).setValue(p.estat);
+        sh.getRange(i + 1, cap.indexOf('Validat per') + 1).setValue(p.estat === 'Pendent' ? '' : (u.real || u.email));
+        marcaControl_(sh, cap, i + 1, u, (Number(o['Versió']) || 0) + 1);
+        registres.push([u, 'Desiderata: validació', 'Disponibilitat', o.ID, o['Validació'] || 'Pendent', p.estat]);
+      }
+      SpreadsheetApp.flush();
+    } finally {
+      lock.releaseLock();
+      registres.forEach(function (x) { registrar_.apply(null, x); });
+    }
+    return { pestanya: dadesPestanya_(u, 'Disponibilitat', false) };
+  },
+
+  desaConfigDesiderates: function (u, p) { return desaConfigDesiderates_(u, p); },
+
   desaDisponibilitat: function (u, p) {
     if (!potHoraris_(u)) throw errorPublic_('No tens permís per modificar els horaris.', 'permis');
     var canvis = p.canvis || [], registres = [];
@@ -830,7 +925,8 @@ var ACCIONS = {
         var id = idAutomatic_('Disponibilitat', {}, existents); existents[id] = true;
         var nova = cap.map(function (col) {
           return ({ 'ID': id, 'Actiu': true, 'Tipus': c.Tipus, 'Element': net(c.Element), 'Dia': c.Dia, 'Inici': String(c.Inici), 'Final': String(c.Final),
-            'Nivell': c.Nivell, 'Motiu': net(c.Motiu || ''), 'Darrera modificació': new Date(), 'Modificat per': u.real || u.email, 'Versió': 1 })[col];
+            'Nivell': c.Nivell, 'Motiu': net(c.Motiu || ''), 'Validació': c.Tipus === 'Docent' && c.Nivell === 'No' ? ((te_(u, 'Administrador') || te_(u, 'Equip directiu')) ? 'Validada' : 'Pendent') : '',
+            'Darrera modificació': new Date(), 'Modificat per': u.real || u.email, 'Versió': 1 })[col];
         });
         var n = sh.getLastRow() + 1;
         sh.getRange(n, cap.indexOf('Inici') + 1, 1, 2).setNumberFormat('@');
@@ -1246,7 +1342,7 @@ function mouADotacions_(u, acr, sit, registres) {
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
 /** Versió del codi del servidor: l'app l'ensenya per saber si l'Apps Script publicat és l'últim. */
-var VERSIO_API = '2026-12-22a';
+var VERSIO_API = '2026-12-23a';
 
 var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-', 'Dotacions': 'DOT-' };
 
@@ -1317,6 +1413,7 @@ function permisos_(u) {
     tauler: te_(u, 'Administrador') || permis_(u, 'Equip directiu', 'tauler'),
     propostes: te_(u, 'Administrador') || permis_(u, 'Equip directiu', 'propostes') || permis_(u, 'Cap de departament', 'propostes') || permis_(u, 'Coordinació', 'propostes'),
     validaPropostes: (te_(u, 'Administrador') && !u.sucre) || permis_(u, 'Equip directiu', 'propostes'),
+    desiderates: permisDesiderates_(u), validaDesiderates: esDirector_(u),
     visual: !senseVisualitzacio_(u), sucreMode: u.sucre ? (u.sucreMode || 'Edita') : null,
     pestanyes: te_(u, 'Administrador') ? ['*'] : areesPermeses_().filter(function (a) { return a !== 'Blocs' && potArea_(u, a); })
       .filter(function (a) { return a !== 'Horaris'; })
@@ -1387,6 +1484,8 @@ function directori_() {
 function filtraPerProfessorat_(u, nom, files) {
   if (!nomesProfessorat_(u)) return files;
   // Horari no visible per a aquest docent (Permisos): no se li envia cap bloc ni sessió
+  // Desiderates: el professorat només veu les seves
+  if (nom === 'Disponibilitat') return files.filter(function (f) { return f.Tipus === 'Docent' && u.acronims.indexOf(String(f.Element)) >= 0; });
   var vd = veuDocent_(u);
   if (vd.horari === false && vd.assignacio === false && (nom === 'Blocs' || nom === 'Altres sessions' || nom === 'Disponibilitat' || nom === 'Substitucions')) return [];
   if (vd.horari === false && (nom === 'Altres sessions' || nom === 'Disponibilitat' || nom === 'Substitucions')) return [];
@@ -2081,7 +2180,7 @@ function pestanyesVisibles_(u) {
     return totes.filter(function (n) { return ['Registre', 'Correus', 'Dotacions', 'Ocupació espais'].indexOf(n) < 0; });
   // Professorat: només el que cal per als horaris (el seu, el dels companys, grups i aules) i les seves hores
   return ['Configuració', 'Departaments', 'Cicles', 'Grups', 'Mòduls', 'Matèries ESO', 'Matèries Batxillerat',
-    'Franges horàries', 'Mòduls per grup', 'Espais', 'Professorat', 'Blocs', 'Càrrecs', 'Reunions', 'Altres sessions'];
+    'Franges horàries', 'Mòduls per grup', 'Espais', 'Professorat', 'Blocs', 'Càrrecs', 'Reunions', 'Altres sessions', 'Disponibilitat'];
 }
 
 function potVeureColumna_(u, nomPestanya, col) {

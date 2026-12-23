@@ -68,8 +68,8 @@
           '<b>◀ ▶</b> tornen enrere i endavant pels horaris on has estat.'],
           imatges: [img('editor-navega')] },
         { sub: ['Edita professorat', 'Edita grup', 'Edita aula'], titol: 'Disponibilitat (desiderates)', text: [
-          'Prem <b>✏️ Marca franges</b>, tria per a qui (docent, grup o aula) i el nivell: <b>🚫 No disponible</b> o <b>⚠ Preferible no</b>. Després clica les franges.',
-          'Les franges «No disponible» compten com a conflicte i les «Preferible no», com a avís lleu.'],
+          'Prem <b>✏️ Marca franges</b>, tria per a qui (docent, grup o aula) i el nivell: <b>🚫 No</b> o <b>⚠ Millor no</b>. Després clica les franges.',
+          'Les franges «No» compten com a conflicte i les «Millor no», com a avís lleu. El «No» d\'un docent només és obligatori quan l\'ha validat el director.'],
           imatges: [img('editor-dispo-panell'), img('editor-dispo-graella')] },
         { sub: ['Edita professorat', 'Edita grup', 'Edita aula'], titol: 'Desar', text: [
           'Res no es guarda fins que prems <b>💾 Desa els canvis</b>. <b>↶ Desfés</b> torna enrere un pas i <b>Descarta</b> ho deixa tot com estava.'] }

@@ -335,8 +335,34 @@
         b.addEventListener('click', function () { deps.forEach(function (k) { plegat[k] = !tots; }); pinta(); });
         eines.push(b);
       }
+      if (g[0] === 'Professorat') eines.push(controlDesiderates());
       arrel.appendChild(seccio(g[0], g[1], g[2], llista.length, cos, eines));
     });
+  }
+
+  /** Desiderates: botó general per a tot el professorat, amb dates d'inici i final opcionals.
+   *  Amb el xec individual (columna «Desiderates») un docent hi pot entrar encara que el període s'hagi acabat. */
+  function controlDesiderates() {
+    var c = dades.desiderates || { obertes: false, des: '', fins: '' };
+    var avui = new Date(); avui = avui.getFullYear() + '-' + ('0' + (avui.getMonth() + 1)).slice(-2) + '-' + ('0' + avui.getDate()).slice(-2);
+    var dins = c.obertes && (!c.des || avui >= c.des) && (!c.fins || avui <= c.fins);
+    var des = el('input', { type: 'date', value: c.des || '', title: 'Des de' }), fins = el('input', { type: 'date', value: c.fins || '', title: 'Fins a (inclòs)' });
+    function desaC(obertes) {
+      if (des.value && fins.value && fins.value < des.value) { A.toast('La data final no pot ser anterior a la inicial', 'error'); return; }
+      A.carregant(true, 'Desant…');
+      A.apiDirecta('desaConfigDesiderates', { obertes: obertes, des: des.value, fins: fins.value }).then(function (r) {
+        A.carregant(false); dades = r; A.toast('Desiderates: desat', 'ok'); pinta();
+      }).catch(function (e) { A.carregant(false); if (!A.errorSessio(e)) A.toast(e.message, 'error'); });
+    }
+    des.addEventListener('change', function () { desaC(c.obertes); });
+    fins.addEventListener('change', function () { desaC(c.obertes); });
+    var chk = el('input', { type: 'checkbox' });
+    chk.checked = !!c.obertes;
+    chk.addEventListener('change', function () { desaC(chk.checked); });
+    return el('div', { class: 'perm-desiderates', title: 'Si està marcat, tot el professorat pot entrar les seves desiderates entre aquestes dates (sense dates: sempre). La columna «Desiderates» de cada docent ho canvia per a aquella persona: amb el xec individual hi pot entrar encara que el període hagi acabat.' }, [
+      el('label', { class: 'perm-des-chk' }, [chk, ' 🖍 Desiderates per a tot el professorat']),
+      el('span', { class: 'perm-periode' }, [des, el('span', { class: 'suau', text: '→' }), fins]),
+      el('span', { class: 'perm-periode-estat ' + (dins ? 'actiu' : 'inactiu'), text: !c.obertes ? 'Tancades' : dins ? 'Obertes ara' : 'Fora de període' })]);
   }
 
   window.Permisos = {

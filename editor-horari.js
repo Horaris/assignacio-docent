@@ -5,7 +5,7 @@
   var A = null;
   var DIES = ['Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres'];
   var PX = 1.45;                                   // píxels per minut
-  var E = { esborrany: {}, ses: {}, dis: {}, desfer: [], drag: null, sel: null, selS: null, modal: null, vista: null, modeDis: false, disQui: null, disNivell: 'No disponible' };
+  var E = { esborrany: {}, ses: {}, dis: {}, desfer: [], drag: null, sel: null, selS: null, modal: null, vista: null, modeDis: false, disQui: null, disNivell: 'No' };
   var GRAVETAT = {
     alta: { text: 'Conflicte', icona: '⛔', classe: 'alta' },
     mitjana: { text: 'Avís', icona: '⚠️', classe: 'mitjana' },
@@ -83,9 +83,11 @@
     return Object.keys(out).map(function (k) { return out[k]; });
   }
   /** Desiderates que afecten una posició per a un element (Tipus: Docent / Grup / Aula). */
+  /** «No» que compta com a obligatori: el d'un grup o aula, o el d'un docent validat pel director. Un «No» pendent o rebutjat compta com «Millor no». */
+  function esNoDis(d) { return d.Nivell === 'No' && (d.Tipus !== 'Docent' || d['Validació'] === 'Validada'); }
   function desideratesDe(tipus, elements, dia, ini, fi) {
     return desiderates().filter(function (d) {
-      return d.Tipus === tipus && elements.indexOf(String(d.Element)) >= 0 && d.Dia === dia && minuts(d.Inici) < fi && minuts(d.Final) > ini;
+      return (d.Nivell === 'No' || d.Nivell === 'Millor no') && d.Tipus === tipus && elements.indexOf(String(d.Element)) >= 0 && d.Dia === dia && minuts(d.Inici) < fi && minuts(d.Final) > ini;
     });
   }
   /** Canvia (a l'esborrany) el nivell d'una franja: null = treure-la. */
@@ -222,9 +224,9 @@
     // Desiderates: franges no disponibles (conflicte) o preferibles no (recomanació)
     [['Docent', docB, 'des-D'], ['Grup', [String(b.Grup)], 'des-G'], ['Aula', aulesB, 'des-A']].forEach(function (x) {
       desideratesDe(x[0], x[1], pos.Dia, pos.ini, pos.fi).forEach(function (d) {
-        var no = d.Nivell === 'No disponible';
+        var no = esNoDis(d);
         res.push({ tipus: x[2], gravetat: no ? 'alta' : 'baixa', desiderata: d,
-          text: (x[0] === 'Aula' ? 'L\'aula ' : x[0] === 'Grup' ? 'El grup ' : '') + d.Element + (no ? ' no està disponible' : ' prefereix no tenir res') + ' ' + d.Dia + ' ' + d.Inici + '–' + d.Final + (d.Motiu ? ' (' + d.Motiu + ')' : '') });
+          text: (x[0] === 'Aula' ? 'L\'aula ' : x[0] === 'Grup' ? 'El grup ' : '') + d.Element + (no ? ' no està disponible' : d.Nivell === 'No' ? ' no hi vol classe (pendent de validar pel director)' : ' prefereix no tenir res') + ' ' + d.Dia + ' ' + d.Inici + '–' + d.Final + (d.Motiu ? ' (' + d.Motiu + ')' : '') });
       });
     });
     var torn = String(grupInfo(b.Grup).Torn || '');
@@ -458,7 +460,7 @@
           c.addEventListener('drop', function (ev) { ev.preventDefault(); var id = E.drag; E.drag = null; deixa(id, dia, x, k); });
           var ds = desideratesDe(quiDis.tipus, [quiDis.element], dia, f.ini, f.fi)[0];
           if (ds) {
-            var no = ds.Nivell === 'No disponible';
+            var no = esNoDis(ds);
             c.classList.add(no ? 'ed-des-no' : 'ed-des-pref');
             c.appendChild(el('span', { class: 'ed-des', text: (no ? '🚫 ' : '⚠ ') + (dis ? ds.Nivell : ''), title: quiDis.element + ': ' + ds.Nivell + (ds.Motiu ? ' · ' + ds.Motiu : '') }));
             c._base = c.title += '\n' + (no ? '🚫 ' : '⚠ ') + quiDis.element + ': ' + ds.Nivell;
@@ -909,7 +911,7 @@
     obreModal('Canvia ' + (ss.Codi || 'la sessió') + ' de dia o d\'hora', cos, [aplicaB, opcio('Cancel·la', '', 'neutra', function () { })]);
   }
 
-  /** Marcar franges "No disponible" / "Preferible no" per al docent, el grup o les seves aules. */
+  /** Marcar franges "No" / "Millor no" per al docent, el grup o les seves aules. */
   function panellDisponibilitat(sel, meus) {
     var p = el('div', { class: 'ed-hores ed-dispo' + (E.modeDis ? ' actiu' : '') });
     p.appendChild(el('h3', { text: '🚫 Disponibilitat (desiderates)' }));
@@ -921,7 +923,7 @@
       var meves = desiderates().filter(function (d) {
         var q = quiDe(sel); return d.Tipus === q.tipus && d.Element === q.element;
       });
-      p.appendChild(el('p', { class: 'ajuda', text: meves.length ? meves.length + ' franges marcades. Clica «Marca franges» per canviar-les.' : 'No hi ha cap franja marcada. Les franges «No disponible» compten com a conflicte i les «Preferible no», com a recomanació.' }));
+      p.appendChild(el('p', { class: 'ajuda', text: meves.length ? meves.length + ' franges marcades. Clica «Marca franges» per canviar-les.' : 'No hi ha cap franja marcada. Les franges «No» compten com a conflicte i les «Millor no», com a recomanació. Un «No» d\'un docent només és obligatori quan l\'ha validat el director.' }));
       return p;
     }
     // Per a qui: el docent o grup de la vista, o una de les aules dels seus blocs
@@ -940,8 +942,8 @@
     }));
     s.addEventListener('change', function () { var o = opcions[Number(s.value)]; E.disQui = { tipus: o.tipus, element: o.element }; repinta(); });
     p.appendChild(el('label', { class: 'ed-dispo-qui' }, ['Per a: ', s]));
-    var niv = el('div', { class: 'ed-dispo-nivell' }, ['No disponible', 'Preferible no'].map(function (n) {
-      var b = el('button', { type: 'button', class: 'ed-dispo-b ' + (n === 'No disponible' ? 'no' : 'pref') + (E.disNivell === n ? ' actiu' : ''), text: (n === 'No disponible' ? '🚫 ' : '⚠ ') + n });
+    var niv = el('div', { class: 'ed-dispo-nivell' }, ['No', 'Millor no'].map(function (n) {
+      var b = el('button', { type: 'button', class: 'ed-dispo-b ' + (n === 'No' ? 'no' : 'pref') + (E.disNivell === n ? ' actiu' : ''), text: (n === 'No' ? '🚫 ' : '⚠ ') + n });
       b.addEventListener('click', function () { E.disNivell = n; repinta(); });
       return b;
     }));
@@ -952,7 +954,7 @@
     if (llistaD.length) p.appendChild(el('ul', { class: 'ed-dispo-llista' }, llistaD.map(function (d) {
       var x = el('button', { type: 'button', class: 'ed-dispo-x', text: '✕', title: 'Esborra' });
       x.addEventListener('click', function () { posaDis(d.Tipus, d.Element, d.Dia, minuts(d.Inici), minuts(d.Final), null); repinta(); });
-      return el('li', { class: d.Nivell === 'No disponible' ? 'no' : 'pref' }, [el('span', { text: d.Dia.slice(0, 2) + ' ' + d.Inici + '–' + d.Final + ' · ' + d.Nivell }), x]);
+      return el('li', { class: d.Nivell === 'No' ? 'no' : 'pref' }, [el('span', { text: d.Dia.slice(0, 2) + ' ' + d.Inici + '–' + d.Final + ' · ' + d.Nivell }), x]);
     })));
     return p;
   }

@@ -41,7 +41,9 @@ var LLISTES = {
   'Torn': ['Matí', 'Tarda'],
   'Dia': ['Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres'],
   'Tipus de disponibilitat': ['Docent', 'Grup', 'Aula'],
-  'Nivell de disponibilitat': ['No disponible', 'Preferible no'],
+  // Desiderates: «Es podria» (blau) és el valor per defecte i no es desa
+  'Nivell de disponibilitat': ['No', 'Millor no', 'Es podria', 'Sí'],
+  'Validació de desiderata': ['Pendent', 'Validada', 'Rebutjada'],
   'Estat de substitució': ['Activa', 'Tancada'],
   'Continuïtat': ['Continua', 'Pendent de confirmar', 'No continua', 'Nou'],
   'Fila del quadre': ['Automàtic', 'Segons el grup', 'ESO · ESO', 'BAT · Batxillerat', 'CFGB · C. form. g. bàsic', 'CFGM · C. form. g. mitjà', 'CFGS · C. form. g. superior', 'T-ESO · Tutoria ESO', 'T-BAT · Tutoria Batxillerat', 'T-FP · Tutoria FP', 'FCT · FCT - FP', 'PSI · Suport tècnic profes.', 'SIEI · Suport inten. Ed inclusiva', 'IFE · Itin. form. profes. IFE', 'PFI · Prog. de formació i inserció', 'CAM · Curs accés CFGM', 'CPIGS · Curs preparació inc. CFGS', 'PPAS · Preparació proves accés', 'IOC · IOC – suport', 'CEFP · Curs d\'especialització', 'CD · Càrrec directiu', 'CC · Càrrec coordinació', 'RD/RC · Reunions', 'G · Guàrdies', 'Altres', 'Fora del quadre (hores al centre)'],
@@ -267,7 +269,9 @@ var ESQUEMA = {
     { nom: 'Inici', tipus: 'text' },
     { nom: 'Final', tipus: 'text' },
     { nom: 'Nivell', tipus: 'text', llista: 'Nivell de disponibilitat' },
-    { nom: 'Motiu', tipus: 'text' }
+    { nom: 'Motiu', tipus: 'text' },
+    { nom: 'Validació', tipus: 'text', llista: 'Validació de desiderata' },   // només el vermell («No») d'un docent
+    { nom: 'Validat per', tipus: 'text' }
   ]},
   'Matèries ESO': { comunes: true, colsDe: 'Mòduls' },
   'Matèries Batxillerat': { comunes: true, colsDe: 'Mòduls' },

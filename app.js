@@ -1202,7 +1202,7 @@
   function nomSubstitut(acr) { var f = substitutsActius()[String(acr)]; return f ? [f.Nom, f['Cognom 1'], f['Cognom 2']].filter(Boolean).join(' ') : null; }
 
   window.App = {
-    substitutsActius: substitutsActius, nomSubstitut: nomSubstitut,
+    substitutsActius: substitutsActius, nomSubstitut: nomSubstitut, desplega: desplega,
     estat: estat, api: api, el: el, toast: toast, normalitza: normalitza, color: color,
     carregant: carregant, errorSessio: errorSessio, opcionsDe: opcionsDe, etiquetaRef: etiquetaRef,
     substitueixFila: substitueixFila, canviaMode: canviaMode, presencia: function () { if (temporitzadorPresencia) enviaPresencia(); }, refrescaDades: function () { if (estat.actual) pintaTaula(); },

@@ -40,6 +40,11 @@
     var subs = [['resum', 'Resum assignacions']];
     if (incoh) subs.push(['incoherencies', 'Incoherències de dades (' + incoh.length + ')']);
     if ((te('Administrador') || te('Equip directiu')) && window.EspaisOcupacio && window.EspaisOcupacio.disponible()) subs.push(['espais', 'Espais']);
+    // Validació de les desiderates vermelles: el director (cap de personal) i l'administrador
+    if ((A.estat.permisos || {}).validaDesiderates && window.Desiderates) {
+      var nPend = window.Desiderates.nombrePendents();
+      subs.push(['validacio', 'Validació' + (nPend ? ' (' + nPend + ')' : '')]);
+    }
     if (!subs.some(function (s) { return s[0] === vista.sub; })) vista.sub = 'resum';
     var barra = el('div', { class: 'subvistes' });
     subs.forEach(function (s) {
@@ -58,6 +63,14 @@
       var cosE = el('div');
       arrel.appendChild(cosE);
       window.EspaisOcupacio.pinta(cosE, pinta);
+      return;
+    }
+
+    if (vista.sub === 'validacio') {
+      arrel.appendChild(el('div', { class: 'cap-dep' }, [el('div', { class: 'cap-dep-titol' }, [el('h1', { text: 'Validació de desiderates' })])]));
+      var cosV = el('div');
+      arrel.appendChild(cosV);
+      window.Desiderates.pintaValidacio(cosV, pinta);
       return;
     }
 

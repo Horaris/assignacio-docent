@@ -1368,3 +1368,44 @@ p.avis-dot { color: var(--taronja); font-weight: 600; }
 .horari-petit { zoom: 0.667; }
 .amb-horari { cursor: pointer; }
 .amb-horari:hover { filter: brightness(0.95); box-shadow: 0 0 0 2px rgba(27, 47, 94, .25); }
+/* ================= Desiderates (Horari › Desiderates) ================= */
+.des-cont { max-width: 760px; }
+.des-retoladors { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
+.des-retolador { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px 6px 8px; border: 1.5px solid #c9d1dd; border-radius: 10px; background: #fff; cursor: pointer; font: inherit; text-align: left; }
+.des-retolador:hover:not(:disabled) { border-color: #8a96a8; }
+.des-retolador.actiu { border-color: #1b2f5e; box-shadow: 0 0 0 2px rgba(27, 47, 94, .2); background: #f3f6fb; }
+.des-retolador:disabled { opacity: .5; cursor: not-allowed; }
+.des-punta { width: 14px; height: 26px; border-radius: 3px 3px 7px 7px; border: 1px solid rgba(0, 0, 0, .35); transform: rotate(18deg); flex: none; }
+.des-nom-ret { font-weight: 700; }
+.des-desc { font-size: 11px; color: var(--suau); max-width: 12em; line-height: 1.2; }
+.des-eines { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.des-marc { display: inline-block; border: 1.5px solid #8a96a8; border-radius: 8px; overflow: hidden; }
+.des-taula { border-collapse: collapse; font-size: 11px; user-select: none; }
+.des-taula th { background: #f2f4f7; padding: 3px 8px; font-weight: 600; }
+.des-taula th.des-dia { min-width: 88px; cursor: pointer; }
+.des-taula th.des-hora { text-align: right; white-space: nowrap; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10.5px; color: #4a5566; cursor: pointer; }
+.des-taula td.des-cel { height: 22px; min-width: 88px; position: relative; text-align: center; border: 1px solid #fff; }
+.des-taula.amb-retolador td.des-cel:not(.des-bloq):hover { filter: brightness(.93); }
+.des-taula td.des-bloq { background: repeating-linear-gradient(135deg, #eceff3 0 5px, #e2e6ec 5px 10px); color: #8a94a3; font-size: 10px; box-shadow: none; }
+.des-taula tr.des-pati th { color: #8a94a3; }
+.des-taula tr.des-separador td { height: 6px; background: #8a96a8; padding: 0; }
+.des-taula td.des-pendent { background-image: repeating-linear-gradient(135deg, transparent 0 6px, rgba(255, 255, 255, .55) 6px 9px) !important; }
+.des-taula td.des-rebutjada { opacity: .7; }
+.des-marca { font-size: 10px; }
+.des-qui { position: absolute; left: 2px; bottom: 0; font-size: 9px; color: #333; opacity: .8; max-width: 84px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.des-compte { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; font-size: 12px; }
+.des-xip { border: 1.5px solid; border-radius: 999px; padding: 1px 9px; }
+.des-avis-vermell { color: #b3261e; font-weight: 600; margin-left: 6px; }
+/* Tauler › Validació */
+.des-val-docent { border: 1px solid #c9d1dd; border-radius: 8px; margin: 10px 0; overflow: hidden; background: #fff; }
+.des-val-cap { display: flex; align-items: center; gap: 6px; padding: 6px 10px; background: #f2f4f7; flex-wrap: wrap; }
+.des-val-cap .espai { flex: 1; }
+.des-val-taula { width: 100%; font-size: 13px; }
+.des-val-acc { white-space: nowrap; text-align: right; }
+.des-val-acc .boto, .des-val-cap .boto { margin-left: 4px; }
+.boto.boto-ok { background: #188038; border-color: #188038; color: #fff; }
+/* Permisos: desiderates del professorat */
+.perm-desiderates { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: 10px; font-size: 13px; padding: 3px 10px; border: 1px solid #c9d1dd; border-radius: 8px; background: #fff; }
+.perm-des-chk { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; cursor: pointer; }
+.des-cont { max-width: 920px; }
+.des-desc { max-width: 9.5em; }

@@ -772,7 +772,7 @@ var AREES_PERSONA = {
     ['horaris', 'edita', 'Edició d\'horaris'], ['propostes', 'edita', 'Propostes'], ['tauler', 'veu', 'Tauler']],
   'Cap de departament': [['horaris', 'edita', 'Horaris (professor, grup i aula)'], ['blocs', 'edita', 'Assignació de mòduls'], ['propostes', 'veu', 'Menú Propostes']],
   'Coordinació': [['horaris', 'edita', 'Horaris (professor, grup i aula)'], ['blocs', 'edita', 'Assignació de mòduls'], ['propostes', 'veu', 'Menú Propostes']],
-  'Professorat': [['horari', 'veu', 'Horari'], ['assignacio', 'veu', 'Assignació de mòduls']]
+  'Professorat': [['horari', 'veu', 'Horari'], ['assignacio', 'veu', 'Assignació de mòduls'], ['desiderates', 'edita', 'Desiderates']]
 };
 /** Nivell de cada coordinació (ensenyaments dels seus grups) si la columna «Nivell» és buida. */
 var NIVELLS_PER_CORREU = {
@@ -935,10 +935,12 @@ function permisosPersones_(u) {
     grups.Professorat.push(d);
   });
   var nivells = llegirPestanya_('Ensenyaments').files.filter(function (e) { return e.Actiu !== false; }).map(function (e) { return { id: e.ID, nom: e.Nom }; });
-  return { grups: grups, estat: estatCurs_(), arees: AREES_PERSONA, nivells: nivells, modesSucre: MODES_SUCRE, jo: String(u.real || u.email).toLowerCase() };
+  return { grups: grups, estat: estatCurs_(), arees: AREES_PERSONA, nivells: nivells, modesSucre: MODES_SUCRE, jo: String(u.real || u.email).toLowerCase(),
+    desiderates: configDesiderates_() };
 }
 var DEPS_MEMO_ = null;
 function defecteDocent_(area, dep) {
+  if (area === 'desiderates') return desideratesObertes_();
   var fase = faseCurs_();
   if (fase >= 3) return true;
   if (fase < 1) return false;
@@ -1038,3 +1040,81 @@ function dinsPeriode_(f) {
   return !(des && avui < des) && !(fins && avui > fins);
 }
 function isoDe_(v) { var d = dataDe_(v); return d ? Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd') : ''; }
+
+
+/* ---------- Desiderates del professorat ---------- */
+/** Configuració general: { obertes, des, fins } (dates en format aaaa-mm-dd). */
+function configDesiderates_() {
+  var ob = configuracio_('desiderates_obertes', false);
+  return { obertes: ob === true || String(ob).toUpperCase() === 'TRUE', des: isoDe_(configuracio_('desiderates_des', '')) || '', fins: isoDe_(configuracio_('desiderates_fins', '')) || '' };
+}
+/** El botó general està encès i avui és dins el període (si n'hi ha). */
+function desideratesObertes_() {
+  var c = configDesiderates_();
+  if (!c.obertes) return false;
+  var avui = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  return (!c.des || avui >= c.des) && (!c.fins || avui <= c.fins);
+}
+/** Pot pintar les desiderates d'aquest docent? Administrador i equip directiu: de tothom.
+ *  Docent: les seves, si té el xec individual (sempre) o, sense excepció, si el general és obert i dins el període. */
+function potDesiderates_(u, acronim) {
+  if (u.sucre) return false;
+  if (te_(u, 'Administrador') || te_(u, 'Equip directiu')) return true;
+  if (acronim && u.acronims.indexOf(String(acronim)) >= 0) {
+    var p = (u.perm || {}).Professorat;
+    if (!p) return false;
+    if (typeof p.exc.desiderates === 'boolean') return p.exc.desiderates;
+    return desideratesObertes_();
+  }
+  return false;
+}
+/** Desiderates que pot pintar: { tots: bool, propis: bool } (per a la interfície). */
+function permisDesiderates_(u) {
+  var tots = !u.sucre && (te_(u, 'Administrador') || te_(u, 'Equip directiu'));
+  return { tots: tots, propis: tots || u.acronims.some(function (a) { return potDesiderates_(u, a); }) };
+}
+/** Cap de personal: la persona amb el càrrec «Direcció» (i l'administrador). */
+function esDirector_(u) {
+  if (u.sucre) return false;
+  if (te_(u, 'Administrador')) return true;
+  var ok = false;
+  llegirPestanya_('Càrrecs').files.forEach(function (f) {
+    if (f.Actiu !== false && String(f['Càrrec']).trim() === 'Direcció' && u.acronims.indexOf(String(f.Docent)) >= 0) ok = true;
+  });
+  return ok;
+}
+/** Desa la configuració general de les desiderates (només l'administrador). params: { obertes, des, fins } */
+function desaConfigDesiderates_(u, p) {
+  if (!te_(u, 'Administrador') || u.sucre) throw errorPublic_('Només l\'administrador pot canviar els permisos.', 'permis');
+  var dd = p.des ? dataDe_(p.des) : null, df = p.fins ? dataDe_(p.fins) : null;
+  if (p.des && !dd || p.fins && !df) throw errorPublic_('Data no vàlida.', 'valor');
+  if (dd && df && df < dd) throw errorPublic_('La data final no pot ser anterior a la inicial.', 'valor');
+  var abans = configDesiderates_(), registres = [];
+  var lock = LockService.getDocumentLock();
+  lock.waitLock(20000);
+  try {
+    var sh = full_('Configuració'), valors = sh.getDataRange().getValues(), cap = capcalera_(valors);
+    var iId = cap.indexOf('ID'), iV = cap.indexOf('Valor'), iD = cap.indexOf('Descripció');
+    var posa = function (clau, v, desc) {
+      for (var i = 1; i < valors.length; i++) if (String(valors[i][iId]) === clau) {
+        if (String(valors[i][iV]) !== String(v)) { sh.getRange(i + 1, iV + 1).setValue(v); marcaControl_(sh, cap, i + 1, u, (Number(valors[i][cap.indexOf('Versió')]) || 0) + 1); }
+        return;
+      }
+      var fila = cap.map(function (col) {
+        return ({ 'ID': clau, 'Actiu': true, 'Valor': v, 'Descripció': desc, 'Darrera modificació': new Date(), 'Modificat per': u.real || u.email, 'Versió': 1 })[col];
+      });
+      sh.appendRow(fila.map(function (x) { return x === undefined ? '' : x; }));
+      valors = sh.getDataRange().getValues();
+    };
+    posa('desiderates_obertes', p.obertes === true, 'Desiderates: el professorat les pot entrar (botó general de Permisos)');
+    posa('desiderates_des', dd ? Utilities.formatDate(dd, Session.getScriptTimeZone(), 'yyyy-MM-dd') : '', 'Desiderates: data d\'inici del període (opcional)');
+    posa('desiderates_fins', df ? Utilities.formatDate(df, Session.getScriptTimeZone(), 'yyyy-MM-dd') : '', 'Desiderates: data final del període (opcional)');
+    SpreadsheetApp.flush();
+    registres.push([u, 'Permís: desiderates del professorat', 'Configuració', 'desiderates',
+      (abans.obertes ? 'Obertes' : 'Tancades') + ' ' + abans.des + '→' + abans.fins, (p.obertes ? 'Obertes' : 'Tancades') + ' ' + (p.des || '') + '→' + (p.fins || '')]);
+  } finally {
+    lock.releaseLock();
+    registres.forEach(function (x) { registrar_.apply(null, x); });
+  }
+  return permisosPersones_(u);
+}

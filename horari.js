@@ -229,6 +229,8 @@
     if ((vista.tipus === 'guardies' || vista.tipus === 'qui') && modeProfessor()) vista.tipus = 'docent';
     var potEditar = !!(window.EditorHorari && window.EditorHorari.disponible());
     if (/^edita/.test(vista.tipus) && !potEditar) vista.tipus = 'docent';
+    var permDes = (A.estat.permisos || {}).desiderates || {};
+    if (vista.tipus === 'desiderates' && !(permDes.propis || permDes.tots) || vista.tipus === 'desiderates' && !window.Desiderates) vista.tipus = 'docent';
     var esGrup = vista.tipus === 'grup' || vista.tipus === 'edita-grup', esAula = vista.tipus === 'edita-aula' || vista.tipus === 'aula';
     PX_MIN = vista.tipus === 'guardies' ? 2.8 : 1.25;      // més alçada per veure totes les persones de cada guàrdia
 
@@ -265,6 +267,7 @@
     } else {
       // El professorat també pot consultar l'horari dels companys (comença pel seu)
       opcions = Object.keys(ctx.docents).sort(function (a, b) { return sucre() ? a.localeCompare(b, 'ca') : ctx.docents[a].nom.localeCompare(ctx.docents[b].nom, 'ca'); });
+      if (vista.tipus === 'desiderates' && !permDes.tots) opcions = opcions.filter(function (a) { return propis.indexOf(a) >= 0; });   // el docent, només les seves
       if (!vista.acr || opcions.indexOf(vista.acr) < 0) vista.acr = propis.filter(function (a) { return opcions.indexOf(a) >= 0; })[0] || opcions[0] || null;
       etiq = function (a) { return sucre() ? a : ctx.docents[a].nom + ' (' + a + ')'; };
     }
@@ -303,8 +306,9 @@
     var eines = [];
     if (potGrups) {
       var seg = el('div', { class: 'segmentat' });
-      [['docent', 'Professorat'], ['grup', 'Grups'], ['aula', 'Aules']].concat(modeProfessor() ? [] : [['guardies', 'Guàrdies i dedicacions'], ['qui', 'Qui hi ha?']])
-        .concat(potEditar ? [['edita-docent', '✏️ Edita professorat'], ['edita-grup', '✏️ Edita grup'], ['edita-aula', '✏️ Edita aula']] : []).forEach(function (p) {
+      [['docent', 'Professorat'], ['grup', 'Grups'], ['aula', 'Aules']].concat(modeProfessor() ? [] : [['guardies', 'Què veure'], ['qui', 'Qui hi ha?']])
+        .concat(potEditar ? [['edita-docent', '✏️ Edita professorat'], ['edita-grup', '✏️ Edita grup'], ['edita-aula', '✏️ Edita aula']] : [])
+        .concat((permDes.propis || permDes.tots) && window.Desiderates ? [['desiderates', '🖍 Desiderates']] : []).forEach(function (p) {
         var bt = el('button', { type: 'button', class: vista.tipus === p[0] ? 'actiu' : '', text: p[1] });
         bt.addEventListener('click', function () { vista.tipus = p[0]; pinta(); });
         seg.appendChild(bt);
@@ -312,15 +316,16 @@
       eines.push(seg);
     }
     if (opcions.length > 1) eines.push(sel, el('span', { class: 'parell-fletxes' }, [anterior, seguent]));   // les dues fletxes sempre juntes
-    eines.push(imprimeix);
+    if (vista.tipus !== 'desiderates') eines.push(imprimeix);
     if (vista.tipus === 'docent' && vista.acr && veuQuadres()) eines.push(quadre);
     if (vista.tipus === 'docent' && veuQuadres()) { eines.push(quadres); eines.push(quadresFP); }
 
     arrel.appendChild(el('div', { class: 'capcalera-seccio no-imprimir' }, [
-      el('div', {}, [el('h1', { text: vista.tipus === 'edita-docent' ? 'Edita l\'horari del professorat' : vista.tipus === 'edita-grup' ? 'Edita l\'horari del grup' : vista.tipus === 'edita-aula' ? 'Edita l\'horari de l\'aula' : vista.tipus === 'grup' ? 'Horari del grup' : vista.tipus === 'aula' ? 'Horari de l\'aula' : vista.tipus === 'guardies' ? 'Guàrdies i dedicacions' : vista.tipus === 'qui' ? 'Qui hi ha de guàrdia o dedicació?' : 'Horari del professorat' }),
+      el('div', {}, [el('h1', { text: vista.tipus === 'edita-docent' ? 'Edita l\'horari del professorat' : vista.tipus === 'edita-grup' ? 'Edita l\'horari del grup' : vista.tipus === 'edita-aula' ? 'Edita l\'horari de l\'aula' : vista.tipus === 'grup' ? 'Horari del grup' : vista.tipus === 'aula' ? 'Horari de l\'aula' : vista.tipus === 'guardies' ? 'Guàrdies i dedicacions' : vista.tipus === 'qui' ? 'Qui hi ha de guàrdia o dedicació?' : vista.tipus === 'desiderates' ? 'Desiderates' : 'Horari del professorat' }),
         el('p', { class: 'subtitol', text: /^edita/.test(vista.tipus) ? 'Mou els blocs, deixa\'ls a la safata i decideix què fer amb els conflictes. Res no es guarda fins que prems «Desa els canvis».'
           : vista.tipus === 'grup' ? 'Curs vinent · matèries, docents, aules, tutoria i pla lector'
           : vista.tipus === 'aula' ? 'Curs vinent · qui fa classe a cada aula'
+          : vista.tipus === 'desiderates' ? 'Tria un retolador i pinta les franges on vols (o no vols) tenir classe. Per defecte, tot és blau.'
           : vista.tipus === 'qui' ? 'Clica una franja de l\'horari i et diré qui té guàrdia o dedicació en aquella hora'
           : vista.tipus === 'guardies' ? 'Marca les guàrdies i dedicacions que vulguis veure: surten sobre un horari en blanc amb les persones que les fan'
           : 'Curs vinent · classes, tutories, guàrdies, reunions i dedicacions' })]),
@@ -332,6 +337,7 @@
     else if (vista.tipus === 'aula') pintaAula(arrel, ctx, vista.aula);
     else if (vista.tipus === 'guardies') pintaGuardies(arrel, ctx);
     else if (vista.tipus === 'qui') pintaQui(arrel, ctx);
+    else if (vista.tipus === 'desiderates') window.Desiderates.pinta(arrel, ctx, vista.acr, { tots: !!permDes.tots, nom: vista.acr && ctx.docents[vista.acr] ? ctx.docents[vista.acr].nom : vista.acr });
     else pintaDocent(arrel, ctx);
   }
 
