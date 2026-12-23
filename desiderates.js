@@ -28,7 +28,8 @@
   /** Dimarts de 15:00 a 17:45: reunions per a tothom. */
   function esReunio(dia, ini) { return dia === 'Dimarts' && min(ini) >= 15 * 60 && min(ini) < 17 * 60 + 45; }
 
-  var st = { retolador: null, pintant: false, pendents: {}, temps: null, qui: false, graella: {}, avisat: false };
+  var st = { retolador: null, pintant: false, pendents: {}, temps: null, qui: false, graella: {}, avisat: false,
+    traç: null, desfer: {}, refer: {} };   // desfer/refer: per docent, llista de traços [{ k, Dia, Inici, Final, abans, despres }]
 
   function files() { var t = A.estat.pestanyes.Disponibilitat; return t ? t.files : []; }
   function delDocent(acr) { return files().filter(function (d) { return d.Tipus === 'Docent' && String(d.Element) === String(acr) && d.Actiu !== false; }); }
@@ -83,6 +84,15 @@
       b.addEventListener('click', function () { st.retolador = st.retolador === n.id ? null : n.id; repinta(); });
       barra.appendChild(b);
     });
+    // Desfés / refés (un pas = un traç: tot el que s'ha pintat sense deixar anar el ratolí)
+    var pilaD = st.desfer[acr] || [], pilaR = st.refer[acr] || [];
+    var bD = el('button', { type: 'button', class: 'des-desfer', title: 'Desfés l\'últim traç' + (pilaD.length ? ' (' + pilaD.length + ')' : '') }, [el('span', { class: 'des-desfer-ic', text: '↶' }), el('span', { text: 'Desfés' })]);
+    var bR = el('button', { type: 'button', class: 'des-desfer', title: 'Refés' + (pilaR.length ? ' (' + pilaR.length + ')' : '') }, [el('span', { class: 'des-desfer-ic', text: '↷' }), el('span', { text: 'Refés' })]);
+    if (!editable || !pilaD.length) bD.disabled = true;
+    if (!editable || !pilaR.length) bR.disabled = true;
+    bD.addEventListener('click', function () { mouTraç(st.desfer, st.refer, 'abans'); });
+    bR.addEventListener('click', function () { mouTraç(st.refer, st.desfer, 'despres'); });
+    barra.appendChild(el('span', { class: 'des-desfer-grup' }, [bD, bR]));
     cont.appendChild(barra);
 
     var eines = el('div', { class: 'des-eines' });
@@ -107,7 +117,7 @@
     var cap = el('tr', {}, [el('th', { class: 'des-hora', text: '' })]);
     DIES.forEach(function (dia) {
       var th = el('th', { class: 'des-dia', text: dia, title: editable ? 'Clica per pintar tot el ' + dia.toLowerCase() : '' });
-      th.addEventListener('click', function () { if (st.retolador && editable) franges.forEach(function (f) { if (!f[2]) pintaCela(dia, f); }); });
+      th.addEventListener('click', function () { if (st.retolador && editable) { iniciaTraç(); franges.forEach(function (f) { if (!f[2]) pintaCela(dia, f); }); acabaTraç(); } });
       cap.appendChild(th);
     });
     taula.appendChild(el('thead', {}, [cap]));
@@ -117,7 +127,7 @@
       if (abansTarda && min(f[0]) >= 15 * 60) { abansTarda = false; cos.appendChild(el('tr', { class: 'des-separador' }, [el('td', { colspan: '6' })])); }
       var tr = el('tr', { class: f[2] ? 'des-pati' : '' });
       var th = el('th', { class: 'des-hora', text: f[0] + '–' + f[1], title: f[2] || (editable ? 'Clica per pintar tota la fila' : '') });
-      th.addEventListener('click', function () { if (st.retolador && editable && !f[2]) DIES.forEach(function (dia) { pintaCela(dia, f); }); });
+      th.addEventListener('click', function () { if (st.retolador && editable && !f[2]) { iniciaTraç(); DIES.forEach(function (dia) { pintaCela(dia, f); }); acabaTraç(); } });
       tr.appendChild(th);
       DIES.forEach(function (dia) {
         var td;
@@ -125,7 +135,7 @@
         else if (esReunio(dia, f[0])) td = el('td', { class: 'des-cel des-bloq', text: 'Reunions', title: 'Dimarts a la tarda: reunions per a tothom' });
         else {
           td = el('td', { class: 'des-cel', 'data-k': clau(dia, f[0], f[1]) });
-          td.addEventListener('mousedown', function (ev) { if (ev.button !== 0 || !st.retolador || !editable) return; ev.preventDefault(); st.pintant = true; pintaCela(dia, f); });
+          td.addEventListener('mousedown', function (ev) { if (ev.button !== 0 || !st.retolador || !editable) return; ev.preventDefault(); st.pintant = true; iniciaTraç(); pintaCela(dia, f); });
           td.addEventListener('mouseenter', function () { if (st.pintant) pintaCela(dia, f); });
           estil(td, model[clau(dia, f[0], f[1])]);
         }
@@ -171,12 +181,25 @@
       if (ara === st.retolador) return;
       model[k] = Object.assign({}, m || {}, { Nivell: st.retolador, _pendent: true, 'Validació': st.retolador === 'No' ? (direccio() ? 'Validada' : 'Pendent') : '', 'Modificat per': (A.estat.perfil || {}).email });
       st.pendents[k + '|' + acr] = { docent: acr, Dia: dia, Inici: hh(f[0]), Final: hh(f[1]), Nivell: st.retolador };
+      if (st.traç) st.traç.passos.push({ k: k, Dia: dia, Inici: hh(f[0]), Final: hh(f[1]), abans: ara, despres: st.retolador });
       var td = taula.querySelector('td[data-k="' + k + '"]');
       if (td) estil(td, model[k]);
       if (st.retolador === 'No' && !direccio() && !st.avisat) { st.avisat = true; if (st.pintant) st.calAvis = true; else avisVermell(); }   // l'avís, en deixar anar el ratolí
       programa();
     }
 
+    function iniciaTraç() { st.traç = { acr: acr, passos: [] }; }
+    /** Torna a posar un traç sencer amb els nivells d'abans (desfer) o de després (refer). */
+    function mouTraç(de, a, quin) {
+      var pila = de[acr] || [], t = pila.pop();
+      if (!t) return;
+      (a[acr] = a[acr] || []).push(t);
+      t.passos.forEach(function (p) {
+        st.pendents[p.k + '|' + acr] = { docent: acr, Dia: p.Dia, Inici: p.Inici, Final: p.Final, Nivell: p[quin] };
+      });
+      programa();
+      repinta();
+    }
     function repinta() { if (window.Horari) window.Horari.pinta(); }
   }
 
@@ -192,8 +215,17 @@
   }
 
   /* ================= Desar (en segon pla, sense bloquejar) ================= */
+  /** Tanca el traç actual i el posa a la pila de desfer (i buida la de refer). */
+  function acabaTraç() {
+    var t = st.traç; st.traç = null;
+    if (!t || !t.passos.length) return;
+    (st.desfer[t.acr] = st.desfer[t.acr] || []).push(t);
+    if (st.desfer[t.acr].length > 50) st.desfer[t.acr].shift();
+    st.refer[t.acr] = [];
+    if (window.Horari && !st.pintant) setTimeout(function () { if (!st.pintant) window.Horari.pinta(); }, 0);   // activa el botó Desfés
+  }
   document.addEventListener('mouseup', function () {
-    if (st.pintant) { st.pintant = false; programa(); }
+    if (st.pintant) { st.pintant = false; acabaTraç(); programa(); }
     if (st.calAvis) { st.calAvis = false; avisVermell(); }
   });
   function programa() {
