@@ -1,0 +1,482 @@
+"""Motor d'horaris GHO amb CP-SAT (Google OR-Tools).
+
+Rep les dades del full (en JSON, des de l'Apps Script) i els grups que s'han de fer; retorna una proposta
+(dia i hora de cada bloc) sense escriure res enlloc. Les regles són les del document «Regles del motor d'horaris».
+No guarda cap dada: tot viu només durant la petició.
+"""
+import collections
+import itertools
+import time
+
+from ortools.sat.python import cp_model
+
+DIES = ['Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres']
+# Franges de FP. Matí: hores en punt, pati 11:00-11:30. Tarda: sessions de 55 min, pati 17:45-18:15.
+FRANGES = {
+    'Matí': [(480, 540), (540, 600), (600, 660), (690, 750), (750, 810), (810, 870)],
+    'Tarda': [(900, 955), (955, 1010), (1010, 1065), (1095, 1150), (1150, 1205), (1205, 1260)],
+}
+PATI_DESPRES = 2                                  # el pati és entre la 3a i la 4a sessió del torn
+REUNIONS = ('Dimarts', 900, 1065)                 # dimarts de 15:00 a 17:45: reunions, cap classe
+QUIMICA = ('CMOL', 'CSPF', 'CSAC')                # G3 obligatòria
+IPO = ('1709', '1710')
+CAPACITAT = {'B200': (2, True)}                   # espai: (grups alhora, mai dos de 1r)
+PESOS = dict(matitarda=60, forat_docent=12, teoria_pati=4, practica_pati=40, hora_tardana=1,
+             millor_no=20, si=5, canvi=8)
+
+
+def mins(h):
+    if h is None or h == '':
+        return None
+    p = str(h).strip().split(':')
+    try:
+        return int(p[0]) * 60 + int(p[1][:2])
+    except (ValueError, IndexError):
+        return None
+
+
+def hhmm(m):
+    return '%02d:%02d' % divmod(int(m), 60)
+
+
+def cert(v):
+    return v is True or str(v).strip().upper() in ('TRUE', 'VERDADERO', 'CERT', '1', 'SÍ', 'SI')
+
+
+def llista(v):
+    return [x.strip() for x in str(v or '').replace(',', ';').split(';') if x.strip()]
+
+
+def solapa(a, b, c, d):
+    return a < d and c < b
+
+
+class Problema:
+    def __init__(self, d):
+        self.grups = list(d['grups'])
+        self.opc = d.get('opcions') or {}
+        self.pesos = dict(PESOS, **(self.opc.get('pesos') or {}))
+        info = {str(g['ID']): g for g in d.get('grupsInfo', [])}
+        self.torn = {g: ('Tarda' if 'tarda' in str((info.get(g) or {}).get('Torn', '')).lower() else 'Matí') for g in self.grups}
+        self.cicle = {g: str((info.get(g) or {}).get('Cicle', '')) for g in self.grups}
+        self.curs = lambda g: 1 if str(g).startswith('1') else 2
+        # Espais: tipus principal + «També és»
+        self.tipus_esp = {}
+        for e in d.get('espais', []):
+            self.tipus_esp[str(e['ID'])] = [str(e.get('Tipus', ''))] + llista(e.get('També és'))
+        # Mòduls de projecte (G5)
+        self.projectes = set()
+        for m in d.get('moduls', []):
+            if str(m.get('Mòdul')) == '1713' or str(m.get('Nom', '')).strip().lower().startswith('projecte intermodular'):
+                self.projectes.add((str(m.get('Cicle')), str(m.get('Mòdul'))))
+
+        self.mou, self.fixos_propis, self.avisos = [], [], []
+        self.ocup_doc = collections.defaultdict(list)    # docent -> [(dia, ini, fi, tipus)]
+        self.ocup_esp = collections.defaultdict(list)    # espai  -> [(dia, ini, fi, grup)]
+        self.ocup_grup = collections.defaultdict(list)   # grup   -> [(dia, ini, fi)]
+        for b in d.get('blocs', []):
+            if not cert(b.get('Actiu', True)):
+                continue
+            g = str(b.get('Grup', ''))
+            docs = sorted({x for x in [b.get('Docent 1'), b.get('Docent 2')] if x})
+            esps = llista(b.get('Espais 1'))
+            if b.get('Modalitat') in ('Desdoblament', 'Quadrimestral'):
+                esps = sorted(set(esps + llista(b.get('Espais 2'))))
+            dia = DIES.index(b['Dia']) if b.get('Dia') in DIES else None
+            ini, fi = mins(b.get('Inici')), mins(b.get('Final'))
+            col = dia is not None and ini is not None and fi is not None
+            if g in self.grups:
+                franges = FRANGES[self.torn[g]]
+                ss = [k for k, (a, z) in enumerate(franges) if col and a >= ini and z <= fi]
+                encaixa = col and ss and franges[ss[0]][0] == ini and franges[ss[-1]][1] == fi and ss == list(range(ss[0], ss[-1] + 1))
+                fix = cert(b.get('Fix')) or cert(b.get('Franja compartida'))
+                if col and (fix or not encaixa):
+                    if not encaixa and not fix:
+                        self.avisos.append('%s (%s) no encaixa a les franges de %s: es deixa on és' % (b['ID'], g, self.torn[g].lower()))
+                    self.fixos_propis.append(b['ID'])
+                    self._ocupa(dia, ini, fi, g, docs, esps, propi=True)
+                    continue
+                if not col and not self.opc.get('ambSafata', True):
+                    continue
+                L = len(ss) if col else max(1, int(round(float(str(b.get('Durada') or 1).replace(',', '.')))))
+                practica = any(t[0] != 'Aula de teoria' and ('Laboratori' in t or 'Taller' in t) for t in (self.tipus_esp.get(e, ['']) for e in esps))
+                self.mou.append(dict(id=b['ID'], grup=g, modul=str(b.get('Mòdul', '')), L=L, docents=docs, espais=esps,
+                                     practica=practica, modalitat=b.get('Modalitat', ''), ara=(dia, ss[0]) if col else None))
+            elif col:
+                self._ocupa(dia, ini, fi, g, docs, esps, propi=False)
+        for s in d.get('sessions', []):
+            if not cert(s.get('Actiu', True)) or s.get('Dia') not in DIES:
+                continue
+            dia, ini, fi = DIES.index(s['Dia']), mins(s.get('Inici')), mins(s.get('Final'))
+            if ini is None or fi is None:
+                continue
+            if s.get('Docent'):
+                self.ocup_doc[str(s['Docent'])].append((dia, ini, fi, s.get('Tipus', '')))
+            if str(s.get('Grup', '')) in self.grups:
+                self.ocup_grup[str(s['Grup'])].append((dia, ini, fi))
+            if s.get('Tipus') == 'Tutoria':
+                for e in llista(s.get('Espai')):
+                    self.ocup_esp[e].append((dia, ini, fi, str(s.get('Grup', ''))))
+        # Desiderates dels docents: (dia, ini, fi, nivell, validada)
+        self.des = collections.defaultdict(list)
+        for r in d.get('disponibilitat', []):
+            if r.get('Tipus') != 'Docent' or r.get('Dia') not in DIES:
+                continue
+            ini, fi = mins(r.get('Inici')), mins(r.get('Final'))
+            if ini is None or fi is None:
+                continue
+            self.des[str(r['Element'])].append((DIES.index(r['Dia']), ini, fi, r.get('Nivell'), r.get('Validació') == 'Validada'))
+
+    def _ocupa(self, dia, ini, fi, g, docs, esps, propi):
+        for x in docs:
+            self.ocup_doc[x].append((dia, ini, fi, 'classe'))
+        for e in esps:
+            self.ocup_esp[e].append((dia, ini, fi, g))
+        if propi:
+            self.ocup_grup[g].append((dia, ini, fi))
+
+    # ---------- utilitats ----------
+    def fr(self, b): return FRANGES[self.torn[b['grup']]]
+
+    def interval(self, b, d, s):
+        f = self.fr(b)
+        return f[s][0], f[s + b['L'] - 1][1]
+
+    def creua_pati(self, s, L): return s <= PATI_DESPRES < s + L - 1
+
+    def es_projecte(self, b): return (self.cicle[b['grup']], b['modul']) in self.projectes
+
+    def segon_cicle(self, g): return self.curs(g) == 2 and self.cicle[g][:2] in ('CM', 'CS')
+
+    def doc_fix(self, p, d, a, z): return any(x[0] == d and solapa(x[1], x[2], a, z) for x in self.ocup_doc[p])
+
+    def grup_fix(self, g, d, a, z): return any(x[0] == d and solapa(x[1], x[2], a, z) for x in self.ocup_grup[g])
+
+    def esp_fix(self, e, d, a, z): return sorted({x[3] for x in self.ocup_esp[e] if x[0] == d and solapa(x[1], x[2], a, z)})
+
+    def es_reunio(self, d, a, z): return DIES[d] == REUNIONS[0] and solapa(a, z, REUNIONS[1], REUNIONS[2])
+
+    def classe_mati(self, p, d): return any(x[0] == d and x[1] < 900 and x[3] in ('classe', 'Tutoria') for x in self.ocup_doc[p])
+
+    def classe_tarda(self, p, d): return any(x[0] == d and x[1] >= 900 and x[3] in ('classe', 'Tutoria') for x in self.ocup_doc[p])
+
+    def opcio_valida(self, b, d, s):
+        """None si el bloc pot començar a (d, s); si no, el motiu."""
+        f = self.fr(b)
+        if s + b['L'] > len(f):
+            return 'no hi cap'
+        a, z = self.interval(b, d, s)
+        sess = [f[t] for t in range(s, s + b['L'])]
+        if any(self.es_reunio(d, x, y) for x, y in sess):
+            return 'reunions de dimarts'
+        if b['practica'] and self.creua_pati(s, b['L']) and self.cicle[b['grup']] in QUIMICA:
+            return 'pràctiques partides pel pati'
+        if any(self.grup_fix(b['grup'], d, x, y) for x, y in sess):
+            return 'el grup ja té classe'
+        for p in b['docents']:
+            if any(self.doc_fix(p, d, x, y) for x, y in sess):
+                return 'el docent %s està ocupat' % p
+            for (dd, i, fi, niv, val) in self.des[p]:
+                if dd == d and niv == 'No' and val and solapa(a, z, i, fi):
+                    return 'desiderata «No» validada de %s' % p
+            dema = [x[1] for x in self.ocup_doc[p] if x[0] == d + 1]
+            if dema and (1440 - z) + min(dema) < 720:
+                return 'menys de 12 h de descans per a %s' % p
+            ahir = [x[2] for x in self.ocup_doc[p] if x[0] == d - 1]
+            if ahir and (1440 - max(ahir)) + a < 720:
+                return 'menys de 12 h de descans per a %s' % p
+        for e in b['espais']:
+            cap, no11 = CAPACITAT.get(e, (1, False))
+            for x, y in sess:
+                fx = self.esp_fix(e, d, x, y)
+                if len(fx) >= cap or (no11 and self.curs(b['grup']) == 1 and any(self.curs(g) == 1 for g in fx)):
+                    return 'l\'espai %s està ocupat' % e
+        return None
+
+
+def resol(dades):
+    t0 = time.time()
+    P = Problema(dades)
+    segons = min(float(P.opc.get('segons', 45)), 280)
+    md = cp_model.CpModel()
+    x, motius_no = {}, {}
+    for b in P.mou:
+        motius = collections.Counter()
+        for d in range(5):
+            for s in range(len(P.fr(b))):
+                m = P.opcio_valida(b, d, s)
+                if m:
+                    motius[m] += 1
+                    continue
+                x[b['id'], d, s] = md.NewBoolVar('x_%s_%d_%d' % (b['id'], d, s))
+        if not any(k[0] == b['id'] for k in x):
+            motius_no[b['id']] = ', '.join('%s (%d)' % kv for kv in motius.most_common(3)) or 'cap lloc possible'
+    # Els blocs sense cap lloc es deixen fora i s'expliquen
+    mou = [b for b in P.mou if b['id'] not in motius_no]
+    per_bloc = collections.defaultdict(list)
+    for (i, d, s), v in x.items():
+        per_bloc[i].append(v)
+    for b in mou:
+        md.AddExactlyOne(per_bloc[b['id']])
+
+    def occ(b, d, t):
+        return [x[b['id'], d, s] for s in range(max(0, t - b['L'] + 1), t + 1) if (b['id'], d, s) in x]
+
+    obj = []
+    # ---- Grups: una classe alhora, sense forats (G1), primeres hores (G2), IPO als extrems (G4), màxim 4 no-projecte a 2n (G5)
+    for g in P.grups:
+        bg = [b for b in mou if b['grup'] == g]
+        f = FRANGES[P.torn[g]]
+        for d in range(5):
+            o = []
+            for t, (a, z) in enumerate(f):
+                terms = [v for b in bg for v in occ(b, d, t)]
+                fixa = 1 if P.grup_fix(g, d, a, z) else 0
+                md.Add(sum(terms) + fixa <= 1)
+                ov = md.NewBoolVar('')
+                md.Add(ov == sum(terms) + fixa)
+                o.append(ov)
+                obj.append(P.pesos['hora_tardana'] * t * ov)
+            for t1, t2, t3 in itertools.combinations(range(len(f)), 3):
+                md.Add(o[t1] + o[t3] - o[t2] <= 1)
+            if P.segon_cicle(g):
+                md.Add(sum(v for b in bg if not P.es_projecte(b) for t in range(len(f)) for v in occ(b, d, t))
+                       + sum(1 for (a, z) in f if P.grup_fix(g, d, a, z)) <= 4)
+            if P.cicle[g].startswith('CS'):
+                for b in bg:
+                    if b['modul'] not in IPO:
+                        continue
+                    for s in range(len(f)):
+                        if (b['id'], d, s) not in x:
+                            continue
+                        for t1 in range(0, s):
+                            for t2 in range(s + b['L'], len(f)):
+                                md.Add(x[b['id'], d, s] + o[t1] + o[t2] <= 2)
+    # ---- Docents: una classe alhora, 12 h de descans entre blocs que es mouen, màxim 8 h (D4), matí i tarda (D5), forats (D6), desiderates
+    docs = sorted({p for b in mou for p in b['docents']})
+    totes = sorted({(tn, t) for tn in FRANGES for t in range(len(FRANGES[tn]))}, key=lambda k: FRANGES[k[0]][k[1]][0])
+    for p in docs:
+        bp = [b for b in mou if p in b['docents']]
+        o = {}
+        for d in range(5):
+            for tn, t in totes:
+                terms = [v for b in bp if P.torn[b['grup']] == tn for v in occ(b, d, t)]
+                if not terms:
+                    continue
+                md.Add(sum(terms) <= 1)
+                ov = md.NewBoolVar('')
+                md.Add(ov == sum(terms))
+                o[d, tn, t] = ov
+        for d in range(5):
+            # D4
+            fixmin = sum(fi - i for (dd, i, fi, tp) in P.ocup_doc[p] if dd == d and tp == 'classe')
+            durs = [(FRANGES[tn][t][1] - FRANGES[tn][t][0]) * v for (dd, tn, t), v in o.items() if dd == d]
+            if durs:
+                md.Add(fixmin + sum(durs) <= 480)
+            # D3 entre blocs que es mouen (els fixos ja s'han tingut en compte en les opcions)
+            if d < 4:
+                for (dd, tn, t), v in o.items():
+                    if dd != d:
+                        continue
+                    fi = FRANGES[tn][t][1]
+                    for (d2, tn2, t2), v2 in o.items():
+                        if d2 == d + 1 and (1440 - fi) + FRANGES[tn2][t2][0] < 720:
+                            md.Add(v + v2 <= 1)
+            # D5: matí i tarda el mateix dia (excepte dimarts)
+            if DIES[d] != 'Dimarts':
+                m_var = [v for (dd, tn, t), v in o.items() if dd == d and tn == 'Matí']
+                t_var = [v for (dd, tn, t), v in o.items() if dd == d and tn == 'Tarda']
+                mf, tf = P.classe_mati(p, d), P.classe_tarda(p, d)
+                if not (mf and tf) and (m_var or mf) and (t_var or tf):
+                    am = 1 if mf else md.NewBoolVar('')
+                    at = 1 if tf else md.NewBoolVar('')
+                    if not mf:
+                        md.AddMaxEquality(am, m_var)
+                    if not tf:
+                        md.AddMaxEquality(at, t_var)
+                    z = md.NewBoolVar('')
+                    md.Add(z >= am + at - 1)
+                    obj.append(P.pesos['matitarda'] * z)
+            # D6: forats dins de cada torn (compten com a ocupades les guàrdies, dedicacions, reunions…)
+            for tn, f in FRANGES.items():
+                if not any((d, tn, t) in o for t in range(len(f))):
+                    continue
+                oc = []
+                for t, (a, z) in enumerate(f):
+                    if P.doc_fix(p, d, a, z):
+                        oc.append(1)
+                    else:
+                        oc.append(o.get((d, tn, t), 0))
+                for t in range(1, len(f) - 1):
+                    if isinstance(oc[t], int) and oc[t] == 1:
+                        continue
+                    ab, de = oc[:t], oc[t + 1:]
+                    if not any(not isinstance(v, int) or v for v in ab) or not any(not isinstance(v, int) or v for v in de):
+                        continue
+                    va, vd = md.NewBoolVar(''), md.NewBoolVar('')
+                    md.AddMaxEquality(va, [v for v in ab])
+                    md.AddMaxEquality(vd, [v for v in de])
+                    gap = md.NewBoolVar('')
+                    md.Add(gap >= va + vd - oc[t] - 1)
+                    obj.append(P.pesos['forat_docent'] * gap)
+            # Desiderates «Millor no» (i «No» sense validar) / «Sí»
+            for (dd, i, fi, niv, val) in P.des[p]:
+                if dd != d:
+                    continue
+                for (d2, tn, t), v in o.items():
+                    if d2 != d or not solapa(FRANGES[tn][t][0], FRANGES[tn][t][1], i, fi):
+                        continue
+                    if niv == 'Millor no' or (niv == 'No' and not val):
+                        obj.append(P.pesos['millor_no'] * v)
+                    elif niv == 'Sí':
+                        obj.append(-P.pesos['si'] * v)
+    # ---- Espais: un grup per espai (B200: dos, mai dos de 1r)
+    for e in sorted({e for b in mou for e in b['espais']}):
+        be = [b for b in mou if e in b['espais']]
+        cap, no11 = CAPACITAT.get(e, (1, False))
+        for d in range(5):
+            for tn, f in FRANGES.items():
+                for t, (a, z) in enumerate(f):
+                    terms = [v for b in be if P.torn[b['grup']] == tn for v in occ(b, d, t)]
+                    if not terms:
+                        continue
+                    fx = P.esp_fix(e, d, a, z)
+                    md.Add(sum(terms) + len(fx) <= cap)
+                    if no11:
+                        pr = [v for b in be if P.torn[b['grup']] == tn and P.curs(b['grup']) == 1 for v in occ(b, d, t)]
+                        if pr:
+                            md.Add(sum(pr) + sum(1 for g in fx if P.curs(g) == 1) <= 1)
+    # ---- Preferències sobre la col·locació de cada bloc
+    for (i, d, s), v in x.items():
+        b = next(bb for bb in mou if bb['id'] == i)
+        if P.creua_pati(s, b['L']):
+            obj.append((P.pesos['practica_pati'] if b['practica'] else P.pesos['teoria_pati']) * v)
+        if P.opc.get('canviMinim') and b['ara'] and (d, s) != b['ara']:
+            obj.append(P.pesos['canvi'] * v)
+    md.Minimize(sum(obj))
+
+    sv = cp_model.CpSolver()
+    sv.parameters.max_time_in_seconds = max(5.0, segons - (time.time() - t0))
+    sv.parameters.num_workers = int(P.opc.get('fils', 8))
+    sv.parameters.random_seed = int(P.opc.get('llavor', 1))
+    st = sv.Solve(md)
+    nom = sv.StatusName(st)
+    res = dict(estat=nom, temps=round(time.time() - t0, 1), blocs=len(P.mou), variables=len(x),
+               fixos=P.fixos_propis, avisos=P.avisos,
+               noColocats=[{'id': i, 'motiu': m} for i, m in motius_no.items()])
+    if st not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        res['missatge'] = ('No hi ha cap horari que compleixi totes les regles obligatòries amb aquestes dades.'
+                           if st == cp_model.INFEASIBLE else 'No s\'ha trobat cap horari en el temps disponible.')
+        return res
+    pos = {}
+    for (i, d, s), v in x.items():
+        if sv.Value(v):
+            b = next(bb for bb in mou if bb['id'] == i)
+            a, z = P.interval(b, d, s)
+            pos[i] = {'Dia': DIES[d], 'Inici': hhmm(a), 'Final': hhmm(z), '_d': d, '_s': s}
+    res.update(objectiu=sv.ObjectiveValue(), cota=sv.BestObjectiveBound(), optim=(st == cp_model.OPTIMAL))
+    res['ara'] = avalua(P, {b['id']: b['ara'] for b in P.mou if b['ara']})
+    res['nou'] = avalua(P, {i: (p['_d'], p['_s']) for i, p in pos.items()})
+    res['posicions'] = {i: {k: v for k, v in p.items() if not k.startswith('_')} for i, p in pos.items()}
+    res['canvis'] = sum(1 for b in P.mou if b['id'] in pos and b['ara'] != (pos[b['id']]['_d'], pos[b['id']]['_s']))
+    return res
+
+
+def avalua(P, pos):
+    """Compta incompliments i preferències d'una col·locació (la d'ara o la proposada), amb les mateixes regles."""
+    occ = collections.defaultdict(list)
+    blocs = [b for b in P.mou if b['id'] in pos]
+    for b in blocs:
+        d, s = pos[b['id']]
+        for t in range(s, s + b['L']):
+            a, z = P.fr(b)[t]
+            occ['g', b['grup'], d, P.torn[b['grup']], t].append(b)
+            for p in b['docents']:
+                occ['p', p, d, P.torn[b['grup']], t].append(b)
+            for e in b['espais']:
+                occ['e', e, d, P.torn[b['grup']], t].append(b)
+    dur, tou = collections.Counter(), collections.Counter()
+    det = collections.defaultdict(list)
+
+    def mal(k, t):
+        dur[k] += 1
+        det[k].append(t)
+    for (tp, qui, d, tn, t), l in occ.items():
+        a, z = FRANGES[tn][t]
+        h = '%s %s' % (DIES[d], hhmm(a))
+        if tp == 'g' and len(l) + (1 if P.grup_fix(qui, d, a, z) else 0) > 1:
+            mal('Grup amb dues classes alhora', '%s %s' % (qui, h))
+        if tp == 'p' and (len(l) > 1 or P.doc_fix(qui, d, a, z)):
+            mal('Docent a dos llocs alhora', '%s %s' % (qui, h))
+        if tp == 'e':
+            gs = {b['grup'] for b in l} | set(P.esp_fix(qui, d, a, z))
+            cap, no11 = CAPACITAT.get(qui, (1, False))
+            if len(gs) > cap or (no11 and sum(1 for g in gs if P.curs(g) == 1) > 1):
+                mal('Espai amb massa grups', '%s %s: %s' % (qui, h, ', '.join(sorted(gs))))
+    for b in blocs:
+        d, s = pos[b['id']]
+        a, z = P.interval(b, d, s)
+        if P.es_reunio(d, a, z):
+            mal('Classe en hora de reunions', b['id'])
+        if P.creua_pati(s, b['L']):
+            if b['practica'] and P.cicle[b['grup']] in QUIMICA:
+                mal('Pràctiques partides pel pati (química)', '%s %s %s' % (b['grup'], b['modul'], DIES[d]))
+            elif b['practica']:
+                tou['Pràctiques partides pel pati'] += 1
+            else:
+                tou['Teoria partida pel pati'] += 1
+        for p in b['docents']:
+            for (dd, i, fi, niv, val) in P.des[p]:
+                if dd == d and solapa(a, z, i, fi):
+                    if niv == 'No' and val:
+                        mal('Classe en una desiderata «No» validada', '%s %s %s' % (p, DIES[d], hhmm(i)))
+                    elif niv in ('No', 'Millor no'):
+                        tou['Classes en «Millor no»'] += 1
+                    elif niv == 'Sí':
+                        tou['Classes en «Sí» (com més, millor)'] += 1
+    for g in P.grups:
+        f = FRANGES[P.torn[g]]
+        for d in range(5):
+            o = [1 if occ.get(('g', g, d, P.torn[g], t)) or P.grup_fix(g, d, a, z) else 0 for t, (a, z) in enumerate(f)]
+            if 1 in o:
+                p0, u = o.index(1), len(o) - 1 - o[::-1].index(1)
+                forats = sum(1 for t in range(p0, u + 1) if not o[t])
+                if forats:
+                    mal('Forats a l\'horari del grup', '%s %s (%d)' % (g, DIES[d], forats))
+            if P.segon_cicle(g):
+                n = sum(1 for t in range(len(f)) for b in occ.get(('g', g, d, P.torn[g], t), []) if not P.es_projecte(b)) \
+                    + sum(1 for (a, z) in f if P.grup_fix(g, d, a, z))
+                if n > 4:
+                    mal('Més de 4 sessions no-projecte al dia (2n)', '%s %s (%d)' % (g, DIES[d], n))
+    for b in blocs:
+        if P.cicle[b['grup']].startswith('CS') and b['modul'] in IPO:
+            d, s = pos[b['id']]
+            f = P.fr(b)
+            o = [1 if occ.get(('g', b['grup'], d, P.torn[b['grup']], t)) or P.grup_fix(b['grup'], d, a, z) else 0 for t, (a, z) in enumerate(f)]
+            if any(o[:s]) and any(o[s + b['L']:]):
+                mal('IPO entremig d\'altres mòduls', '%s %s %s' % (b['grup'], b['modul'], DIES[d]))
+    for p in sorted({p for b in blocs for p in b['docents']}):
+        for d in range(5):
+            meus = [(tn, t) for (tp, q, dd, tn, t) in occ if tp == 'p' and q == p and dd == d]
+            if not meus:
+                continue
+            fins = max(FRANGES[tn][t][1] for tn, t in meus)
+            dema = [x[1] for x in P.ocup_doc[p] if x[0] == d + 1] + \
+                   [FRANGES[tn][t][0] for (tp, q, dd, tn, t) in occ if tp == 'p' and q == p and dd == d + 1]
+            if d < 4 and dema and (1440 - fins) + min(dema) < 720:
+                mal('Menys de 12 h de descans', '%s %s→%s' % (p, DIES[d], DIES[d + 1]))
+            minuts = sum(fi - i for (dd, i, fi, tp) in P.ocup_doc[p] if dd == d and tp == 'classe') + \
+                sum(FRANGES[tn][t][1] - FRANGES[tn][t][0] for tn, t in meus)
+            if minuts > 480:
+                mal('Més de 8 h de classe al dia', '%s %s' % (p, DIES[d]))
+            if DIES[d] != 'Dimarts':
+                m_ = P.classe_mati(p, d) or any(tn == 'Matí' for tn, t in meus)
+                t_ = P.classe_tarda(p, d) or any(tn == 'Tarda' for tn, t in meus)
+                if m_ and t_:
+                    tou['Docents amb classe de matí i de tarda el mateix dia'] += 1
+            for tn, f in FRANGES.items():
+                o = [1 if (tn, t) in meus or P.doc_fix(p, d, a, z) else 0 for t, (a, z) in enumerate(f)]
+                if any((tn, t) in meus for t in range(len(f))):
+                    p0, u = o.index(1), len(o) - 1 - o[::-1].index(1)
+                    tou['Forats a l\'horari dels docents'] += sum(1 for t in range(p0, u + 1) if not o[t])
+    return {'obligatories': dict(dur), 'preferencies': dict(tou), 'detall': {k: v[:20] for k, v in det.items()}}
