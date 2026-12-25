@@ -12,7 +12,7 @@
 
 var DOMINI = 'biada.net';
 /** Úniques accions que pot fer l'administrador de sucre: només lectura. */
-var ACCIONS_SUCRE = ['sessio', 'dades', 'pestanya', 'registre', 'presencia', 'cursos', 'propostes'];
+var ACCIONS_SUCRE = ['sessio', 'dades', 'pestanya', 'registre', 'presencia', 'cursos', 'propostes', 'versionsHorari', 'estatVersioHorari'];
 var ROLS_GESTIONATS_AL_FULL = ['Administrador', 'Equip directiu'];
 
 /* ---------------- Entrada ---------------- */
@@ -598,6 +598,46 @@ var ACCIONS = {
    * params: { departament, publicat?: bool, bloquejat?: bool }
    */
   /**
+   * Versions de l'horari d'un departament (cada «Desa els canvis» de l'editor n'és una), de la més nova a la més antiga.
+   * params: { dep }
+   */
+  versionsHorari: function (u, p) {
+    if (!potHoraris_(u)) throw errorPublic_('No tens permís per veure els horaris.', 'permis');
+    var dep = net(p.dep), deps = horarisDeps_(u);
+    if (deps && deps.indexOf(dep) < 0) throw errorPublic_('No és del teu departament.', 'permis');
+    var per = {}, ordre = [];
+    filesVersions_().forEach(function (v) {
+      var items = v.items.filter(function (x) { return x[1] === dep; });
+      if (!items.length) return;
+      if (!per[v.id]) { per[v.id] = { id: v.id, data: v.data, usuari: v.usuari, nom: v.nom, blocs: 0, sessions: 0 }; ordre.push(v.id); }
+      items.forEach(function (x) { if (x[0] === 'B') per[v.id].blocs++; else per[v.id].sessions++; });
+    });
+    return { versions: ordre.reverse().slice(0, 300).map(function (id) { return per[id]; }) };
+  },
+  /**
+   * Com estaven els blocs i les sessions d'un departament just després d'una versió (id = '' → abans del primer desat).
+   * Només torna els que s'han mogut després; el client els carrega a l'editor com a esborrany.
+   */
+  estatVersioHorari: function (u, p) {
+    if (!potHoraris_(u)) throw errorPublic_('No tens permís per veure els horaris.', 'permis');
+    var dep = net(p.dep), id = net(p.id), deps = horarisDeps_(u);
+    if (deps && deps.indexOf(dep) < 0) throw errorPublic_('No és del teu departament.', 'permis');
+    var totes = filesVersions_(), darrera = -1;
+    if (id) { totes.forEach(function (v, i) { if (v.id === id) darrera = i; }); if (darrera < 0) throw errorPublic_('No trobo aquesta versió.', 'no_trobat'); }
+    var blocs = {}, sessions = {};
+    totes.slice(darrera + 1).forEach(function (v) {
+      if (v.id === id) return;
+      v.items.forEach(function (x) {
+        if (x[1] !== dep) return;
+        var m = x[0] === 'B' ? blocs : sessions;
+        if (!m[x[2]]) m[x[2]] = x[3];                 // el primer «abans» després de la versió = com estava en aquella versió
+        else Object.keys(x[3]).forEach(function (k) { if (!(k in m[x[2]])) m[x[2]][k] = x[3][k]; });
+      });
+    });
+    return { blocs: blocs, sessions: sessions };
+  },
+
+  /**
    * Editor d'horaris · desa d'un cop els canvis d'hora (i, si cal, d'aula o de franja compartida) de diversos blocs.
    * params: { canvis: [{ id, versio, Dia, Inici, Final, 'Espais 1'?, 'Espais 2'?, 'Franja compartida'? }] }
    * Dia/Inici/Final buits = el bloc torna a la safata (sense hora).
@@ -606,7 +646,7 @@ var ACCIONS = {
     if (!potHoraris_(u)) throw errorPublic_('No tens permís per modificar els horaris.', 'permis');
     var canvis = p.canvis || [];
     if (!canvis.length) return { blocs: [] };
-    var registres = [], resultat = [];
+    var registres = [], resultat = [], itemsV = [];
     var lock = LockService.getDocumentLock();
     lock.waitLock(30000);
     try {
@@ -651,8 +691,10 @@ var ACCIONS = {
         if (!abans.length) return;
         marcaControl_(sh, cap, r + 1, u, (Number(actual['Versió']) || 0) + 1);
         registres.push([u, 'Horari modificat', 'Blocs', c.id, abans.join(' · '), despres.join(' · '), desferCel_('Blocs', c.id, dif)]);
+        itemsV.push({ t: 'B', id: String(c.id), fila: actual, dif: dif });
       });
       SpreadsheetApp.flush();
+      guardaVersio_(u, p, itemsV);
       canvis.forEach(function (c) { resultat.push(llegirFilaPerId_('Blocs', c.id)); });
     } finally {
       lock.releaseLock();
@@ -950,7 +992,7 @@ var ACCIONS = {
     if (!potHoraris_(u)) throw errorPublic_('No tens permís per modificar els horaris.', 'permis');
     var canvis = p.canvis || [];
     if (!canvis.length) return { sessions: [] };
-    var registres = [], resultat = [];
+    var registres = [], resultat = [], itemsV = [];
     var lock = LockService.getDocumentLock();
     lock.waitLock(30000);
     try {
@@ -992,8 +1034,10 @@ var ACCIONS = {
         if (!abans.length) return;
         marcaControl_(sh, cap, r + 1, u, (Number(actual['Versió']) || 0) + 1);
         registres.push([u, c.esborra === true ? 'Sessió esborrada' : 'Sessió modificada', 'Altres sessions', c.id, abans.join(' · '), despres.join(' · '), desferCel_('Altres sessions', c.id, dif)]);
+        itemsV.push({ t: 'S', id: String(c.id), fila: actual, dif: dif });
       });
       SpreadsheetApp.flush();
+      guardaVersio_(u, p, itemsV);
       canvis.forEach(function (c) { resultat.push(llegirFilaPerId_('Altres sessions', c.id)); });
     } finally {
       lock.releaseLock();
@@ -1342,7 +1386,7 @@ function mouADotacions_(u, acr, sit, registres) {
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
 /** Versió del codi del servidor: l'app l'ensenya per saber si l'Apps Script publicat és l'últim. */
-var VERSIO_API = '2026-12-23a';
+var VERSIO_API = '2026-12-25a';
 
 var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-', 'Dotacions': 'DOT-' };
 
@@ -2236,6 +2280,65 @@ function llegirPestanyaDelFull_(ss, nom) {
 }
 
 /* ---------------- Registre ---------------- */
+
+/* ---------------- Versions de l'horari (editor) ----------------
+ * Pestanya «Versions horari» del full del curs: una fila per desat (o més, si el desat és molt gran), només amb els
+ * increments: per a cada bloc o sessió que ha canviat, el departament i els valors d'abans i de després.
+ * Canvis (JSON): [[tipus 'B'|'S', departament, id, {abans}, {després}], …]. No conté cap dada personal.
+ */
+var PESTANYA_VERSIONS = 'Versions horari';
+function valorVersio_(k, v) {
+  if (k === 'Franja compartida' || k === 'Fix' || k === 'Actiu') return v === true || String(v).toLowerCase() === 'true';
+  if (v instanceof Date) return (k === 'Inici' || k === 'Final') ? Utilities.formatDate(v, Session.getScriptTimeZone(), 'H:mm') : mostra_(v);
+  return v === null || v === undefined ? '' : String(v);
+}
+function fullVersions_() {
+  var ss = llibre_(), sh = ss.getSheetByName(PESTANYA_VERSIONS);
+  if (!sh) {
+    sh = ss.insertSheet(PESTANYA_VERSIONS);
+    sh.getRange(1, 1, 1, 6).setValues([['Versió', 'Data', 'Usuari', 'Nom', 'Departaments', 'Canvis']]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+    sh.getRange('A:F').setNumberFormat('@');
+  }
+  return sh;
+}
+function guardaVersio_(u, p, items) {
+  if (!items.length || (u && u.sucre)) return;
+  try {
+    var depDe = {}, depDocent = {};
+    llegirPestanya_('Mòduls per grup').files.forEach(function (f) { depDe[f.Grup + '|' + f['Mòdul']] = String(f.Departament || ''); });
+    llegirPestanya_('Professorat').files.forEach(function (f) { if (f['Acrònim']) depDocent[String(f['Acrònim'])] = String(f.Departament || ''); });
+    var canvis = items.map(function (it) {
+      var f = it.fila, dep = it.t === 'B' ? (depDe[f.Grup + '|' + f['Mòdul']] || (typeof departamentDelGrup_ === 'function' ? departamentDelGrup_(f.Grup) : '') || '')
+        : (f.Docent ? depDocent[String(f.Docent)] || '' : (typeof departamentDelGrup_ === 'function' ? departamentDelGrup_(f.Grup) : '') || '');
+      var ab = {}, de = {};
+      Object.keys(it.dif).forEach(function (k) { ab[k] = valorVersio_(k, it.dif[k][0]); de[k] = valorVersio_(k, it.dif[k][1]); });
+      return [it.t, String(dep || ''), it.id, ab, de];
+    });
+    var id = net(p.versioId) || ('V' + new Date().getTime().toString(36)), nom = net(p.nomVersio).slice(0, 80);
+    var deps = canvis.map(function (c) { return c[1]; }).filter(function (d, i, v) { return d && v.indexOf(d) === i; }).join(', ');
+    var data = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss');
+    var files = [], tros = [];
+    canvis.forEach(function (c) { tros.push(c); if (JSON.stringify(tros).length > 40000) { files.push(tros.slice(0, -1)); tros = [c]; } });
+    if (tros.length) files.push(tros);
+    var sh = fullVersions_();
+    sh.getRange(sh.getLastRow() + 1, 1, files.length, 6).setNumberFormat('@')
+      .setValues(files.map(function (t) { return [id, data, u.real || u.email || '', nom, deps, JSON.stringify(t)]; }));
+  } catch (e) { console.error('No s\'ha pogut desar la versió: ' + e); }
+}
+/** Totes les versions en ordre de desat: [{ id, data, usuari, nom, items }] (les files d'un mateix desat s'ajunten). */
+function filesVersions_() {
+  var sh = llibre_().getSheetByName(PESTANYA_VERSIONS);
+  if (!sh || sh.getLastRow() < 2) return [];
+  var out = [], idx = {};
+  sh.getRange(2, 1, sh.getLastRow() - 1, 6).getValues().forEach(function (r) {
+    var id = String(r[0] || ''); if (!id) return;
+    var items = []; try { items = JSON.parse(r[5] || '[]'); } catch (e) { items = []; }
+    if (idx[id] === undefined) { idx[id] = out.length; out.push({ id: id, data: String(r[1] || ''), usuari: String(r[2] || ''), nom: String(r[3] || ''), items: [] }); }
+    out[idx[id]].items = out[idx[id]].items.concat(items);
+  });
+  return out;
+}
 
 function registrar_(u, accio, pestanya, idFila, abans, despres, desfer) {
   if (u && u.sucre) return;                       // l'administrador de sucre no deixa cap rastre al full

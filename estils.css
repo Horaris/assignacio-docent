@@ -1527,3 +1527,7 @@ body.amb-calaix .ed-barra { top: var(--alt-barra, 68px); }
 .ed-mini .ed-safata-compacta { margin-top: 6px; padding: 4px 6px; }
 .ed-mini .ed-safata-compacta h3 { font-size: 11.5px; }
 .ed-mini .ed-safata-compacta .ed-bloc-safata { width: 92px; min-width: 0; padding: 12px 3px; font-size: 10px; }
+/* Versions de l'editor */
+.ed-nom-versio { font: inherit; font-size: 12px; padding: 3px 8px; border: 1px solid #c9d1dd; border-radius: 8px; width: 180px; }
+.ed-nom-versio:disabled { background: #f3f5f8; }
+.ed-versions { font: inherit; font-size: 12px; padding: 3px 6px; border: 1px solid #c9d1dd; border-radius: 8px; max-width: 260px; background: #fff; }

@@ -688,7 +688,7 @@ function resolProposta_(u, p) {
     var sessions = params._sessions; delete params._sessions;
     try {
       resultat = fn(u, params);
-      if (sessions && sessions.length) resultat = { blocs: resultat, sessions: ACCIONS.desaSessions(u, { canvis: sessions }) };
+      if (sessions && sessions.length) resultat = { blocs: resultat, sessions: ACCIONS.desaSessions(u, { canvis: sessions, versioId: params.versioId, nomVersio: params.nomVersio }) };
     }
     catch (e) { throw errorPublic_('No s\'ha pogut aplicar la proposta ' + pr.ID + ': ' + (e.publica ? e.message : String(e.message || e)) + ' Potser el bloc ha canviat després: rebutja-la i demana al cap que la torni a fer.', 'proposta'); }
   }

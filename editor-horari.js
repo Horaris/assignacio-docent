@@ -1058,7 +1058,9 @@
         if (!n || !window.confirm('Vols descartar els ' + n + ' canvis sense desar?')) return;
         E.esborrany = {}; E.ses = {}; E.dis = {}; E.desfer = []; E.selS = null; repinta();
       }),
-      boto('💾 Desa els canvis', 'boto-petit', desa)
+      nomVersioInput(n),
+      boto('💾 Desa els canvis', 'boto-petit', desa),
+      selectorVersions()
     ]);
     botons.childNodes[0].disabled = !E.desfer.length;
     botons.childNodes[1].disabled = !n;
@@ -1500,6 +1502,86 @@
     ]);
   }
 
+  /* ================= Versions (cada desat és una versió del departament) ================= */
+  function nomVersioInput(n) {
+    var i = el('input', { type: 'text', class: 'ed-nom-versio', placeholder: 'Nom de la versió (opcional)', maxlength: '80', title: 'Si vols, posa un nom a aquesta versió (p. ex. «Proposta A»). Es desa en clicar «Desa els canvis».' });
+    i.value = E.nomVersio || '';
+    i.disabled = !n;
+    i.addEventListener('input', function () { E.nomVersio = i.value; });
+    return i;
+  }
+  function etiquetaVersio(v) {
+    var m = String(v.data || '').match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2})/);
+    var quan = m ? m[3] + '/' + m[2] + ' ' + m[4] : v.data;
+    var qui = String(v.usuari || '').split('@')[0];
+    var n = (v.blocs ? v.blocs + (v.blocs === 1 ? ' bloc' : ' blocs') : '') + (v.blocs && v.sessions ? ', ' : '') + (v.sessions ? v.sessions + (v.sessions === 1 ? ' sessió' : ' sessions') : '');
+    return quan + ' · ' + qui + (v.nom ? ' · «' + v.nom + '»' : '') + (n ? ' (' + n + ')' : '');
+  }
+  function selectorVersions() {
+    E.versions = E.versions || {};
+    var dep = E.dep, llista = E.versions[dep];
+    var s = el('select', { class: 'ed-versions', title: 'Versions desades del departament: tria\'n una per carregar-la com a esborrany' });
+    s.appendChild(el('option', { value: '', text: '🕘 Versions…' }));
+    if (!dep) { s.disabled = true; return s; }
+    if (!llista) {
+      s.appendChild(el('option', { value: '', text: 'Carregant…', disabled: 'disabled' }));
+      if (!E.carregantVersions) {
+        E.carregantVersions = true;
+        A.apiDirecta('versionsHorari', { dep: dep }).then(function (r) { E.versions[dep] = r.versions || []; })
+          .catch(function () { E.versions[dep] = []; })
+          .then(function () { E.carregantVersions = false; repinta(); });
+      }
+      return s;
+    }
+    if (!llista.length) s.appendChild(el('option', { value: '', text: 'Encara no hi ha cap versió desada', disabled: 'disabled' }));
+    llista.forEach(function (v, i) { s.appendChild(el('option', { value: v.id, text: (i === 0 ? '● ' : '') + etiquetaVersio(v) + (i === 0 ? ' · actual' : '') })); });
+    if (llista.length) s.appendChild(el('option', { value: '__inici', text: '⏮ Abans del primer desat' }));
+    s.addEventListener('change', function () {
+      var id = s.value; if (!id) return;
+      var v = llista.filter(function (x) { return x.id === id; })[0];
+      carregaVersio(id === '__inici' ? '' : id, v ? etiquetaVersio(v) : 'abans del primer desat');
+      s.value = '';
+    });
+    return s;
+  }
+  /** Carrega una versió com a esborrany: no s'escriu res fins que es clica «Desa els canvis». */
+  function carregaVersio(id, etiqueta) {
+    var n = nCanvis();
+    if (n && !window.confirm('Tens ' + n + ' canvis sense desar. Si carregues la versió, es descartaran. Continuar?')) return;
+    A.carregant(true, 'Carregant la versió…');
+    A.apiDirecta('estatVersioHorari', { dep: E.dep, id: id }).then(function (r) {
+      A.carregant(false);
+      var d0 = instantania(); d0.desc = 'Carregar versió'; E.desfer.push(d0);
+      E.esborrany = {}; E.ses = {}; E.dis = {}; E.sel = null; E.selS = null;
+      var nb = 0, ns = 0, noRec = 0, alie = 0;
+      var igual = function (k, a, b) {
+        if (k === 'Franja compartida' || k === 'Fix') return (a === true) === (b === true);
+        if (k === 'Inici' || k === 'Final') return minuts(a) === minuts(b) || String(a == null ? '' : a) === String(b == null ? '' : b);
+        return String(a == null ? '' : a) === String(b == null ? '' : b);
+      };
+      Object.keys(r.blocs || {}).forEach(function (bid) {
+        var o = original(bid); if (!o) return;
+        if (!delMeu(o)) { alie++; return; }
+        var ab = r.blocs[bid], nou = {};
+        Object.keys(ab).forEach(function (k) { if (!igual(k, o[k], ab[k])) nou[k] = ab[k]; });
+        if (Object.keys(nou).length) { E.esborrany[bid] = nou; nb++; }
+      });
+      Object.keys(r.sessions || {}).forEach(function (sid) {
+        var o = sessioOriginal(sid), ab = r.sessions[sid];
+        if (!o) { if (ab.Actiu === true) noRec++; return; }
+        var nou = {};
+        ['Dia', 'Inici', 'Final'].forEach(function (k) { if (k in ab && !igual(k, o[k], ab[k])) nou[k] = ab[k]; });
+        if (Object.keys(nou).length) { E.ses[sid] = nou; ns++; }
+      });
+      E.nomVersio = 'Tornada a: ' + etiqueta;
+      if (!nb && !ns) A.toast('L\'horari ja és igual que aquesta versió.', 'ok');
+      else A.toast('Versió carregada com a esborrany: ' + nb + ' blocs' + (ns ? ' i ' + ns + ' sessions' : '') + ' tornen a com estaven. Revisa-ho i clica «Desa els canvis».', 'ok');
+      if (noRec) A.toast(noRec + ' sessions esborrades després no es poden recuperar des d\'aquí.', 'error');
+      if (alie) A.toast(alie + ' blocs no són del teu departament i no s\'han tocat.', 'error');
+      repinta();
+    }).catch(function (e) { A.carregant(false); if (!A.errorSessio(e)) A.toast(e.message, 'error'); });
+  }
+
   function desa() {
     var ids = Object.keys(E.esborrany), idsS = Object.keys(E.ses), clausD = Object.keys(E.dis);
     if (!ids.length && !idsS.length && !clausD.length) return;
@@ -1512,27 +1594,30 @@
       var o = sessioOriginal(id);
       return Object.assign({ id: id, versio: o ? o['Versió'] : '' }, E.ses[id]);
     });
+    var vid = 'V' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), vnom = String(E.nomVersio || '').trim();
+    var ver = { versioId: vid, nomVersio: vnom };
+    if (E.versions) delete E.versions[E.dep];
     A.carregant(true, 'Desant ' + (canvis.length + canvisS.length + canvisD.length) + ' canvis…');
     if (A.calProposta && A.calProposta('desaHoraris') && (canvis.length || canvisS.length)) {
       // Curs productiu: tots els canvis de blocs i sessions van en una sola proposta per a l'administrador
       (canvisD.length ? A.api('desaDisponibilitat', { canvis: canvisD }) : Promise.resolve(null)).then(function () {
         E.dis = {};
-        return canvis.length ? A.api('desaHoraris', { canvis: canvis, _sessions: canvisS }) : A.api('desaSessions', { canvis: canvisS });
+        return canvis.length ? A.api('desaHoraris', Object.assign({ canvis: canvis, _sessions: canvisS }, ver)) : A.api('desaSessions', Object.assign({ canvis: canvisS }, ver));
       }).catch(function (err) {
         A.carregant(false);
-        if (err && err.proposta) { E.esborrany = {}; E.ses = {}; E.desfer = []; E.selS = null; repinta(); return; }
+        if (err && err.proposta) { E.esborrany = {}; E.ses = {}; E.desfer = []; E.selS = null; E.nomVersio = ''; repinta(); return; }
         if (!A.errorSessio(err)) A.toast(err.message, 'error');
       });
       return;
     }
-    var pas1 = canvis.length ? A.api('desaHoraris', { canvis: canvis }) : Promise.resolve({ blocs: [] });
+    var pas1 = canvis.length ? A.api('desaHoraris', Object.assign({ canvis: canvis }, ver)) : Promise.resolve({ blocs: [] });
     pas1.then(function (r) {
       (r.blocs || []).forEach(function (nou) {
         var vell = A.estat.pestanyes.Blocs.files.filter(function (x) { return String(x.ID) === String(nou.ID); })[0];
         A.substitueixFila('Blocs', vell || null, nou);
       });
       E.esborrany = {};
-      return canvisS.length ? A.api('desaSessions', { canvis: canvisS }) : { sessions: [] };
+      return canvisS.length ? A.api('desaSessions', Object.assign({ canvis: canvisS }, ver)) : { sessions: [] };
     }).then(function (r) {
       (r.sessions || []).forEach(function (nou) {
         if (!nou) return;
@@ -1547,7 +1632,7 @@
         A.estat.pestanyes['Disponibilitat'] = t.files ? t : { columnes: cols, files: t.valors.map(function (v) { var o = {}; cols.forEach(function (c, i) { o[c] = v[i]; }); return o; }) };
       }
       A.carregant(false);
-      E.dis = {}; E.desfer = []; E.selS = null;
+      E.dis = {}; E.desfer = []; E.selS = null; E.nomVersio = '';
       A.toast('Horaris desats (' + (canvis.length ? canvis.length + ' blocs' : '') + (canvis.length && canvisS.length ? ' i ' : '') + (canvisS.length ? canvisS.length + ' sessions' : '') + (canvisD.length ? ((canvis.length || canvisS.length) ? ' i ' : '') + canvisD.length + ' franges de disponibilitat' : '') + ')', 'ok');
       repinta();
     }).catch(function (e) {
