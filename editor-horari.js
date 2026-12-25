@@ -1382,13 +1382,14 @@
     return [b.Grup, b['Mòdul'], b.Modalitat || 'Sol', b.Dia, dues ? (b['Mòdul 2'] || b['Mòdul']) : '', docents(b).slice().sort().join('+'),
       b['Franja compartida'] === true, String(b['Desdoblament quadrimestral'] || ''), String(b.Quadrimestre || '')].join('|');
   }
-  /** Cadena de blocs seguits (pati ≤ 30 min inclòs) que es poden unir amb b, ordenada per hora; [] si no n'hi ha. */
+  /** Cadena de blocs enganxats (sense pati entremig) que es poden unir amb b, ordenada per hora; [] si no n'hi ha. */
   function unibles(b) {
     if (!teHora(b)) return [];
     var cl = clauUnio(b), tots = blocs().filter(function (o) { return String(o.ID) !== String(b.ID) && teHora(o) && clauUnio(o) === cl; }).concat([b]);
     tots.sort(function (x, y) { return minuts(x.Inici) - minuts(y.Inici); });
     var i = tots.indexOf(b), ini = i, fi = i;
-    var seguit = function (x, y) { var g = minuts(y.Inici) - minuts(x.Final); return g >= 0 && g <= 30 && (minuts(x.Inici) >= 900) === (minuts(y.Inici) >= 900); };
+    // només enganxats de debò: si hi ha el pati entremig no s'uneixen (la franja del pati ha de quedar buida)
+    var seguit = function (x, y) { return minuts(y.Inici) === minuts(x.Final); };
     while (ini > 0 && seguit(tots[ini - 1], tots[ini])) ini--;
     while (fi < tots.length - 1 && seguit(tots[fi], tots[fi + 1])) fi++;
     var cad = tots.slice(ini, fi + 1);
