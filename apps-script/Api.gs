@@ -544,7 +544,7 @@ var ACCIONS = {
           if (hm(b.Inici) == null || hm(b.Final) == null) throw errorPublic_('El bloc ' + b.ID + ' no té hora: no es pot fusionar.', 'valor');
           if (k > 0) {
             var buit = hm(b.Inici) - fi;
-            if (buit < 0 || buit > 30) throw errorPublic_('Els blocs ' + ids.join(', ') + ' no són seguits.', 'valor');
+            if (buit !== 0) throw errorPublic_('Els blocs ' + ids.join(', ') + ' no són seguits (amb el pati entremig no s\'uneixen).', 'valor');
           }
           fi = hm(b.Final);
           durada += Number(String(b.Durada).replace(',', '.')) || 0;

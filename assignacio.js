@@ -440,7 +440,7 @@
       var v = perClau[k].sort(function (x, y) { return x.i - y.i; }), c = null;
       v.forEach(function (x) {
         var buit = c ? x.i - c.f : -1;
-        if (c && buit >= 0 && buit <= 30 && (c.i >= 900) === (x.i >= 900)) { c.v.push(x.b); c.f = x.f; }
+        if (c && buit === 0) { c.v.push(x.b); c.f = x.f; }
         else { c = { v: [x.b], i: x.i, f: x.f }; res.push(c); }
       });
     });
