@@ -1041,7 +1041,7 @@
     // Inici a dalt i final a baix (com a la vista Horari)
     var alt = (fi - ini) * PX;
     if (alt < 30) d.classList.add('compacte');
-    if (alt < 44) d.classList.add('sense-aula');
+    if (alt < (E.pintantFin ? 30 : 44)) d.classList.add('sense-aula');   // a les finestres hi cap en 3 línies juntes
     d.appendChild(el('span', { class: 'ed-h-ini', text: hora(ini) + 'h' + (nTros ? ' ↳' : '') }));
     d.appendChild(el('span', { class: 'ed-h-fi', text: hora(fi) + 'h' }));
     var aules = espaisDe(b).join(' · ');

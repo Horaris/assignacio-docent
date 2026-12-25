@@ -1544,3 +1544,7 @@ body.amb-calaix .ed-barra { top: var(--alt-barra, 68px); }
 /* Les finestres flotants queden tancades dins el llenç (el seu z-index no passa per sobre de les finestres de diàleg) */
 .ed-zona-vista { position: relative; z-index: 0; isolation: isolate; }
 .modal-fons { z-index: 1000; }
+/* Finestres: l'aula també als blocs d'una hora (3 línies juntes) */
+.ed-mini .ed-bloc { line-height: 1; padding-top: 0; padding-bottom: 0; }
+.ed-mini .ed-bloc-cos { gap: 0; }
+.ed-mini .ed-bloc-aula { line-height: 1.05; }
