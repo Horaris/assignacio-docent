@@ -243,10 +243,13 @@
     var mateixDia = blocs().filter(function (o) {
       return String(o.ID) !== String(b.ID) && teHora(o) && o.Dia === pos.Dia && String(o.Grup) === String(b.Grup) && String(o['Mòdul']) === String(b['Mòdul']) && !solapa(o, pos.ini, pos.fi);
     });
+    // Una altra sessió del mateix mòdul just a l'altra banda del pati no és un avís: és el mateix bloc partit pel pati
+    var perPati = function (o) { var g1 = pos.ini - minuts(o.Final), g2 = minuts(o.Inici) - pos.fi; return (g1 > 0 && g1 <= 30) || (g2 > 0 && g2 <= 30); };
+    mateixDia = mateixDia.filter(function (o) { return !perPati(o); });
     if (mateixDia.length) {
       var seguit = mateixDia.some(function (o) { return minuts(o.Final) === pos.ini || minuts(o.Inici) === pos.fi; });
       res.push({ tipus: 'pedagogia', gravetat: 'baixa', text: seguit ? b['Mòdul'] + ' queda enganxat a una altra sessió del mateix mòdul (tria el bloc i clica «🔗 Uneix-los en un sol bloc»)'
-        : b['Mòdul'] + ' ja té una altra sessió amb ' + b.Grup + ' el mateix dia' });
+        : b['Mòdul'] + ' es fa dues vegades el mateix dia amb ' + b.Grup + ', en hores separades (' + mateixDia.map(function (o) { return o.Inici + '–' + o.Final; }).join(', ') + '). Potser és millor repartir-lo en dies diferents' });
     }
     // Blocs encadenats («Va després de»): han d'anar seguits, en aquest ordre (el pati, ≤ 30 min, no trenca)
     function seguits(primer, pIni, pFi, segon, sIni) {      // segon comença just després de primer?
