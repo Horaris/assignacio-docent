@@ -773,9 +773,9 @@
           c.appendChild(el('span', { class: 'ed-cel-hora', text: hora(f.ini) }));
           c._base = c.title;
           if (seleccionat) marcaCela(c, seleccionat);
-          c.addEventListener('dragover', function (ev) { if (E.drag && !c.classList.contains('ed-no')) { ev.preventDefault(); c.classList.add('ed-sobre'); } });
+          c.addEventListener('dragover', function (ev) { if (E.drag && !c.classList.contains('ed-no') && dinsOrigen(c)) { ev.preventDefault(); c.classList.add('ed-sobre'); } });
           c.addEventListener('dragleave', function () { c.classList.remove('ed-sobre'); });
-          c.addEventListener('drop', function (ev) { ev.preventDefault(); var id = E.drag; E.drag = null; deixa(id, dia, x, k); });
+          c.addEventListener('drop', function (ev) { ev.preventDefault(); if (!dinsOrigen(c)) return; var id = E.drag; E.drag = null; deixa(id, dia, x, k); });
           var ds = desideratesDe(quiDis.tipus, [quiDis.element], dia, f.ini, f.fi)[0];
           if (ds) {
             var no = esNoDis(ds);
@@ -984,13 +984,18 @@
     ev.dataTransfer.effectAllowed = 'move';
     try { ev.dataTransfer.setData('text/plain', id); } catch (e) { /* IE */ }
     var obj = bloc(id);
+    // Només dins la finestra d'origen: els blocs no es poden passar d'una finestra a una altra
+    var arrel = (ev.target && ev.target.closest && ev.target.closest('.ed-finestra')) || document;
+    E.dragArrel = arrel;
     setTimeout(function () {                                   // sense tornar a pintar: no es pot treure l'element que s'arrossega
-      Array.prototype.forEach.call(document.querySelectorAll('.ed-graella'), function (g) { g.classList.add('arrossegant'); });
-      Array.prototype.forEach.call(document.querySelectorAll('.ed-cel'), function (c) { marcaCela(c, obj); });
-      Array.prototype.forEach.call(document.querySelectorAll('.ed-safata'), function (sf) { sf.classList.add('diana'); });
+      Array.prototype.forEach.call(arrel.querySelectorAll('.ed-graella'), function (g) { g.classList.add('arrossegant'); });
+      Array.prototype.forEach.call(arrel.querySelectorAll('.ed-cel'), function (c) { marcaCela(c, obj); });
+      Array.prototype.forEach.call(arrel.querySelectorAll('.ed-safata'), function (sf) { sf.classList.add('diana'); });
     }, 0);
   }
-  function acabaArrossegament() { if (E.drag !== null) { E.drag = null; repinta(); } }
+  /** Es pot deixar aquí el bloc que s'arrossega? (només a la mateixa finestra d'on surt) */
+  function dinsOrigen(node) { return !E.dragArrel || E.dragArrel === document || E.dragArrel.contains(node); }
+  function acabaArrossegament() { E.dragArrel = null; if (E.drag !== null) { E.drag = null; repinta(); } }
 
   function colorBloc(b) {
     var s = String(b['Mòdul']), h = 0;
@@ -1163,10 +1168,10 @@
   function safataNode(safata, sel, compacta) {
     var zona = el('div', { class: 'ed-safata' }, [el('h3', { text: '📥 Safata (' + safata.length + ')' }),
       el('p', { class: 'ajuda', text: 'Blocs sense hora. Arrossega-hi un bloc de l\'horari per treure\'l, o arrossega\'n un cap a l\'horari.' })]);
-    zona.addEventListener('dragover', function (ev) { if (E.drag) { ev.preventDefault(); zona.classList.add('ed-sobre'); } });
+    zona.addEventListener('dragover', function (ev) { if (E.drag && dinsOrigen(zona)) { ev.preventDefault(); zona.classList.add('ed-sobre'); } });
     zona.addEventListener('dragleave', function () { zona.classList.remove('ed-sobre'); });
     zona.addEventListener('drop', function (ev) {
-      ev.preventDefault(); var id = E.drag; E.drag = null;
+      ev.preventDefault(); if (!dinsOrigen(zona)) return; var id = E.drag; E.drag = null;
       var bb = bloc(id);
       if (bb && teHora(bb)) aplica(id, { Dia: '', Inici: '', Final: '' }, 'Treure ' + bb['Mòdul'] + ' a la safata');
       repinta();
