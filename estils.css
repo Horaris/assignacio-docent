@@ -1535,3 +1535,9 @@ body.amb-calaix .ed-barra { top: var(--alt-barra, 68px); }
 .des-tipus { margin-right: 6px; }
 .des-info-torn { font-size: 12.5px; color: var(--suau); padding: 2px 8px; border-radius: 999px; background: #eef1f6; }
 .des-cel.des-bloq.des-bloq-no { background: repeating-linear-gradient(135deg, #f6c4bf 0 6px, #fbe3e0 6px 12px); color: #7a1c14; }
+/* En triar un bloc, la resta de blocs no queden ombrejats (només es veuen les lletres D G A de cada franja) */
+.ed-graella.triant .ed-bloc:not(.seleccionat), .ed-graella.triant .ed-fixa { opacity: 1; }
+/* Finestres: lletres D G A petites, en columna al marge esquerre, perquè no tapin el text del bloc */
+.ed-mini .ed-disp { left: 1px; top: 1px; bottom: auto; gap: 1px; flex-direction: column; }
+.ed-mini .ed-dot { font-size: 7px; line-height: 9px; width: 9px; height: 9px; padding: 0; border-radius: 2px; }
+.ed-mini .ed-rang { font-size: 8px; padding: 0 3px; right: 1px; bottom: 1px; top: auto; }
