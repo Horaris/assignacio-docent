@@ -5,6 +5,11 @@
   var A = null;
   var DIES = ['Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres'];
   var PX = 1.45;                                   // píxels per minut
+  // Finestres flotants: escala reduïda. Estudi de l'espai mínim (dades 2026-27): la classe més curta és de 55 min,
+  // i el bloc ha de mostrar el codi i el grup/docent (2 línies de ~11 px = 34 px) → 0,62 px/min. Un dia sencer
+  // de 8:00 a 21:00 (780 min) ocupa 484 px. Les sessions de 20–30 min (guàrdies de pati) queden en una línia.
+  // Amplada: 5 dies × 76 px (codi «0069» + grup «2CSAC») + 34 px d'eix ≈ 414 px; amb FP/ESO partit, 5 × 96 px.
+  var PX_FIN = 0.62, COL_FIN = 76, COL_FIN_PARTIT = 96, EIX_FIN = 34;
   var E = { esborrany: {}, ses: {}, dis: {}, desfer: [], drag: null, sel: null, selS: null, modal: null, vista: null, modeDis: false, disQui: null, disNivell: 'No' };
   var GRAVETAT = {
     alta: { text: 'Conflicte', icona: '⛔', classe: 'alta' },
@@ -330,8 +335,10 @@
     if (E.fin) return;
     try { var x = JSON.parse(localStorage.getItem(CLAU_FIN) || 'null'); E.fin = x && x.fin || []; E.dep = x && x.dep || null; } catch (e) { E.fin = []; }
     E.fin = E.fin.filter(function (f) { return f && f.tipus && f.element; });
+    E.fin.forEach(function (f) { if (!f.v2) { f.v2 = 1; f.zoom = 1; f.auto = true; } });   // finestres d'abans: nova escala
+    E.llenc = Math.max(600, (x && x.llenc) || 0);
   }
-  function desaFinestres() { try { localStorage.setItem(CLAU_FIN, JSON.stringify({ fin: E.fin, dep: E.dep })); } catch (e) { /* res */ } }
+  function desaFinestres() { try { localStorage.setItem(CLAU_FIN, JSON.stringify({ fin: E.fin, dep: E.dep, llenc: E.llenc })); } catch (e) { /* res */ } }
   function clauQ(q) { return q.tipus + '|' + q.element; }
   function finestraDe(q) { return E.fin.filter(function (f) { return f.tipus === q.tipus && String(f.element) === String(q.element); })[0]; }
   /** Obre (o porta al davant) la finestra d'un docent, grup o aula. */
@@ -339,9 +346,13 @@
     carregaFinestres();
     var f = finestraDe(q), zmax = E.fin.reduce(function (m, x) { return Math.max(m, x.z || 0); }, 0);
     if (!f) {
-      var n = E.fin.length, ample = (E.zonaAmple || 1200);
-      f = { tipus: q.tipus, element: String(q.element), x: 10 + (n % 4) * Math.min(330, Math.max(40, (ample - 660) / 3)), y: 10 + (n % 4) * 26 + Math.floor(n / 4) * 40,
-        w: 640, h: 560, zoom: 0.8, z: zmax + 1 };
+      var n = E.fin.length, ample = (E.zonaAmple || 1200), lloc = null;
+      // Primer lloc lliure (d'esquerra a dreta i de dalt a baix); si no n'hi ha, en cascada
+      var lliure = function (x, y) { return !E.fin.some(function (o) { var oh = o.min ? 40 : o.h; return x < o.x + o.w + 8 && x + 440 > o.x && y < o.y + oh + 8 && y + 300 > o.y; }); };
+      for (var yy = 10; !lloc && yy < (E.llenc || 600); yy += 20) for (var xx = 10; xx + 440 <= ample; xx += 20) if (lliure(xx, yy)) { lloc = [xx, yy]; break; }
+      if (!lloc) lloc = [10 + (n % 6) * 30, 10 + (n % 6) * 30];
+      f = { tipus: q.tipus, element: String(q.element), x: lloc[0], y: lloc[1],
+        w: 520, h: 600, zoom: 1, z: zmax + 1, v2: 1, auto: true };
       E.fin.push(f);
     } else f.z = zmax + 1;
     E.actiu = clauQ(q);
@@ -439,25 +450,44 @@
     var titol = f.tipus === 'Grup' ? f.element + ' · ' + nomCurtGrup(f.element) : f.tipus === 'Docent' ? f.element + ' · ' + nomCurtDocent(f.element) : '🚪 ' + f.element + (nomEspai(f.element) ? ' · ' + nomEspai(f.element) : '');
     var cf = 0;
     ambHora.forEach(function (b) { if (conflictes(b, posActual(b)).some(function (z) { return z.gravetat === 'alta'; })) cf++; });
-    var zoomM = boto('−', 'ed-fin-b', function () { f.zoom = Math.max(0.5, Math.round(((f.zoom || 0.8) - 0.1) * 10) / 10); desaFinestres(); cosF.style.zoom = f.zoom; });
-    var zoomP = boto('+', 'ed-fin-b', function () { f.zoom = Math.min(1.2, Math.round(((f.zoom || 0.8) + 0.1) * 10) / 10); desaFinestres(); cosF.style.zoom = f.zoom; });
+    var zoomM = boto('−', 'ed-fin-b', function () { f.zoom = Math.max(0.6, Math.round(((f.zoom || 1) - 0.1) * 10) / 10); cosF.style.zoom = f.zoom; ajusta(); }, 'Redueix (la finestra s\'encongeix)');
+    var zoomP = boto('+', 'ed-fin-b', function () { f.zoom = Math.min(1.6, Math.round(((f.zoom || 1) + 0.1) * 10) / 10); cosF.style.zoom = f.zoom; ajusta(); }, 'Amplia (la finestra creix)');
+    var bMin = boto(f.min ? '▢' : '▁', 'ed-fin-b', function () { f.min = !f.min; desaFinestres(); repinta(); }, f.min ? 'Restaura la finestra' : 'Minimitza (només la capçalera)');
+    var bAj = boto('⤢', 'ed-fin-b', function () { ajusta(); }, 'Ajusta la mida perquè es vegi tot l\'horari');
     var tanca = boto('✕', 'ed-fin-b ed-fin-tanca', function () { tancaFinestra(q); repinta(); }, 'Tanca la finestra');
     var cap = el('div', { class: 'ed-fin-cap', title: 'Arrossega per moure la finestra' }, [
       el('span', { class: 'ed-fin-tipus', text: f.tipus === 'Grup' ? '👥' : f.tipus === 'Docent' ? '👤' : '' }),
       el('strong', { class: 'ed-fin-titol', text: titol }),
       cf ? el('span', { class: 'ed-fin-cf', text: '⚠ ' + cf, title: cf + ' blocs amb conflictes greus' }) : null,
       safata.length ? el('span', { class: 'ed-fin-saf', text: '📥 ' + safata.length, title: safata.length + ' blocs per col·locar' }) : null,
-      el('span', { class: 'espai' }), zoomM, zoomP, tanca]);
+      el('span', { class: 'espai' }), bMin, bAj, zoomM, zoomP, tanca]);
     // Només els torns on hi ha classes (un grup: el seu torn); si no hi ha res, tot el dia
     var M = matinsDe(meus), mati = false, tarda = false;
     if (f.tipus === 'Grup' && grupInfo(f.element).Torn) { if (/tarda/i.test(grupInfo(f.element).Torn)) tarda = true; else mati = true; }
     meus.forEach(function (b) { var i = minuts(b.Inici); if (i == null) return; if (i >= 15 * 60) tarda = true; else mati = true; });
     files('Altres sessions').map(efS).forEach(function (s) { var i = minuts(s.Inici); if (i == null || !sessioDe(s, sel)) return; if (i >= 15 * 60) tarda = true; else mati = true; });
+    if (f.tipus === 'Docent') mati = tarda = true;            // el professorat: sempre de 8:00 a 21:00
     var xs = (mati || !tarda ? M : []).concat(tarda || !mati ? ['tarda'] : []);
-    var cosF = el('div', { class: 'ed-fin-cos' }, [graella(sel, ambHora, M, xs), safataNode(safata, sel, true)]);
-    cosF.style.zoom = f.zoom || 0.8;
-    var w = el('div', { class: 'ed-finestra' + (E.actiu === clauQ(q) ? ' activa' : ''), 'data-clau': clauQ(q) }, [cap, cosF]);
-    w.style.left = f.x + 'px'; w.style.top = f.y + 'px'; w.style.width = f.w + 'px'; w.style.height = f.h + 'px'; w.style.zIndex = 10 + (f.z || 0);
+    var pxAbans = PX; PX = PX_FIN;
+    var gr = graella(sel, ambHora, M, xs), sf = safataNode(safata, sel, true);
+    PX = pxAbans;
+    var cosF = el('div', { class: 'ed-fin-cos ed-mini' }, [gr, sf]);
+    cosF.style.zoom = f.zoom || 1;
+    var w = el('div', { class: 'ed-finestra' + (E.actiu === clauQ(q) ? ' activa' : '') + (f.min ? ' minimitzada' : ''), 'data-clau': clauQ(q) }, [cap, cosF]);
+    w.style.left = f.x + 'px'; w.style.top = f.y + 'px'; w.style.width = f.w + 'px'; w.style.zIndex = 10 + (f.z || 0);
+    if (!f.min) w.style.height = f.h + 'px';
+    /** Mida justa per veure tot l'horari i la safata amb el zoom actual. */
+    function ajusta() {
+      var z = f.zoom || 1, ampleG = EIX_FIN + 5 * (M.length > 1 && xs.length > 1 ? COL_FIN_PARTIT : COL_FIN);
+      if (M.length > 1 && xs.indexOf('fp') >= 0 && xs.indexOf('eso') >= 0) ampleG = EIX_FIN + 5 * COL_FIN_PARTIT;
+      f.w = Math.ceil(ampleG * z + 12 * z + 4);
+      w.style.width = f.w + 'px'; w.style.height = 'auto'; cosF.style.flex = 'none'; cosF.style.overflow = 'visible';
+      f.h = Math.ceil(w.getBoundingClientRect().height) + 2;
+      cosF.style.flex = ''; cosF.style.overflow = '';
+      if (!f.min) w.style.height = f.h + 'px';
+      f.auto = false; desaFinestres(); ajustaZona(zona);
+    }
+    if (f.auto && !f.min) requestAnimationFrame(function () { if (w.isConnected) ajusta(); });
     // Activa (al davant) en clicar-hi; els desplegables de dalt passen a ser d'aquesta finestra
     w.addEventListener('mousedown', function () {
       var zmax = E.fin.reduce(function (m, x) { return Math.max(m, x.z || 0); }, 0);
@@ -474,6 +504,7 @@
         mogut = true;
         f.x = Math.max(0, fx + e.clientX - x0); f.y = Math.max(0, fy + e.clientY - y0);
         w.style.left = f.x + 'px'; w.style.top = f.y + 'px';
+        creixLlenc(zona, f.y + (f.min ? 40 : f.h));
       }
       function deixaAnar() {
         document.removeEventListener('mousemove', mou); document.removeEventListener('mouseup', deixaAnar);
@@ -481,16 +512,38 @@
       }
       document.addEventListener('mousemove', mou); document.addEventListener('mouseup', deixaAnar);
     });
-    // Canviar de mida (cantonada de baix a la dreta)
-    if (window.ResizeObserver) new ResizeObserver(function () {
-      var nw = Math.round(w.offsetWidth), nh = Math.round(w.offsetHeight);
-      if (nw && nh && (nw !== f.w || nh !== f.h)) { f.w = nw; f.h = nh; desaFinestres(); ajustaZona(zona); }
-    }).observe(w);
+    // Canviar de mida: per sota, per la dreta i per la cantonada
+    if (!f.min) ['s', 'e', 'se'].forEach(function (dir) {
+      var n = el('div', { class: 'ed-fin-mida ed-fin-mida-' + dir, title: dir === 's' ? 'Arrossega per fer-la més alta o més baixa' : dir === 'e' ? 'Arrossega per fer-la més ampla o més estreta' : 'Arrossega per canviar-ne la mida' });
+      n.addEventListener('mousedown', function (ev) {
+        ev.preventDefault(); ev.stopPropagation();
+        var x0 = ev.clientX, y0 = ev.clientY, w0 = f.w, h0 = f.h;
+        function mou(e) {
+          if (dir !== 's') { f.w = Math.max(240, w0 + e.clientX - x0); w.style.width = f.w + 'px'; }
+          if (dir !== 'e') { f.h = Math.max(120, h0 + e.clientY - y0); w.style.height = f.h + 'px'; creixLlenc(zona, f.y + f.h); }
+        }
+        function deixaAnar() { document.removeEventListener('mousemove', mou); document.removeEventListener('mouseup', deixaAnar); desaFinestres(); ajustaZona(zona); }
+        document.addEventListener('mousemove', mou); document.addEventListener('mouseup', deixaAnar);
+      });
+      w.appendChild(n);
+    });
     return w;
   }
+  /** El llenç només creix (no s'encongeix): l'espai que s'ha obert a sota es manté, també després d'F5. */
   function ajustaZona(zona) {
-    var alt = E.fin.reduce(function (m, f) { return Math.max(m, f.y + f.h); }, 0);
-    zona.style.height = Math.max(420, alt + 24) + 'px';
+    var alt = E.fin.reduce(function (m, f) { return Math.max(m, f.y + (f.min ? 40 : f.h)); }, 0);
+    creixLlenc(zona, alt);
+    desaFinestres();
+  }
+  function creixLlenc(zona, fins) {
+    var cal = Math.ceil(fins + 160);
+    if (cal > (E.llenc || 0)) { E.llenc = cal; zona.style.height = cal + 'px'; }
+    // si s'arrossega cap avall, la barra de la dreta acompanya
+    var vista = zona.parentNode;
+    if (vista && vista.classList && vista.classList.contains('ed-zona-vista')) {
+      var baix = fins - vista.scrollTop - vista.clientHeight;
+      if (baix > -20) vista.scrollTop += Math.min(40, baix + 20);
+    }
   }
 
   function pinta(arrel, ctx, sel) {
@@ -525,12 +578,15 @@
     esquerra.appendChild(barra);
     esquerra.appendChild(desplegat);
     esquerra.appendChild(pastilles());
-    var zona = el('div', { class: 'ed-zona' });
-    esquerra.appendChild(zona);
+    var vista = el('div', { class: 'ed-zona-vista' }), zona = el('div', { class: 'ed-zona' });
+    vista.appendChild(zona); esquerra.appendChild(vista);
+    zona.style.height = (E.llenc || 600) + 'px';
+    vista.addEventListener('scroll', function () { E.scrollZona = vista.scrollTop; });
     E.zonaAmple = esquerra.clientWidth || 1200;
-    if (!E.fin.length) zona.appendChild(el('p', { class: 'ed-zona-buida', text: 'Clica una pastilla de grup, de professorat o d\'espai per obrir-ne l\'horari aquí. Pots obrir-ne diverses, moure-les arrossegant la capçalera i canviar-ne la mida per la cantonada.' }));
+    if (!E.fin.length) zona.appendChild(el('p', { class: 'ed-zona-buida', text: 'Clica una pastilla de grup, de professorat o d\'espai per obrir-ne l\'horari aquí. Pots obrir-ne diverses, moure-les arrossegant la capçalera i canviar-ne la mida per sota, per la dreta o per la cantonada.' }));
     E.fin.slice().sort(function (a, b) { return (a.z || 0) - (b.z || 0); }).forEach(function (f) { zona.appendChild(finestra(f, zona)); });
     ajustaZona(zona);
+    if (E.scrollZona) requestAnimationFrame(function () { vista.scrollTop = E.scrollZona; });
     pintaPanell(dreta, selA, meusA, meusA.filter(function (b) { return !teHora(b); }));
     filaDesplegables(barra, desplegat, dreta);
   }
@@ -936,7 +992,8 @@
     var sub = subBloc(b, sel);
     // Inici a dalt i final a baix (com a la vista Horari)
     var alt = (fi - ini) * PX;
-    if (alt < 34) d.classList.add('compacte');
+    if (alt < 30) d.classList.add('compacte');
+    if (alt < 44) d.classList.add('sense-aula');
     d.appendChild(el('span', { class: 'ed-h-ini', text: hora(ini) + 'h' + (nTros ? ' ↳' : '') }));
     d.appendChild(el('span', { class: 'ed-h-fi', text: hora(fi) + 'h' }));
     var aules = espaisDe(b).join(' · ');

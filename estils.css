@@ -1490,3 +1490,40 @@ body.amb-calaix .ed-barra { top: var(--alt-barra, 68px); }
 .ed-safata-compacta .ed-safata-blocs { display: flex; flex-wrap: wrap; gap: 6px; }
 .ed-safata-compacta .ed-bloc-safata { width: 130px; }
 .ed-safata-compacta .buit { margin: 0; font-size: 12px; color: var(--suau); }
+
+/* Finestres flotants: escala reduïda, llenç amb barra a la dreta i vores per canviar la mida */
+.ed-zona-vista { height: max(460px, calc(100vh - 130px)); overflow-y: auto; overflow-x: auto; border: 1px dashed #c9d1dd; border-radius: 10px; }
+.ed-zona-vista .ed-zona { border: 0; border-radius: 0; overflow: visible; min-height: 0; }
+.ed-finestra { resize: none; min-width: 240px; min-height: 0; }
+.ed-finestra.minimitzada { height: auto !important; }
+.ed-finestra.minimitzada .ed-fin-cos { display: none; }
+.ed-fin-mida { position: absolute; z-index: 6; }
+.ed-fin-mida-s { left: 10px; right: 14px; bottom: 0; height: 7px; cursor: ns-resize; }
+.ed-fin-mida-e { top: 34px; bottom: 14px; right: 0; width: 7px; cursor: ew-resize; }
+.ed-fin-mida-se { right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize;
+  background: linear-gradient(135deg, transparent 0 55%, #9aa6b8 55% 62%, transparent 62% 72%, #9aa6b8 72% 79%, transparent 79%); }
+.ed-fin-mida-s:hover, .ed-fin-mida-e:hover { background: rgba(26, 115, 232, .18); }
+.ed-mini { padding: 4px 6px 10px; }
+.ed-mini .horari-marc { padding-bottom: 0; overflow: visible; }
+.ed-mini .horari-graella { grid-template-columns: 34px repeat(5, minmax(76px, 1fr)); min-width: 414px; }
+.ed-mini .horari-graella:has(.ed-subcap) { grid-template-columns: 34px repeat(5, minmax(96px, 1fr)); min-width: 514px; }
+.ed-mini .horari-cap { height: 28px; font-size: 11px; }
+.ed-mini .ed-subcap { font-size: 8.5px; line-height: 1; }
+.ed-mini .horari-hora { right: 3px; font-size: 9.5px; }
+.ed-mini .ed-cel { border-radius: 3px; }
+.ed-mini .ed-cel-hora { display: none; }
+.ed-mini .ed-des { font-size: 8px; left: 2px; top: 0; }
+.ed-mini .ed-bloc { padding: 1px 3px; border-left-width: 3px; border-radius: 4px; font-size: 10px; line-height: 1.1; }
+.ed-mini .ed-bloc .ed-h-ini, .ed-mini .ed-bloc .ed-h-fi { display: none; }
+.ed-mini .ed-bloc-codi { font-size: 10.5px; }
+.ed-mini .ed-bloc-sub { font-size: 9.5px; }
+.ed-mini .ed-bloc-aula { font-size: 8.5px; }
+.ed-mini .ed-bloc.sense-aula .ed-bloc-aula { display: none; }
+.ed-mini .ed-bloc.compacte { padding: 0 3px; }
+.ed-mini .ed-bloc.compacte .ed-bloc-cos { flex-direction: row; gap: 4px; }
+.ed-mini .ed-bloc-avis, .ed-mini .ed-cadenat { font-size: 9px; top: 0; right: 1px; }
+.ed-mini .ed-fixa { font-size: 8.5px; padding: 0 3px; line-height: 1.1; border-radius: 3px; }
+.ed-mini .ed-fixa .ed-bloc-hora { display: none; }
+.ed-mini .ed-safata-compacta { margin-top: 6px; padding: 4px 6px; }
+.ed-mini .ed-safata-compacta h3 { font-size: 11.5px; }
+.ed-mini .ed-safata-compacta .ed-bloc-safata { width: 92px; min-width: 0; padding: 12px 3px; font-size: 10px; }
