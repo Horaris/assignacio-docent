@@ -543,7 +543,7 @@
         mogut = true;
         f.x = Math.max(0, fx + e.clientX - x0); f.y = Math.max(0, fy + e.clientY - y0);
         w.style.left = f.x + 'px'; w.style.top = f.y + 'px';
-        creixLlenc(zona, f.y + (f.min ? 40 : f.h));
+        creixLlenc(zona, f.y + (f.min ? 40 : f.h), true);
       }
       function deixaAnar() {
         document.removeEventListener('mousemove', mou); document.removeEventListener('mouseup', deixaAnar);
@@ -559,7 +559,7 @@
         var x0 = ev.clientX, y0 = ev.clientY, w0 = f.w, h0 = f.h;
         function mou(e) {
           if (dir !== 's') { f.w = Math.max(240, w0 + e.clientX - x0); w.style.width = f.w + 'px'; }
-          if (dir !== 'e') { f.h = Math.max(120, h0 + e.clientY - y0); w.style.height = f.h + 'px'; creixLlenc(zona, f.y + f.h); }
+          if (dir !== 'e') { f.h = Math.max(120, h0 + e.clientY - y0); w.style.height = f.h + 'px'; creixLlenc(zona, f.y + f.h, true); }
         }
         function deixaAnar() { document.removeEventListener('mousemove', mou); document.removeEventListener('mouseup', deixaAnar); desaFinestres(); ajustaZona(zona); }
         document.addEventListener('mousemove', mou); document.addEventListener('mouseup', deixaAnar);
@@ -574,12 +574,12 @@
     creixLlenc(zona, alt);
     desaFinestres();
   }
-  function creixLlenc(zona, fins) {
+  function creixLlenc(zona, fins, segueix) {
     var cal = Math.ceil(fins + 160);
     if (cal > (E.llenc || 0)) { E.llenc = cal; zona.style.height = cal + 'px'; }
     // si s'arrossega cap avall, la barra de la dreta acompanya
     var vista = zona.parentNode;
-    if (vista && vista.classList && vista.classList.contains('ed-zona-vista')) {
+    if (segueix && vista && vista.classList && vista.classList.contains('ed-zona-vista')) {
       var baix = fins - vista.scrollTop - vista.clientHeight;
       if (baix > -20) vista.scrollTop += Math.min(40, baix + 20);
     }
@@ -622,12 +622,15 @@
     var vista = el('div', { class: 'ed-zona-vista' }), zona = el('div', { class: 'ed-zona' });
     vista.appendChild(zona); esquerra.appendChild(vista);
     zona.style.height = (E.llenc || 600) + 'px';
-    vista.addEventListener('scroll', function () { E.scrollZona = vista.scrollTop; clearTimeout(E.tScroll); E.tScroll = setTimeout(desaFinestres, 300); });
+    var restaurant = true;          // mentre es torna a posar la barra on era, els moviments no compten
+    vista.addEventListener('scroll', function () { if (restaurant) return; E.scrollZona = vista.scrollTop; clearTimeout(E.tScroll); E.tScroll = setTimeout(desaFinestres, 300); });
     E.zonaAmple = esquerra.clientWidth || 1200;
     if (!E.fin.length) zona.appendChild(el('p', { class: 'ed-zona-buida', text: 'Clica una pastilla de grup, de professorat o d\'espai per obrir-ne l\'horari aquí. Pots obrir-ne diverses, moure-les arrossegant la capçalera i canviar-ne la mida per sota, per la dreta o per la cantonada.' }));
     E.fin.slice().sort(function (a, b) { return (a.z || 0) - (b.z || 0); }).forEach(function (f) { zona.appendChild(finestra(f, zona)); });
     ajustaZona(zona);
-    if (E.scrollZona) requestAnimationFrame(function () { vista.scrollTop = E.scrollZona; });
+    var lloc = E.scrollZona || 0;
+    vista.scrollTop = lloc;
+    requestAnimationFrame(function () { vista.scrollTop = lloc; requestAnimationFrame(function () { restaurant = false; }); });
     pintaPanell(dreta, selA, meusA, meusA.filter(function (b) { return !teHora(b); }));
     filaDesplegables(barra, desplegat, dreta);
   }
