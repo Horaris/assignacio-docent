@@ -250,11 +250,16 @@
       return blocs().some(function (x) { return String(x.ID) !== String(b.ID) && String(x.ID) !== String(o.ID) && teHora(x) && x.Dia === pos.Dia && String(x.Grup) === String(b.Grup) && String(x['Mòdul']) !== String(b['Mòdul']) && minuts(x.Inici) < z && minuts(x.Final) > a; });
     };
     var esCB = /^\d?CB/i.test(String(b.Grup)) || /^CB/i.test(String(grupInfo(b.Grup).Cicle || ''));
-    mateixDia = esCB ? [] : mateixDia.filter(function (o) { return minuts(o.Final) === pos.ini || minuts(o.Inici) === pos.fi || entremig(o); });
-    if (mateixDia.length) {
-      var seguit = mateixDia.some(function (o) { return minuts(o.Final) === pos.ini || minuts(o.Inici) === pos.fi; });
-      res.push({ tipus: 'pedagogia', gravetat: 'baixa', text: seguit ? b['Mòdul'] + ' queda enganxat a una altra sessió del mateix mòdul (tria el bloc i clica «🔗 Uneix-los en un sol bloc»)'
-        : b['Mòdul'] + ' es fa dues vegades el mateix dia amb ' + b.Grup + ', en hores separades (' + mateixDia.map(function (o) { return o.Inici + '–' + o.Final; }).join(', ') + '). Potser és millor repartir-lo en dies diferents' });
+    // Enganxat a una altra sessió del mateix mòdul: només s'avisa si es poden unir (mateixa modalitat, docents…);
+    // un desdoblament seguit d'una codocència, per exemple, és correcte i no s'avisa.
+    var enganxat = function (o) { return minuts(o.Final) === pos.ini || minuts(o.Inici) === pos.fi; };
+    var clauB = clauUnio(Object.assign({}, b, { Dia: pos.Dia }));
+    if (mateixDia.some(function (o) { return enganxat(o) && clauUnio(o) === clauB; })) {
+      res.push({ tipus: 'pedagogia', gravetat: 'baixa', text: b['Mòdul'] + ' queda enganxat a una altra sessió igual del mateix mòdul (tria el bloc i clica «🔗 Uneix-los en un sol bloc»)' });
+    }
+    var separats = esCB ? [] : mateixDia.filter(function (o) { return !enganxat(o) && entremig(o); });
+    if (separats.length) {
+      res.push({ tipus: 'pedagogia', gravetat: 'baixa', text: b['Mòdul'] + ' es fa dues vegades el mateix dia amb ' + b.Grup + ', en hores separades (' + separats.map(function (o) { return o.Inici + '–' + o.Final; }).join(', ') + '). Potser és millor repartir-lo en dies diferents' });
     }
     // Blocs encadenats («Va després de»): han d'anar seguits, en aquest ordre (el pati, ≤ 30 min, no trenca)
     function seguits(primer, pIni, pFi, segon, sIni) {      // segon comença just després de primer?
