@@ -383,6 +383,9 @@
     E.actiu = clauQ(q);
     desaFinestres();
   }
+  /** Finestra on s'ha triat el bloc (si ja no hi és, l'activa); fora de les finestres, sempre sí. */
+  function finestraSel() { return E.selFin && E.fin.some(function (f) { return clauQ(f) === E.selFin; }) ? E.selFin : E.actiu; }
+  function marcaAqui() { return !E.pintantFin || E.pintantFin === finestraSel(); }
   function tancaFinestra(q) {
     E.fin = E.fin.filter(function (f) { return clauQ(f) !== clauQ(q); });
     if (E.actiu === clauQ(q)) E.actiu = E.fin.length ? clauQ(E.fin.slice().sort(function (a, b) { return (b.z || 0) - (a.z || 0); })[0]) : null;
@@ -491,9 +494,9 @@
     files('Altres sessions').map(efS).forEach(function (s) { var i = minuts(s.Inici); if (i == null || !sessioDe(s, sel)) return; if (i >= 15 * 60) tarda = true; else mati = true; });
     if (f.tipus === 'Docent') mati = tarda = true;            // el professorat: sempre de 8:00 a 21:00
     var xs = (mati || !tarda ? M : []).concat(tarda || !mati ? ['tarda'] : []);
-    var pxAbans = PX; PX = PX_FIN;
+    var pxAbans = PX; PX = PX_FIN; E.pintantFin = clauQ(q);
     var gr = graella(sel, ambHora, M, xs), sf = safataNode(safata, sel, true);
-    PX = pxAbans;
+    PX = pxAbans; E.pintantFin = null;
     var cosF = el('div', { class: 'ed-fin-cos ed-mini' }, [gr, sf]);
     cosF.style.zoom = f.zoom || 1;
     var w = el('div', { class: 'ed-finestra' + (E.actiu === clauQ(q) ? ' activa' : '') + (f.min ? ' minimitzada' : ''), 'data-clau': clauQ(q) }, [cap, cosF]);
@@ -744,7 +747,8 @@
     function horitzontal(x) { return x === 'tarda' || !partit ? [0, 100] : x === 'fp' ? [0, 50] : [50, 50]; }
 
     var dis = E.modeDis;
-    var potMoureSel = E.sel && bloc(E.sel) && delMeu(bloc(E.sel));
+    // Les marques (D G A, franges recomanades…) només surten a la finestra on s'ha clicat el bloc
+    var potMoureSel = E.sel && bloc(E.sel) && delMeu(bloc(E.sel)) && marcaAqui();
     var g = el('div', { class: 'horari-graella ed-graella' + (potMoureSel && !E.modeDis ? ' triant' : '') + (dis ? ' mode-dis' : '') });
     // Desiderates que es mostren: les de l'element que s'està marcant, o les del docent / grup de la vista
     var quiDis = dis ? E.disQui : quiDe(sel);
@@ -1008,7 +1012,8 @@
     var ini = tros ? tros.ini : minuts(b.Inici), fi = tros ? tros.fi : minuts(b.Final), c = colorBloc(b);
     var cf = conflictes(b, posActual(b)), niv = pitjor(cf);
     var fix = esFix(b), aliè = !delMeu(b);
-    var d = el('div', { class: 'ed-bloc nivell-' + niv + (E.esborrany[b.ID] ? ' modificat' : '') + (E.sel === b.ID ? ' seleccionat' : '') + (fix || aliè ? ' fix' : '') + (aliè ? ' alie' : ''), draggable: fix || aliè ? 'false' : 'true', tabindex: '0' });
+    var fk = E.pintantFin || null;
+    var d = el('div', { class: 'ed-bloc nivell-' + niv + (E.esborrany[b.ID] ? ' modificat' : '') + (E.sel === b.ID && marcaAqui() ? ' seleccionat' : '') + (fix || aliè ? ' fix' : '') + (aliè ? ' alie' : ''), draggable: fix || aliè ? 'false' : 'true', tabindex: '0' });
     if (fix) d.appendChild(el('span', { class: 'ed-cadenat', text: '🔒', title: 'Bloc fixat' }));
     else if (aliè) d.appendChild(el('span', { class: 'ed-cadenat', text: '👁', title: 'D\'un altre departament: només consulta' }));
     d.style.top = (ini - min) * PX + 1 + 'px'; d.style.height = Math.max((fi - ini) * PX - 3, 16) + 'px';
@@ -1032,8 +1037,8 @@
       .concat(cf.map(function (z) { return GRAVETAT[z.gravetat].icona + ' ' + z.text; })).filter(Boolean).join('\n');
     d.addEventListener('dragstart', function (ev) { iniciaArrossegament(b.ID, ev); });
     d.addEventListener('dragend', acabaArrossegament);
-    d.addEventListener('click', function (ev) { ev.stopPropagation(); E.sel = E.sel === b.ID ? null : b.ID; E.selS = null; repinta(); });
-    d.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); E.sel = E.sel === b.ID ? null : b.ID; repinta(); } });
+    d.addEventListener('click', function (ev) { ev.stopPropagation(); E.sel = E.sel === b.ID && E.selFin === fk ? null : b.ID; E.selFin = fk; E.selS = null; repinta(); });
+    d.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); E.sel = E.sel === b.ID && E.selFin === fk ? null : b.ID; E.selFin = fk; repinta(); } });
     return d;
   }
   function caixaFixa(s, min, left, w) {
@@ -1184,7 +1189,8 @@
       it.style.height = Math.max(58, Math.min(160, durS * 55 * PX)) + 'px';
       it.addEventListener('dragstart', function (ev) { iniciaArrossegament(sb.ID, ev); });
       it.addEventListener('dragend', acabaArrossegament);
-      it.addEventListener('click', function () { E.sel = E.sel === sb.ID ? null : sb.ID; E.selS = null; repinta(); });
+      var fkS = E.pintantFin || null;
+      it.addEventListener('click', function () { E.sel = E.sel === sb.ID && E.selFin === fkS ? null : sb.ID; E.selFin = fkS; E.selS = null; repinta(); });
       graellaSafata.appendChild(it);
     });
     if (!safata.length) zona.appendChild(el('p', { class: 'buit', text: 'Buida' }));
