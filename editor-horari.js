@@ -784,8 +784,16 @@
         var h = horitzontal(x);
         G[x].forEach(function (f, k) {
           var c = el('div', { class: 'ed-cel', 'data-dia': dia, 'data-xarxa': x, 'data-k': String(k), title: dia + ' ' + hora(f.ini) + '–' + hora(f.fi) });
-          c.style.top = (f.ini - min) * PX + 'px'; c.style.height = (f.fi - f.ini) * PX - 1 + 'px';
-          c.style.left = 'calc(' + h[0] + '% + 1px)'; c.style.width = 'calc(' + h[1] + '% - 2px)';
+          // Mateixa geometria que els blocs (caixaBloc): el marc de color queda just al voltant del bloc
+          c.style.top = (f.ini - min) * PX + 1 + 'px'; c.style.height = (f.fi - f.ini) * PX - 3 + 'px';
+          // Franja dins un bloc de més d'una hora: el marc no talla el bloc (s'obre per dalt i/o per baix)
+          var tapa = ambHora.filter(function (b) { return b.Dia === dia && (minuts(b.Inici) >= 15 * 60 ? 'tarda' : xarxaMati(b)) === x && minuts(b.Inici) <= f.ini && minuts(b.Final) >= f.fi; })[0];
+          if (tapa) {
+            var seg = G[x][k + 1], ant = G[x][k - 1];
+            if (minuts(tapa.Final) > f.fi && seg && seg.ini === f.fi) { c.classList.add('ed-obert-baix'); c.style.height = (f.fi - f.ini) * PX + 'px'; }
+            if (minuts(tapa.Inici) < f.ini && ant && ant.fi === f.ini) { c.classList.add('ed-obert-dalt'); c.style.top = (f.ini - min) * PX - 2 + 'px'; c.style.height = parseFloat(c.style.height) + 3 + 'px'; }
+          }
+          c.style.left = 'calc(' + h[0] + '% + 2px)'; c.style.width = 'calc(' + h[1] + '% - 4px)';
           c.appendChild(el('span', { class: 'ed-cel-hora', text: hora(f.ini) }));
           c._base = c.title;
           if (seleccionat) marcaCela(c, seleccionat);

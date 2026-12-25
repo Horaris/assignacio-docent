@@ -1548,3 +1548,19 @@ body.amb-calaix .ed-barra { top: var(--alt-barra, 68px); }
 .ed-mini .ed-bloc { line-height: 1; padding-top: 0; padding-bottom: 0; }
 .ed-mini .ed-bloc-cos { gap: 0; }
 .ed-mini .ed-bloc-aula { line-height: 1.05; }
+/* En triar un bloc: les franges són marcs prims, alineats amb els blocs, sense tapar-ne el text.
+   Si la franja és dins un bloc de 2 h o més, el marc s'obre per dalt i/o per baix (no talla el bloc). */
+.ed-graella.triant .ed-cel, .ed-graella.arrossegant .ed-cel { background: transparent !important; border-color: transparent; --g: 1.5px; --m: transparent;
+  box-shadow: inset var(--g) 0 0 var(--m), inset calc(-1 * var(--g)) 0 0 var(--m), inset 0 var(--g) 0 var(--m), inset 0 calc(-1 * var(--g)) 0 var(--m); }
+.ed-graella .ed-cel.ed-ok { --m: #63b97a; } .ed-graella .ed-cel.ed-baixa { --m: #b5c34a; }
+.ed-graella .ed-cel.ed-mitjana { --m: #e0a23b; } .ed-graella .ed-cel.ed-alta { --m: #e6a3a0; }
+.ed-graella .ed-cel.ed-top { --m: #2e9e5b; --g: 2px; }
+.ed-graella .ed-cel.ed-no, .ed-graella.triant .ed-cel.ed-actual { --m: transparent; }
+.ed-graella.triant .ed-cel.ed-obert-baix, .ed-graella.arrossegant .ed-cel.ed-obert-baix {
+  box-shadow: inset var(--g) 0 0 var(--m), inset calc(-1 * var(--g)) 0 0 var(--m), inset 0 var(--g) 0 var(--m); border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.ed-graella.triant .ed-cel.ed-obert-dalt, .ed-graella.arrossegant .ed-cel.ed-obert-dalt {
+  box-shadow: inset var(--g) 0 0 var(--m), inset calc(-1 * var(--g)) 0 0 var(--m), inset 0 calc(-1 * var(--g)) 0 var(--m); border-top-left-radius: 0; border-top-right-radius: 0; }
+.ed-graella.triant .ed-cel.ed-obert-baix.ed-obert-dalt, .ed-graella.arrossegant .ed-cel.ed-obert-baix.ed-obert-dalt {
+  box-shadow: inset var(--g) 0 0 var(--m), inset calc(-1 * var(--g)) 0 0 var(--m); }
+.ed-graella .ed-cel.ed-sobre { box-shadow: inset 0 0 0 3px var(--blau) !important; }
+.ed-mini .ed-cel { border-radius: 4px; }
