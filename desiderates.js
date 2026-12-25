@@ -1,6 +1,7 @@
-/* Desiderates del professorat: graella petita per pintar amb retoladors (Horari › Desiderates)
- * i validació del vermell per al director (Tauler › Validació).
- * Es desen a la pestanya «Disponibilitat» (Tipus = Docent). «Es podria» (blau) és el valor per defecte i no es desa. */
+/* Desiderates del professorat, dels grups i de les aules: graella petita per pintar amb retoladors (Horari › Desiderates)
+ * i validació del vermell del professorat per al director (Tauler › Validació).
+ * Es desen a la pestanya «Disponibilitat» (Tipus = Docent / Grup / Aula). «Es podria» (blau) és el valor per defecte i no es desa.
+ * Un grup sense cap franja desada té per defecte «No» fora del seu torn (matí o tarda); en pintar-lo, es desa tot. */
 (function () {
   'use strict';
   var A;
@@ -32,7 +33,20 @@
     traç: null, desfer: {}, refer: {} };   // desfer/refer: per docent, llista de traços [{ k, Dia, Inici, Final, abans, despres }]
 
   function files() { var t = A.estat.pestanyes.Disponibilitat; return t ? t.files : []; }
-  function delDocent(acr) { return files().filter(function (d) { return d.Tipus === 'Docent' && String(d.Element) === String(acr) && d.Actiu !== false; }); }
+  function delElement(tipus, e) { return files().filter(function (d) { return (d.Tipus || 'Docent') === tipus && String(d.Element) === String(e) && d.Actiu !== false; }); }
+  function grupInfo(g) { var t = A.estat.pestanyes.Grups; return (t ? t.files : []).filter(function (x) { return String(x.ID) === String(g); })[0] || {}; }
+  function esESOBat(g) { return /ESO|BAT/i.test(String(g)) || /ESO|BAT/i.test(String(grupInfo(g).Cicle || '')); }
+  /** Per defecte d'un grup: «No» a les franges de l'altre torn. */
+  function defecteGrup(g, franges) {
+    var tarda = String(grupInfo(g).Torn || '') === 'Tarda', out = {};
+    franges.forEach(function (f) {
+      if (f[2]) return;
+      var esTarda = min(f[0]) >= 15 * 60;
+      if (esTarda !== tarda) DIES.forEach(function (dia) { out[clau(dia, f[0], f[1])] = { Nivell: 'No', _defecte: true }; });
+      else if (esReunio('Dimarts', f[0])) out[clau('Dimarts', f[0], f[1])] = { Nivell: 'No', _defecte: true };   // dimarts 15:00–17:45: reunions
+    });
+    return out;
+  }
   function direccio() { var r = (A.estat.perfil && A.estat.perfil.rols) || []; return r.indexOf('Administrador') >= 0 || r.indexOf('Equip directiu') >= 0; }
   function admin() { var r = (A.estat.perfil && A.estat.perfil.rols) || []; return r.indexOf('Administrador') >= 0; }
   function nomDe(acr) {
@@ -55,22 +69,27 @@
   }
 
   /* ================= Graella per pintar ================= */
-  function pinta(arrel, ctx, acr, opc) {
+  function pinta(arrel, ctx, element, opc) {
     A = window.App;
     opc = opc || {};
-    if (!acr) { arrel.appendChild(el('p', { class: 'avis avis-info', text: 'No tens cap docent per triar.' })); return; }
-    var editable = !!((A.estat.permisos || {}).desiderates || {}).propis || !!opc.tots;
-    // Graella: la que ja fa servir (si té desiderates desades), si no, la de FP
+    var tipus = opc.tipus || 'Docent', esDoc = tipus === 'Docent';
+    var nomTipus = { Docent: 'docent', Grup: 'grup', Aula: 'aula' }[tipus];
+    if (!element) { arrel.appendChild(el('p', { class: 'avis avis-info', text: 'No tens cap ' + nomTipus + ' per triar.' })); return; }
+    var acr = tipus + '|' + element;            // clau interna (piles de desfer, graella triada…)
+    var editable = esDoc ? (!!((A.estat.permisos || {}).desiderates || {}).propis || !!opc.tots) : !!opc.editable;
+    // Graella: un grup, la del seu ensenyament; la resta, la que ja fa servir (si té desiderates desades) o la de FP
     if (!st.graella[acr]) {
-      var meves = delDocent(acr), eso = meves.some(function (d) { return /:(55|50|05|10|45|40)$/.test(hh(d.Inici)) && min(d.Inici) < 15 * 60; });
+      var meves = delElement(tipus, element), eso = tipus === 'Grup' ? esESOBat(element) : meves.some(function (d) { return /:(55|50|05|10|45|40)$/.test(hh(d.Inici)) && min(d.Inici) < 15 * 60; });
       st.graella[acr] = eso ? 'eso' : 'fp';
     }
     var franges = GRAELLES[st.graella[acr]];
 
-    // Estat de cada casella: el del full + els canvis encara no desats
-    var model = {};
-    delDocent(acr).forEach(function (d) { model[clau(d.Dia, d.Inici, d.Final)] = d; });
-    Object.keys(st.pendents).forEach(function (k) { var p = st.pendents[k]; if (p.docent === acr) model[k] = Object.assign({}, model[k] || {}, { Nivell: p.Nivell, _pendent: true }); });
+    // Estat de cada casella: el del full (o el per defecte d'un grup sense res desat) + els canvis encara no desats
+    var model = {}, desats = delElement(tipus, element);
+    var perDefecte = tipus === 'Grup' && !desats.length && !Object.keys(st.pendents).some(function (k) { return st.pendents[k].qui === acr; });
+    if (perDefecte) model = defecteGrup(element, franges);
+    desats.forEach(function (d) { model[clau(d.Dia, d.Inici, d.Final)] = d; });
+    Object.keys(st.pendents).forEach(function (k) { var p = st.pendents[k]; if (p.qui === acr) model[k] = Object.assign({}, model[k] || {}, { Nivell: p.Nivell, _pendent: true }); });
 
     var cont = el('div', { class: 'des-cont' });
     arrel.appendChild(cont);
@@ -103,13 +122,29 @@
       gr.appendChild(b);
     });
     eines.appendChild(gr);
+    if (tipus === 'Grup') {
+      var torn = String(grupInfo(element).Torn || '');
+      eines.appendChild(el('span', { class: 'des-info-torn', text: torn ? '🕘 Torn de ' + torn.toLowerCase() + (perDefecte ? ' · per defecte, «No» fora del torn' : '') : 'Aquest grup no té torn' }));
+      if (editable && !perDefecte) {
+        var br = el('button', { type: 'button', class: 'boto boto-secundari boto-petit', text: '↺ Torna al per defecte del torn', title: 'Posa «No» a tot l\'altre torn i «Es podria» a la resta' });
+        br.addEventListener('click', function () {
+          if (!window.confirm('Vols tornar les desiderates de ' + element + ' al per defecte del seu torn? Es perdran les modificacions.')) return;
+          var def = defecteGrup(element, franges);
+          iniciaTraç();
+          franges.forEach(function (f) { if (f[2]) return; DIES.forEach(function (dia) { var d = def[clau(dia, f[0], f[1])]; posa(dia, f, d ? 'No' : DEFECTE); }); });
+          acabaTraç(); repinta();
+        });
+        eines.appendChild(br);
+      }
+    }
     if (admin()) {
       var bq = el('button', { type: 'button', class: 'boto boto-secundari boto-petit' + (st.qui ? ' actiu' : ''), text: st.qui ? '👁 Amaga qui ho ha pintat' : '👁 Qui ho ha pintat' });
       bq.addEventListener('click', function () { st.qui = !st.qui; repinta(); });
       eines.appendChild(bq);
     }
     cont.appendChild(eines);
-    if (!editable) cont.appendChild(el('p', { class: 'avis avis-info', text: 'Ara no pots modificar les desiderates: el període per entrar-les és tancat. Si creus que és un error, parla amb l\'equip directiu.' }));
+    if (!editable) cont.appendChild(el('p', { class: 'avis avis-info', text: esDoc ? 'Ara no pots modificar les desiderates: el període per entrar-les és tancat. Si creus que és un error, parla amb l\'equip directiu.'
+      : 'Només les pot modificar ' + (tipus === 'Aula' ? 'l\'equip directiu.' : 'l\'equip directiu o el cap del departament del grup.') }));
 
     // Graella
     var taula = el('table', { class: 'des-taula' + (st.retolador && editable ? ' amb-retolador' : '') });
@@ -132,7 +167,7 @@
       DIES.forEach(function (dia) {
         var td;
         if (f[2]) td = el('td', { class: 'des-cel des-bloq', text: f[2] });
-        else if (esReunio(dia, f[0])) td = el('td', { class: 'des-cel des-bloq', text: 'Reunions', title: 'Dimarts a la tarda: reunions per a tothom' });
+        else if (esReunio(dia, f[0])) td = el('td', { class: 'des-cel des-bloq' + (esDoc ? '' : ' des-bloq-no'), text: 'Reunions', title: 'Dimarts de 15:00 a 17:45: reunions per a tothom' + (esDoc ? '' : ' (no s\'hi posen classes)') });
         else {
           td = el('td', { class: 'des-cel', 'data-k': clau(dia, f[0], f[1]) });
           td.addEventListener('mousedown', function (ev) { if (ev.button !== 0 || !st.retolador || !editable) return; ev.preventDefault(); st.pintant = true; iniciaTraç(); pintaCela(dia, f); });
@@ -154,7 +189,7 @@
       if (f[2]) return;
       DIES.forEach(function (dia) { if (esReunio(dia, f[0])) return; total++; var m = model[clau(dia, f[0], f[1])]; compte[m && m.Nivell ? m.Nivell : DEFECTE]++; });
     });
-    var pendentsV = Object.keys(model).filter(function (k) { return model[k].Nivell === 'No' && (model[k]['Validació'] || 'Pendent') === 'Pendent'; }).length;
+    var pendentsV = esDoc ? Object.keys(model).filter(function (k) { return model[k].Nivell === 'No' && (model[k]['Validació'] || 'Pendent') === 'Pendent'; }).length : 0;
     cont.appendChild(el('div', { class: 'des-compte' }, NIVELLS.map(function (n) {
       return el('span', { class: 'des-xip', style: 'background:' + n.fons + ';border-color:' + n.color }, [n.nom + ': ', el('strong', { text: String(compte[n.id]) })]);
     }).concat([el('span', { class: 'suau', text: ' de ' + total + ' franges' })])
@@ -164,8 +199,8 @@
       var niv = m && m.Nivell ? m.Nivell : DEFECTE, n = PER_ID[niv] || PER_ID[DEFECTE];
       td.style.background = n.fons; td.style.boxShadow = 'inset 0 0 0 1px ' + n.color;
       td.className = 'des-cel nivell-' + n.id.replace(/\W+/g, '');
-      var val = niv === 'No' ? (m['Validació'] || 'Pendent') : '';
-      if (niv === 'No' && m._pendent && !direccio()) val = 'Pendent';
+      var val = niv === 'No' && esDoc ? (m['Validació'] || 'Pendent') : '';
+      if (niv === 'No' && esDoc && m._pendent && !direccio()) val = 'Pendent';
       td.textContent = '';
       if (val === 'Pendent') { td.classList.add('des-pendent'); td.appendChild(el('span', { class: 'des-marca', text: '⏳' })); }
       if (val === 'Validada') td.appendChild(el('span', { class: 'des-marca', text: '✓' }));
@@ -177,14 +212,26 @@
 
     function pintaCela(dia, f) {
       if (!st.retolador || !editable || f[2] || esReunio(dia, f[0])) return;
+      // Grup encara amb el per defecte: el primer canvi desa també tot el per defecte (perquè quedi igual al full)
+      if (perDefecte) {
+        perDefecte = false;
+        Object.keys(model).forEach(function (k2) {
+          var p = k2.split('|');
+          st.pendents[k2 + '|' + acr] = { qui: acr, tipus: tipus, element: element, Dia: p[0], Inici: p[1], Final: p[2], Nivell: model[k2].Nivell };
+        });
+      }
+      posa(dia, f, st.retolador);
+      if (st.retolador === 'No' && esDoc && !direccio() && !st.avisat) { st.avisat = true; if (st.pintant) st.calAvis = true; else avisVermell(); }   // l'avís, en deixar anar el ratolí
+      programa();
+    }
+    function posa(dia, f, nivell) {
       var k = clau(dia, f[0], f[1]), m = model[k], ara = m && m.Nivell ? m.Nivell : DEFECTE;
-      if (ara === st.retolador) return;
-      model[k] = Object.assign({}, m || {}, { Nivell: st.retolador, _pendent: true, 'Validació': st.retolador === 'No' ? (direccio() ? 'Validada' : 'Pendent') : '', 'Modificat per': (A.estat.perfil || {}).email });
-      st.pendents[k + '|' + acr] = { docent: acr, Dia: dia, Inici: hh(f[0]), Final: hh(f[1]), Nivell: st.retolador };
-      if (st.traç) st.traç.passos.push({ k: k, Dia: dia, Inici: hh(f[0]), Final: hh(f[1]), abans: ara, despres: st.retolador });
+      if (ara === nivell) return;
+      model[k] = Object.assign({}, m || {}, { Nivell: nivell, _pendent: true, 'Validació': nivell === 'No' && esDoc ? (direccio() ? 'Validada' : 'Pendent') : '', 'Modificat per': (A.estat.perfil || {}).email });
+      st.pendents[k + '|' + acr] = { qui: acr, tipus: tipus, element: element, Dia: dia, Inici: hh(f[0]), Final: hh(f[1]), Nivell: nivell };
+      if (st.traç) st.traç.passos.push({ k: k, Dia: dia, Inici: hh(f[0]), Final: hh(f[1]), abans: ara, despres: nivell });
       var td = taula.querySelector('td[data-k="' + k + '"]');
       if (td) estil(td, model[k]);
-      if (st.retolador === 'No' && !direccio() && !st.avisat) { st.avisat = true; if (st.pintant) st.calAvis = true; else avisVermell(); }   // l'avís, en deixar anar el ratolí
       programa();
     }
 
@@ -195,7 +242,7 @@
       if (!t) return;
       (a[acr] = a[acr] || []).push(t);
       t.passos.forEach(function (p) {
-        st.pendents[p.k + '|' + acr] = { docent: acr, Dia: p.Dia, Inici: p.Inici, Final: p.Final, Nivell: p[quin] };
+        st.pendents[p.k + '|' + acr] = { qui: acr, tipus: tipus, element: element, Dia: p.Dia, Inici: p.Inici, Final: p.Final, Nivell: p[quin] };
       });
       programa();
       repinta();
@@ -234,12 +281,14 @@
   }
   function desa() {
     if (st.pintant) { programa(); return; }
-    var perDocent = {};
-    Object.keys(st.pendents).forEach(function (k) { var p = st.pendents[k]; (perDocent[p.docent] = perDocent[p.docent] || []).push(p); });
+    var perQui = {};
+    Object.keys(st.pendents).forEach(function (k) { var p = st.pendents[k]; (perQui[p.qui] = perQui[p.qui] || []).push(p); });
     st.pendents = {};
-    Object.keys(perDocent).forEach(function (acr) {
-      var cel = perDocent[acr].map(function (p) { return { Dia: p.Dia, Inici: p.Inici, Final: p.Final, Nivell: p.Nivell }; });
-      window.Cua.encuaDirecta('desaDesiderates', { docent: acr, 'cel·les': cel }, 'desiderates').then(function (r) {
+    Object.keys(perQui).forEach(function (q) {
+      var p0 = perQui[q][0];
+      var cel = perQui[q].map(function (p) { return { Dia: p.Dia, Inici: p.Inici, Final: p.Final, Nivell: p.Nivell }; });
+      var params = p0.tipus === 'Docent' ? { docent: p0.element, 'cel·les': cel } : { tipus: p0.tipus, element: p0.element, 'cel·les': cel };
+      window.Cua.encuaDirecta('desaDesiderates', params, 'desiderates').then(function (r) {
         if (r && r.pestanya) A.estat.pestanyes.Disponibilitat = A.desplega(r.pestanya);
         if (!Object.keys(st.pendents).length && !st.pintant && A.estat.mode === 'horari' && window.Horari) window.Horari.pinta();
       }).catch(function (e) {

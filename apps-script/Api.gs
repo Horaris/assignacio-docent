@@ -828,12 +828,24 @@ var ACCIONS = {
    */
   /** Desiderates d'un docent pintades a la graella (Horari › Desiderates). Clau: docent + dia + franja.
    *  params: { docent, cel·les: [{ Dia, Inici, Final, Nivell }] } — Nivell «Es podria» (o buit) = esborrar (és el blau per defecte). */
+  /**
+   * Desiderates (Horari › Desiderates). params: { docent, cel·les } o { tipus: 'Grup'|'Aula', element, cel·les }.
+   * Professorat: el propi docent (si el període és obert), direcció o el cap del seu departament; el «No» l'ha de validar el director.
+   * Grups: direcció o el cap del departament del grup. Aules: direcció. El «No» d'un grup o d'una aula no cal validar-lo.
+   */
   desaDesiderates: function (u, p) {
-    var docent = net(p.docent);
-    if (!docent) throw errorPublic_('Falta el docent.', 'valor');
-    var permes = potDesiderates_(u, docent);
-    if (!permes && potHoraris_(u)) { var lim = limitHoraris_(u); if (lim) { lim.docent(docent); permes = true; } else permes = true; }
-    if (!permes) throw errorPublic_('Ara no pots entrar desiderates. Si creus que és un error, parla amb l\'equip directiu.', 'permis');
+    var tipus = p.tipus === 'Grup' || p.tipus === 'Aula' ? p.tipus : 'Docent', esDoc = tipus === 'Docent';
+    var docent = net(esDoc ? p.docent : p.element);
+    if (!docent) throw errorPublic_(esDoc ? 'Falta el docent.' : 'Falta el ' + tipus.toLowerCase() + '.', 'valor');
+    var direccioU = !u.sucre && (te_(u, 'Administrador') || te_(u, 'Equip directiu')), permes = false;
+    if (esDoc) {
+      permes = potDesiderates_(u, docent);
+      if (!permes && potHoraris_(u)) { var lim = limitHoraris_(u); if (lim) { lim.docent(docent); permes = true; } else permes = true; }
+    } else if (tipus === 'Grup') {
+      permes = direccioU;
+      if (!permes && potHoraris_(u)) { var limG = limitHoraris_(u); if (limG) limG.grup(docent); permes = true; }
+    } else permes = direccioU;
+    if (!permes) throw errorPublic_(esDoc ? 'Ara no pots entrar desiderates. Si creus que és un error, parla amb l\'equip directiu.' : 'No tens permís per canviar la disponibilitat d\'aquest ' + tipus.toLowerCase() + '.', 'permis');
     var cel = p['cel·les'] || p.celles || [];
     if (cel.length > 200) throw errorPublic_('Massa canvis alhora.', 'valor');
     var direccio = te_(u, 'Administrador') || te_(u, 'Equip directiu'), registres = [];
@@ -854,12 +866,12 @@ var ACCIONS = {
       for (var i = 1; i < valors.length; i++) {
         existents[String(valors[i][iId])] = true;
         var o = filaObjecte_(cap, valors[i]);
-        if (o.Tipus === 'Docent' && String(o.Element) === docent) fila[clau(o.Dia, o.Inici, o.Final)] = i;
+        if ((o.Tipus || 'Docent') === tipus && String(o.Element) === docent) fila[clau(o.Dia, o.Inici, o.Final)] = i;
       }
       var esborrar = [];
       cel.forEach(function (c) {
         var k = clau(c.Dia, c.Inici, c.Final), r = fila[k], niv = c.Nivell && c.Nivell !== 'Es podria' ? c.Nivell : '';
-        var val = niv === 'No' ? (direccio ? 'Validada' : 'Pendent') : '', valPer = niv === 'No' && direccio ? (u.real || u.email) : '';
+        var val = niv === 'No' && esDoc ? (direccio ? 'Validada' : 'Pendent') : '', valPer = niv === 'No' && esDoc && direccio ? (u.real || u.email) : '';
         if (r !== undefined) {
           var act = filaObjecte_(cap, valors[r]);
           if (!niv) { esborrar.push(r); registres.push([u, 'Desiderata esborrada', 'Disponibilitat', act.ID, [docent, act.Dia, hh(act.Inici) + '–' + hh(act.Final), act.Nivell].join(' · '), '']); return; }
@@ -874,7 +886,7 @@ var ACCIONS = {
         if (!niv) return;
         var id = idAutomatic_('Disponibilitat', {}, existents); existents[id] = true;
         var nova = cap.map(function (col) {
-          return ({ 'ID': id, 'Actiu': true, 'Tipus': 'Docent', 'Element': docent, 'Dia': c.Dia, 'Inici': String(c.Inici), 'Final': String(c.Final), 'Nivell': niv,
+          return ({ 'ID': id, 'Actiu': true, 'Tipus': tipus, 'Element': docent, 'Dia': c.Dia, 'Inici': String(c.Inici), 'Final': String(c.Final), 'Nivell': niv,
             'Motiu': '', 'Validació': val, 'Validat per': valPer, 'Darrera modificació': new Date(), 'Modificat per': u.real || u.email, 'Versió': 1 })[col];
         });
         var n = sh.getLastRow() + 1;
@@ -1389,7 +1401,7 @@ function mouADotacions_(u, acr, sit, registres) {
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
 /** Versió del codi del servidor: l'app l'ensenya per saber si l'Apps Script publicat és l'últim. */
-var VERSIO_API = '2026-12-25b';
+var VERSIO_API = '2026-12-25c';
 
 var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-', 'Dotacions': 'DOT-' };
 

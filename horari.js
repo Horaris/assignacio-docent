@@ -230,8 +230,15 @@
     var potEditar = !!(window.EditorHorari && window.EditorHorari.disponible());
     if (/^edita/.test(vista.tipus) && !potEditar) vista.tipus = 'docent';
     var permDes = (A.estat.permisos || {}).desiderates || {};
-    if (vista.tipus === 'desiderates' && !(permDes.propis || permDes.tots) || vista.tipus === 'desiderates' && !window.Desiderates) vista.tipus = 'docent';
-    var esGrup = vista.tipus === 'grup' || vista.tipus === 'edita-grup', esAula = vista.tipus === 'edita-aula' || vista.tipus === 'aula';
+    var desTipus = [];      // què pot triar a Desiderates: professorat, grups, aules
+    if (permDes.propis || permDes.tots) desTipus.push('Docent');
+    if (permDes.tots || permDes.grups) desTipus.push('Grup');
+    if (permDes.tots || permDes.grups) desTipus.push('Aula');
+    if (vista.tipus === 'desiderates' && (!desTipus.length || !window.Desiderates)) vista.tipus = 'docent';
+    if (desTipus.indexOf(vista.desTipus) < 0) vista.desTipus = desTipus[0];
+    var esDes = vista.tipus === 'desiderates';
+    var esGrup = vista.tipus === 'grup' || vista.tipus === 'edita-grup' || esDes && vista.desTipus === 'Grup';
+    var esAula = vista.tipus === 'edita-aula' || vista.tipus === 'aula' || esDes && vista.desTipus === 'Aula';
     PX_MIN = vista.tipus === 'guardies' ? 2.8 : 1.25;      // més alçada per veure totes les persones de cada guàrdia
 
     // Opcions del selector segons el tipus d'horari
@@ -244,7 +251,7 @@
       ((A.estat.pestanyes.Espais || {}).files || []).forEach(function (e) {
         if (e.Actiu === false || !e.ID) return;
         noms[String(e.ID)] = e.Nom || '';
-        if (e['Assignable a classes'] !== false && vista.tipus === 'edita-aula') espais[String(e.ID)] = true;
+        if (e['Assignable a classes'] !== false && (vista.tipus === 'edita-aula' || esDes)) espais[String(e.ID)] = true;
       });
       files('Altres sessions').forEach(function (s) { String(s.Espai || '').split(/[;,]/).forEach(function (a) { a = a.trim(); if (a) espais[a] = true; }); });
       ctx.blocs.forEach(function (b) {
@@ -260,8 +267,9 @@
       ctx.blocs.forEach(function (b) { if (b.Grup) ambBlocs[String(b.Grup)] = true; });
       // A la consulta no surten els grups d'optativa d'ESO i Batxillerat (3ESOBIA, 1BATDT, 4ESO-MAT…): les optatives ja surten a l'horari
       // de cada grup-classe. A l'edició sí que hi són, perquè és on es desen els blocs de les optatives.
-      var esOpt = function (g) { return vista.tipus === 'grup' && esGrupMateria(g); };
+      var esOpt = function (g) { return (vista.tipus === 'grup' || esDes) && esGrupMateria(g); };
       opcions = Object.keys(ctx.grups).filter(function (g) { return ambBlocs[g] && !esOpt(g); }).sort(ordreGrups);
+      if (esDes && !permDes.tots && permDes.grupsPermesos) opcions = opcions.filter(function (g) { return permDes.grupsPermesos.indexOf(g) >= 0; });
       if (!vista.grup || opcions.indexOf(vista.grup) < 0) vista.grup = opcions[0] || null;
       etiq = function (g) { var x = ctx.grups[g]; return g + (x && x.Nom ? ' · ' + x.Nom : ''); };
     } else {
@@ -308,13 +316,22 @@
       var seg = el('div', { class: 'segmentat' });
       [['docent', 'Professorat'], ['grup', 'Grups'], ['aula', 'Aules']].concat(modeProfessor() ? [] : [['guardies', 'Què veure'], ['qui', 'Qui hi ha?']])
         .concat(potEditar ? [['edita-docent', '✏️ Editor d\'horaris ✏️']] : [])   // dins l'editor es tria docent, grup o aula
-        .concat((permDes.propis || permDes.tots) && window.Desiderates ? [['desiderates', '🖍 Desiderates']] : []).forEach(function (p) {
+        .concat(desTipus.length && window.Desiderates ? [['desiderates', '🖍 Desiderates']] : []).forEach(function (p) {
         var actiu = vista.tipus === p[0] || (p[0] === 'edita-docent' && /^edita/.test(vista.tipus));
         var bt = el('button', { type: 'button', class: actiu ? 'actiu' : '', text: p[1] });
         bt.addEventListener('click', function () { if (actiu && /^edita/.test(p[0])) return; vista.tipus = p[0]; pinta(); });
         seg.appendChild(bt);
       });
       eines.push(seg);
+    }
+    if (esDes && desTipus.length > 1) {         // Desiderates de: professorat · grups · aules
+      var segD = el('div', { class: 'segmentat des-tipus' });
+      desTipus.forEach(function (t) {
+        var bt = el('button', { type: 'button', class: vista.desTipus === t ? 'actiu' : '', text: { Docent: '👤 Professorat', Grup: '👥 Grups', Aula: '🚪 Aules' }[t] });
+        bt.addEventListener('click', function () { vista.desTipus = t; pinta(); });
+        segD.appendChild(bt);
+      });
+      eines.push(segD);
     }
     if (opcions.length > 1) eines.push(sel, el('span', { class: 'parell-fletxes' }, [anterior, seguent]));   // les dues fletxes sempre juntes
     if (vista.tipus !== 'desiderates') eines.push(imprimeix);
@@ -328,7 +345,9 @@
         el('p', { class: 'subtitol', text: /^edita/.test(vista.tipus) ? 'Mou els blocs, deixa\'ls a la safata i decideix què fer amb els conflictes. Res no es guarda fins que prems «Desa els canvis».'
           : vista.tipus === 'grup' ? 'Curs vinent · matèries, docents, aules, tutoria i pla lector'
           : vista.tipus === 'aula' ? 'Curs vinent · qui fa classe a cada aula'
-          : vista.tipus === 'desiderates' ? 'Tria un retolador i pinta les franges on vols (o no vols) tenir classe. Per defecte, tot és blau.'
+          : vista.tipus === 'desiderates' ? (vista.desTipus === 'Grup' ? 'Franges on el grup pot (o no pot) tenir classe. Per defecte, «No» a l\'altre torn; es pot modificar.'
+            : vista.desTipus === 'Aula' ? 'Franges on l\'aula es pot (o no es pot) fer servir. Per defecte, tot és blau.'
+            : 'Tria un retolador i pinta les franges on vols (o no vols) tenir classe. Per defecte, tot és blau.')
           : vista.tipus === 'qui' ? 'Clica una franja de l\'horari i et diré qui té guàrdia o dedicació en aquella hora'
           : vista.tipus === 'guardies' ? 'Marca les guàrdies i dedicacions que vulguis veure: surten sobre un horari en blanc amb les persones que les fan'
           : 'Curs vinent · classes, tutories, guàrdies, reunions i dedicacions' })]),
@@ -342,7 +361,11 @@
     else if (vista.tipus === 'aula') pintaAula(arrel, ctx, vista.aula);
     else if (vista.tipus === 'guardies') pintaGuardies(arrel, ctx);
     else if (vista.tipus === 'qui') pintaQui(arrel, ctx);
-    else if (vista.tipus === 'desiderates') window.Desiderates.pinta(arrel, ctx, vista.acr, { tots: !!permDes.tots, nom: vista.acr && ctx.docents[vista.acr] ? ctx.docents[vista.acr].nom : vista.acr });
+    else if (vista.tipus === 'desiderates') {
+      if (vista.desTipus === 'Grup') window.Desiderates.pinta(arrel, ctx, vista.grup, { tipus: 'Grup', editable: !!(permDes.tots || permDes.grups) });
+      else if (vista.desTipus === 'Aula') window.Desiderates.pinta(arrel, ctx, vista.aula, { tipus: 'Aula', editable: !!permDes.tots });
+      else window.Desiderates.pinta(arrel, ctx, vista.acr, { tots: !!permDes.tots, nom: vista.acr && ctx.docents[vista.acr] ? ctx.docents[vista.acr].nom : vista.acr });
+    }
     else pintaDocent(arrel, ctx);
   }
 

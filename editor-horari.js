@@ -628,7 +628,7 @@
     var seccions = [
       ['bloc', '🎯 Bloc triat', troba('ed-seleccio')],
       ['conflictes', null, troba('ed-conflictes')],
-      ['dispo', '🚫 Disponibilitat', troba('ed-dispo')],
+      // (la disponibilitat es marca a Horari › Desiderates: professorat, grups i aules)
       ['hores', null, troba('ed-hores', 'ed-dispo')]
     ];
     // «Bloc triat» s'obre sol quan es tria un bloc o una sessió; «Disponibilitat», mentre s'estan marcant franges
@@ -636,7 +636,7 @@
     if (triat && triat !== E.triatAbans) E.obert = 'bloc';
     if (!triat && E.obert === 'bloc') E.obert = null;
     E.triatAbans = triat;
-    if (E.modeDis) E.obert = 'dispo';
+    E.modeDis = false;
     if (estat) barra.appendChild(estat);
     var pestanyes = el('div', { class: 'ed-desplegables' });
     seccions.forEach(function (x) {

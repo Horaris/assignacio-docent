@@ -1071,7 +1071,18 @@ function potDesiderates_(u, acronim) {
 /** Desiderates que pot pintar: { tots: bool, propis: bool } (per a la interfície). */
 function permisDesiderates_(u) {
   var tots = !u.sucre && (te_(u, 'Administrador') || te_(u, 'Equip directiu'));
-  return { tots: tots, propis: tots || u.acronims.some(function (a) { return potDesiderates_(u, a); }) };
+  // Grups: qui pot editar horaris (caps de departament: només els grups amb mòduls del seu departament)
+  var grups = !u.sucre && !tots && potHoraris_(u), grupsPermesos = null;
+  if (grups) {
+    var deps = horarisDeps_(u);
+    if (deps) {
+      var g = {};
+      llegirPestanya_('Mòduls per grup').files.forEach(function (f) { if (deps.indexOf(String(f.Departament)) >= 0 && f.Grup) g[String(f.Grup)] = true; });
+      horarisGrups_(u).forEach(function (x) { g[String(x)] = true; });
+      grupsPermesos = Object.keys(g);
+    }
+  }
+  return { tots: tots, propis: tots || u.acronims.some(function (a) { return potDesiderates_(u, a); }), grups: tots || grups, grupsPermesos: grupsPermesos };
 }
 /** Cap de personal: la persona amb el càrrec «Direcció» (i l'administrador). */
 function esDirector_(u) {
