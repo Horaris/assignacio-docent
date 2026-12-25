@@ -340,12 +340,14 @@
     if (E.sel && !meus.some(function (b) { return String(b.ID) === String(E.sel); })) E.sel = null;
     var M = matinsDe(meus);
 
-    var cont = el('div', { class: 'ed-disposicio' });
+    var cont = el('div', { class: 'ed-disposicio ed-ample' });
     arrel.appendChild(cont);
     var esquerra = el('div', { class: 'horari-full ed-full' });
     cont.appendChild(esquerra);
-    var dreta = el('aside', { class: 'ed-panell' });
-    cont.appendChild(dreta);
+    var dreta = el('div');                 // els panells es construeixen aquí i després van a la fila de desplegables
+    var barra = el('div', { class: 'ed-barra' }), desplegat = el('div', { class: 'ed-desplegat' });
+    esquerra.appendChild(barra);
+    esquerra.appendChild(desplegat);
 
     // Capçalera
     var titol = titolDe(quiDe(sel));
@@ -361,6 +363,69 @@
     esquerra.appendChild(navegacio(sel));
     esquerra.appendChild(graella(sel, ambHora, M));
     pintaPanell(dreta, sel, meus, safata);
+    filaDesplegables(barra, desplegat, dreta);
+  }
+
+  /**
+   * Fila de desplegables a sobre de l'horari (en lloc del panell de la dreta): els botons de desar sempre visibles
+   * i, al costat, Bloc triat · Safata · Conflictes · Disponibilitat · Hores. El desplegable obert empeny l'horari avall.
+   * En triar un bloc o una sessió, s'obre sol «Bloc triat».
+   */
+  function filaDesplegables(barra, desplegat, dreta) {
+    var fills = Array.prototype.slice.call(dreta.children);
+    var troba = function (cls, no) { return fills.filter(function (n) { return n.classList.contains(cls) && !(no && n.classList.contains(no)); })[0]; };
+    var estat = troba('ed-estat');
+    var seccions = [
+      ['bloc', '🎯 Bloc triat', troba('ed-seleccio')],
+      ['safata', null, troba('ed-safata')],
+      ['conflictes', null, troba('ed-conflictes')],
+      ['dispo', '🚫 Disponibilitat', troba('ed-dispo')],
+      ['hores', null, troba('ed-hores', 'ed-dispo')]
+    ];
+    // «Bloc triat» s'obre sol quan es tria un bloc o una sessió; «Disponibilitat», mentre s'estan marcant franges
+    var triat = E.sel || E.selS || null;
+    if (triat && triat !== E.triatAbans) E.obert = 'bloc';
+    if (!triat && E.obert === 'bloc') E.obert = null;
+    E.triatAbans = triat;
+    if (E.modeDis) E.obert = 'dispo';
+    if (estat) barra.appendChild(estat);
+    var pestanyes = el('div', { class: 'ed-desplegables' });
+    seccions.forEach(function (x) {
+      var node = x[2], h3 = node && node.querySelector('h3');
+      var text = x[1] || (h3 ? h3.textContent : x[0]);
+      var b = el('button', { type: 'button', class: 'ed-despl' + (E.obert === x[0] ? ' obert' : '') + (node ? '' : ' buit') + (x[0] === 'conflictes' && /^⚠/.test(text) ? ' amb-avis' : ''),
+        title: node ? (E.obert === x[0] ? 'Plega' : 'Desplega') : (x[0] === 'bloc' ? 'Clica un bloc de l\'horari per triar-lo' : '') }, [
+        el('span', { text: text }), el('span', { class: 'ed-despl-fletxa', text: E.obert === x[0] ? '▴' : '▾' })]);
+      if (!node) b.disabled = true;
+      if (x[0] === 'safata') {   // es pot deixar un bloc a sobre del botó per treure'l a la safata, encara que estigui plegada
+        b.addEventListener('dragover', function (ev) { if (E.drag) { ev.preventDefault(); b.classList.add('ed-sobre'); } });
+        b.addEventListener('dragleave', function () { b.classList.remove('ed-sobre'); });
+        b.addEventListener('drop', function (ev) {
+          ev.preventDefault(); var id = E.drag; E.drag = null;
+          var bb = bloc(id);
+          if (bb && teHora(bb)) aplica(id, { Dia: '', Inici: '', Final: '' }, 'Treure ' + bb['Mòdul'] + ' a la safata');
+          repinta();
+        });
+      }
+      b.addEventListener('click', function () {
+        E.obert = E.obert === x[0] ? null : x[0];
+        if (x[0] === 'dispo' && E.obert !== 'dispo' && E.modeDis) { E.modeDis = false; repinta(); return; }
+        mostra();
+      });
+      pestanyes.appendChild(b);
+    });
+    barra.appendChild(pestanyes);
+    function mostra() {
+      Array.prototype.forEach.call(pestanyes.children, function (b, i) {
+        var obert = E.obert === seccions[i][0];
+        b.classList.toggle('obert', obert);
+        b.querySelector('.ed-despl-fletxa').textContent = obert ? '▴' : '▾';
+      });
+      desplegat.innerHTML = '';
+      var s = seccions.filter(function (x) { return x[0] === E.obert; })[0];
+      if (s && s[2]) { desplegat.appendChild(s[2]); desplegat.classList.add('actiu'); } else desplegat.classList.remove('actiu');
+    }
+    mostra();
   }
 
   function nomDocent(a) {

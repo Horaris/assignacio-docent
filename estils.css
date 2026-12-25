@@ -1419,3 +1419,30 @@ p.avis-dot { color: var(--taronja); font-weight: 600; }
 .des-retolador { padding: 5px 9px 5px 7px; gap: 6px; }
 .des-desc { max-width: 8em; font-size: 10.5px; }
 .des-desfer { min-width: 52px; padding: 3px 8px; }
+/* ================= Editor d'horaris: sense panell lateral, fila de desplegables a dalt ================= */
+.ed-disposicio.ed-ample { grid-template-columns: minmax(0, 1fr); }
+.capcalera-seccio.cap-editor { align-items: center; }
+.ed-cap-buida { flex: 1; min-height: 8px; }
+.ed-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; margin: 0 0 8px; background: #f6f8fb; border: 1px solid #d6dce5; border-radius: 10px; position: sticky; top: 0; z-index: 6; }
+.ed-barra .ed-estat { display: flex; align-items: center; gap: 10px; margin: 0; padding: 4px 10px; border-radius: 8px; flex-wrap: wrap; }
+.ed-barra .ed-estat .ed-botons { margin: 0; }
+.ed-desplegables { display: flex; flex-wrap: wrap; gap: 6px; }
+.ed-despl { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid #c9d1dd; border-radius: 999px; background: #fff; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.ed-despl:hover:not(:disabled) { border-color: #8a96a8; background: #f3f6fb; }
+.ed-despl.obert { background: #1b2f5e; border-color: #1b2f5e; color: #fff; }
+.ed-despl:disabled { opacity: .45; cursor: default; }
+.ed-despl.amb-avis:not(.obert) { border-color: #e0a100; background: #fff8e6; }
+.ed-despl.ed-sobre { outline: 2px dashed #1a73e8; outline-offset: 2px; }
+.ed-despl-fletxa { font-size: 11px; opacity: .8; }
+.ed-desplegat { display: none; }
+.ed-desplegat.actiu { display: block; margin: 0 0 10px; padding: 10px 14px; background: #fff; border: 1px solid #d6dce5; border-radius: 10px; box-shadow: 0 2px 6px rgba(0, 0, 0, .06); max-height: 48vh; overflow: auto; }
+.ed-desplegat .ed-seleccio, .ed-desplegat .ed-hores, .ed-desplegat .ed-safata, .ed-desplegat .ed-conflictes { margin: 0; border: 0; box-shadow: none; padding: 0; background: none; }
+.ed-desplegat .ed-rec { display: flex; flex-wrap: wrap; gap: 6px; }
+.ed-desplegat .ed-safata-blocs { display: flex; flex-wrap: wrap; gap: 6px; }
+.ed-desplegat .ed-rec-boto { width: auto; display: inline-flex; gap: 4px; margin: 0; padding: 4px 10px; }
+.ed-desplegat h3 { margin: 0 0 4px; font-size: 15px; }
+.ed-desplegat h4 { margin: 8px 0 4px; }
+.ed-desplegat p { margin: 2px 0 6px; }
+.ed-desplegat .ed-botons { margin-top: 6px; }
+.ed-desplegat .ed-rec { display: flex !important; flex-direction: row; flex-wrap: wrap; gap: 6px; }
+.ed-desplegat .ed-rec-boto { flex: 0 0 auto; width: auto !important; }

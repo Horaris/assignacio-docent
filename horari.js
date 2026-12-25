@@ -307,10 +307,11 @@
     if (potGrups) {
       var seg = el('div', { class: 'segmentat' });
       [['docent', 'Professorat'], ['grup', 'Grups'], ['aula', 'Aules']].concat(modeProfessor() ? [] : [['guardies', 'Què veure'], ['qui', 'Qui hi ha?']])
-        .concat(potEditar ? [['edita-docent', '✏️ Edita professorat'], ['edita-grup', '✏️ Edita grup'], ['edita-aula', '✏️ Edita aula']] : [])
+        .concat(potEditar ? [['edita-docent', '✏️ Editor d\'horaris ✏️']] : [])   // dins l'editor es tria docent, grup o aula
         .concat((permDes.propis || permDes.tots) && window.Desiderates ? [['desiderates', '🖍 Desiderates']] : []).forEach(function (p) {
-        var bt = el('button', { type: 'button', class: vista.tipus === p[0] ? 'actiu' : '', text: p[1] });
-        bt.addEventListener('click', function () { vista.tipus = p[0]; pinta(); });
+        var actiu = vista.tipus === p[0] || (p[0] === 'edita-docent' && /^edita/.test(vista.tipus));
+        var bt = el('button', { type: 'button', class: actiu ? 'actiu' : '', text: p[1] });
+        bt.addEventListener('click', function () { if (actiu && /^edita/.test(p[0])) return; vista.tipus = p[0]; pinta(); });
         seg.appendChild(bt);
       });
       eines.push(seg);
@@ -320,7 +321,9 @@
     if (vista.tipus === 'docent' && vista.acr && veuQuadres()) eines.push(quadre);
     if (vista.tipus === 'docent' && veuQuadres()) { eines.push(quadres); eines.push(quadresFP); }
 
-    arrel.appendChild(el('div', { class: 'capcalera-seccio no-imprimir' }, [
+    var esEditor = /^edita/.test(vista.tipus);
+    arrel.appendChild(el('div', { class: 'capcalera-seccio no-imprimir' + (esEditor ? ' cap-editor' : '') }, [
+      esEditor ? el('div', { class: 'ed-cap-buida' }) :   // espai reservat per a les pastilles de docents i grups de l'editor
       el('div', {}, [el('h1', { text: vista.tipus === 'edita-docent' ? 'Edita l\'horari del professorat' : vista.tipus === 'edita-grup' ? 'Edita l\'horari del grup' : vista.tipus === 'edita-aula' ? 'Edita l\'horari de l\'aula' : vista.tipus === 'grup' ? 'Horari del grup' : vista.tipus === 'aula' ? 'Horari de l\'aula' : vista.tipus === 'guardies' ? 'Guàrdies i dedicacions' : vista.tipus === 'qui' ? 'Qui hi ha de guàrdia o dedicació?' : vista.tipus === 'desiderates' ? 'Desiderates' : 'Horari del professorat' }),
         el('p', { class: 'subtitol', text: /^edita/.test(vista.tipus) ? 'Mou els blocs, deixa\'ls a la safata i decideix què fer amb els conflictes. Res no es guarda fins que prems «Desa els canvis».'
           : vista.tipus === 'grup' ? 'Curs vinent · matèries, docents, aules, tutoria i pla lector'
