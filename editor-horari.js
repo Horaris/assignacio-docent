@@ -32,9 +32,11 @@
 
   /* ================= Dades (amb l'esborrany aplicat) ================= */
   var CAMPS = ['Dia', 'Inici', 'Final', 'Espais 1', 'Espais 2', 'Franja compartida', 'Fix'];
-  function original(id) { return files('Blocs').filter(function (b) { return String(b.ID) === String(id); })[0]; }
+  // original(): també els blocs inactius (un bloc unit a un altre queda Actiu = FALSE i es pot recuperar des de Versions)
+  function totsBlocs() { var t = A.estat.pestanyes.Blocs; return t ? t.files : []; }
+  function original(id) { return totsBlocs().filter(function (b) { return String(b.ID) === String(id); })[0]; }
   function ef(b) { var c = E.esborrany[b.ID]; return c ? Object.assign({}, b, c) : b; }
-  function blocs() { return files('Blocs').map(ef); }
+  function blocs() { return totsBlocs().map(ef).filter(function (b) { return b.Actiu !== false; }); }
   function bloc(id) { var o = original(id); return o ? ef(o) : null; }
   function teHora(b) { return DIES.indexOf(b.Dia) >= 0 && minuts(b.Inici) != null && minuts(b.Final) != null; }
   function docents(b) { return [b['Docent 1'], b['Docent 2']].map(function (x) { return String(x || ''); }).filter(function (x, i, v) { return x && v.indexOf(x) === i; }); }
@@ -128,7 +130,8 @@
     var o = original(id), nou = Object.assign({}, E.esborrany[id] || {}, canvi);
     Object.keys(nou).forEach(function (k) {
       var a = o[k], b = nou[k];
-      if (k === 'Franja compartida' || k === 'Fix' ? (a === true) === (b === true) : String(a == null ? '' : a) === String(b == null ? '' : b)) delete nou[k];
+      if (k === 'Franja compartida' || k === 'Fix' || k === 'Actiu' ? (a !== false && k === 'Actiu' ? true : a === true) === (b !== false && k === 'Actiu' ? true : b === true)
+        : k === 'Durada' ? num(a) === num(b) : String(a == null ? '' : a) === String(b == null ? '' : b)) delete nou[k];
     });
     if (Object.keys(nou).length) E.esborrany[id] = nou; else delete E.esborrany[id];
   }
@@ -242,7 +245,7 @@
     });
     if (mateixDia.length) {
       var seguit = mateixDia.some(function (o) { return minuts(o.Final) === pos.ini || minuts(o.Inici) === pos.fi; });
-      res.push({ tipus: 'pedagogia', gravetat: 'baixa', text: seguit ? b['Mòdul'] + ' queda enganxat a una altra sessió del mateix mòdul (es podrien unir en un sol bloc)'
+      res.push({ tipus: 'pedagogia', gravetat: 'baixa', text: seguit ? b['Mòdul'] + ' queda enganxat a una altra sessió del mateix mòdul (tria el bloc i clica «🔗 Uneix-los en un sol bloc»)'
         : b['Mòdul'] + ' ja té una altra sessió amb ' + b.Grup + ' el mateix dia' });
     }
     // Blocs encadenats («Va després de»): han d'anar seguits, en aquest ordre (el pati, ≤ 30 min, no trenca)
@@ -1107,6 +1110,12 @@
         else p.appendChild(el('div', { class: 'ed-botons' }, [
           boto(esFix(b) ? '🔓 Desfixa' : '🔒 Fixa', 'boto-secundari boto-petit', function () { aplica(b.ID, { Fix: !esFix(b) }, (esFix(b) ? 'Desfixar ' : 'Fixar ') + b['Mòdul']); repinta(); },
             esFix(b) ? 'El bloc es podrà tornar a moure' : 'El bloc no es podrà moure ni intercanviar fins que el desfixis'),
+          unibles(b).length ? boto('🔗 Uneix-los en un sol bloc', 'boto-petit', function () {
+            var cad = unibles(b), d0 = instantania(); d0.desc = 'Unir ' + b['Mòdul']; E.desfer.push(d0);
+            var nou = uneix(cad); E.sel = cad[0].ID;
+            A.toast('🔗 ' + cad.length + ' sessions de ' + b['Mòdul'] + ' unides en un bloc de ' + fmt(nou.Durada) + ' h. Clica «Desa els canvis» per guardar-ho.', 'ok');
+            repinta();
+          }, 'Fa un sol bloc amb les sessions seguides d\'aquest mòdul (la durada se suma)') : null,
           esFix(b) ? null : boto('Treu a la safata', 'boto-secundari boto-petit', function () { aplica(b.ID, { Dia: '', Inici: '', Final: '' }, 'Treure ' + b['Mòdul'] + ' a la safata'); E.sel = null; repinta(); }),
           boto('Canvia l\'aula…', 'boto-secundari boto-petit', function () { dialegAula(b, posActual(b)); }),
           boto('Deselecciona', 'boto-secundari boto-petit', function () { E.sel = null; repinta(); })
@@ -1357,11 +1366,62 @@
     if (abans && abans.Dia === pos.Dia && abans.ini === pos.ini) { E.sel = null; repinta(); return; }
     var cf = conflictes(b, pos);
     var canvi = { Dia: pos.Dia, Inici: pos.Inici, Final: pos.Final };
-    if (!cf.length) {
+    E.ultimMogut = id;
+    if (!cf.length || cf.every(function (z) { return z.tipus === 'pedagogia' && z.gravetat === 'baixa'; }) && unibles(Object.assign({}, b, canvi)).length) {
       aplica(id, canvi, 'Moure ' + b['Mòdul'] + ' a ' + dia + ' ' + pos.Inici);
+      uneixSiCal(id);
       E.sel = null; repinta(); return;
     }
     dialegDecisio(b, pos, cf, abans);
+  }
+
+  /* ================= Unir blocs seguits del mateix mòdul ================= */
+  /** Clau perquè dos blocs es puguin unir: mateix grup, mòdul, modalitat, docents (en qualsevol ordre), dia… */
+  function clauUnio(b) {
+    var dues = b.Modalitat === 'Desdoblament' || b.Modalitat === 'Quadrimestral';
+    return [b.Grup, b['Mòdul'], b.Modalitat || 'Sol', b.Dia, dues ? (b['Mòdul 2'] || b['Mòdul']) : '', docents(b).slice().sort().join('+'),
+      b['Franja compartida'] === true, String(b['Desdoblament quadrimestral'] || ''), String(b.Quadrimestre || '')].join('|');
+  }
+  /** Cadena de blocs seguits (pati ≤ 30 min inclòs) que es poden unir amb b, ordenada per hora; [] si no n'hi ha. */
+  function unibles(b) {
+    if (!teHora(b)) return [];
+    var cl = clauUnio(b), tots = blocs().filter(function (o) { return String(o.ID) !== String(b.ID) && teHora(o) && clauUnio(o) === cl; }).concat([b]);
+    tots.sort(function (x, y) { return minuts(x.Inici) - minuts(y.Inici); });
+    var i = tots.indexOf(b), ini = i, fi = i;
+    var seguit = function (x, y) { var g = minuts(y.Inici) - minuts(x.Final); return g >= 0 && g <= 30 && (minuts(x.Inici) >= 900) === (minuts(y.Inici) >= 900); };
+    while (ini > 0 && seguit(tots[ini - 1], tots[ini])) ini--;
+    while (fi < tots.length - 1 && seguit(tots[fi], tots[fi + 1])) fi++;
+    var cad = tots.slice(ini, fi + 1);
+    if (cad.length < 2) return [];
+    // no s'uneix el que està encadenat amb «Va després de» ni el que és d'un altre departament
+    var ids = cad.map(function (x) { return String(x.ID); });
+    if (cad.some(function (x) { return !delMeu(x) || x['Va després de']; })) return [];
+    if (blocs().some(function (o) { return o['Va després de'] && ids.indexOf(String(o['Va després de'])) >= 0; })) return [];
+    return cad;
+  }
+  /** Uneix la cadena en el primer bloc (durada = suma, final = el del darrer, aules unides); els altres queden Actiu = FALSE. */
+  function uneix(cad) {
+    var b0 = cad[0], dur = 0, e1 = [], e2 = [];
+    cad.forEach(function (x) {
+      dur += num(x.Durada);
+      llista(x['Espais 1']).forEach(function (e) { if (e1.indexOf(e) < 0) e1.push(e); });
+      llista(x['Espais 2']).forEach(function (e) { if (e2.indexOf(e) < 0) e2.push(e); });
+    });
+    var nou = { Dia: b0.Dia, Inici: b0.Inici, Final: cad[cad.length - 1].Final, Durada: Math.round(dur * 100) / 100, 'Espais 1': e1.join('; ') };
+    if (duesParts(b0)) nou['Espais 2'] = e2.join('; ');
+    if (cad.some(esFix)) nou.Fix = true;
+    var o = original(b0.ID), net0 = Object.assign({}, E.esborrany[b0.ID] || {}, nou);
+    Object.keys(net0).forEach(function (k) { if (k === 'Durada' ? num(o[k]) === num(net0[k]) : String(o[k] == null ? '' : o[k]) === String(net0[k] == null ? '' : net0[k])) delete net0[k]; });
+    if (Object.keys(net0).length) E.esborrany[b0.ID] = net0; else delete E.esborrany[b0.ID];
+    cad.slice(1).forEach(function (x) { E.esborrany[x.ID] = Object.assign({}, E.esborrany[x.ID] || {}, { Actiu: false }); });
+    return nou;
+  }
+  /** Després de deixar un bloc: si queda enganxat a un altre del mateix mòdul, s'uneixen sols (es pot desfer). */
+  function uneixSiCal(id) {
+    var b = bloc(id); if (!b || esFix(b)) return;
+    var cad = unibles(b); if (!cad.length || cad.some(esFix)) return;
+    var nou = uneix(cad);
+    A.toast('🔗 ' + b['Mòdul'] + ' (' + b.Grup + '): ' + cad.length + ' sessions seguides unides en un sol bloc de ' + fmt(nou.Durada) + ' h. Si els vols separats, clica «↶ Desfés».', 'ok');
   }
 
   function tancaModal() { if (E.modal) { E.modal.remove(); E.modal = null; } }
@@ -1378,7 +1438,7 @@
   }
   function opcio(titol, desc, classe, fn) {
     var b = el('button', { type: 'button', class: 'ed-accio ' + (classe || '') }, [el('strong', { text: titol }), desc ? el('span', { text: desc }) : null]);
-    b.addEventListener('click', function () { tancaModal(); fn(); E.sel = null; repinta(); });
+    b.addEventListener('click', function () { tancaModal(); fn(); if (E.ultimMogut) { uneixSiCal(E.ultimMogut); E.ultimMogut = null; } E.sel = null; repinta(); });
     return b;
   }
 
@@ -1557,6 +1617,8 @@
       var igual = function (k, a, b) {
         if (k === 'Franja compartida' || k === 'Fix') return (a === true) === (b === true);
         if (k === 'Inici' || k === 'Final') return minuts(a) === minuts(b) || String(a == null ? '' : a) === String(b == null ? '' : b);
+        if (k === 'Durada') return num(a) === num(b);
+        if (k === 'Actiu') return (a !== false) === (b !== false && String(b) !== 'false');
         return String(a == null ? '' : a) === String(b == null ? '' : b);
       };
       Object.keys(r.blocs || {}).forEach(function (bid) {
