@@ -243,9 +243,14 @@
     var mateixDia = blocs().filter(function (o) {
       return String(o.ID) !== String(b.ID) && teHora(o) && o.Dia === pos.Dia && String(o.Grup) === String(b.Grup) && String(o['Mòdul']) === String(b['Mòdul']) && !solapa(o, pos.ini, pos.fi);
     });
-    // Una altra sessió del mateix mòdul just a l'altra banda del pati no és un avís: és el mateix bloc partit pel pati
-    var perPati = function (o) { var g1 = pos.ini - minuts(o.Final), g2 = minuts(o.Inici) - pos.fi; return (g1 > 0 && g1 <= 30) || (g2 > 0 && g2 <= 30); };
-    mateixDia = mateixDia.filter(function (o) { return !perPati(o); });
+    // No és avís si entre les dues sessions només hi ha el pati o sessions fixes del grup (tutoria…), és a dir,
+    // cap altre mòdul del grup entremig; ni als cicles bàsics (CB), on un mòdul sovint ocupa gran part del dia.
+    var entremig = function (o) {
+      var a = Math.min(pos.fi, minuts(o.Final)), z = Math.max(pos.ini, minuts(o.Inici));
+      return blocs().some(function (x) { return String(x.ID) !== String(b.ID) && String(x.ID) !== String(o.ID) && teHora(x) && x.Dia === pos.Dia && String(x.Grup) === String(b.Grup) && String(x['Mòdul']) !== String(b['Mòdul']) && minuts(x.Inici) < z && minuts(x.Final) > a; });
+    };
+    var esCB = /^\d?CB/i.test(String(b.Grup)) || /^CB/i.test(String(grupInfo(b.Grup).Cicle || ''));
+    mateixDia = esCB ? [] : mateixDia.filter(function (o) { return minuts(o.Final) === pos.ini || minuts(o.Inici) === pos.fi || entremig(o); });
     if (mateixDia.length) {
       var seguit = mateixDia.some(function (o) { return minuts(o.Final) === pos.ini || minuts(o.Inici) === pos.fi; });
       res.push({ tipus: 'pedagogia', gravetat: 'baixa', text: seguit ? b['Mòdul'] + ' queda enganxat a una altra sessió del mateix mòdul (tria el bloc i clica «🔗 Uneix-los en un sol bloc»)'
