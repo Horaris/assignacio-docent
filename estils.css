@@ -1446,3 +1446,13 @@ p.avis-dot { color: var(--taronja); font-weight: 600; }
 .ed-desplegat .ed-botons { margin-top: 6px; }
 .ed-desplegat .ed-rec { display: flex !important; flex-direction: row; flex-wrap: wrap; gap: 6px; }
 .ed-desplegat .ed-rec-boto { flex: 0 0 auto; width: auto !important; }
+/* ================= Calaix de l'editor: pestanyes i eines amagades sota la capçalera ================= */
+.calaix-editor { position: fixed; left: 0; right: 0; top: 68px; z-index: 40; padding: 10px 24px 8px; background: rgba(243, 245, 249, .97);
+  border-bottom: 1px solid #c9d1dd; box-shadow: 0 6px 16px rgba(0, 0, 0, .12); transform: translateY(calc(-100% - 70px)); transition: transform .22s ease; pointer-events: none; }
+.calaix-editor.obert { transform: translateY(0); pointer-events: auto; }
+.calaix-editor .modes { margin-bottom: 8px; }
+.calaix-editor .capcalera-seccio { margin: 0; }
+body.amb-calaix header.barra { position: relative; z-index: 41; cursor: default; }
+body.amb-calaix header.barra::after { content: '▾ pestanyes'; position: absolute; right: 50%; bottom: 2px; transform: translateX(50%); font-size: 10px; color: rgba(255, 255, 255, .6); pointer-events: none; }
+body.amb-calaix header.barra { position: sticky; top: 0; }
+body.amb-calaix .ed-barra { top: var(--alt-barra, 68px); }

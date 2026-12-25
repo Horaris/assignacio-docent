@@ -787,7 +787,59 @@
     if ($('presencia')) $('presencia').hidden = true;
   }
 
+  /**
+   * Calaix de l'Editor d'horaris: les pestanyes de dalt (#modes) i la fila d'eines d'Horari s'amaguen cap amunt
+   * i tornen a baixar, per sobre de l'horari, quan es passa el ratolí per la capçalera blau marí.
+   * calaixEditor(true, nodeEines) l'activa; calaixEditor(false) ho torna tot al seu lloc.
+   */
+  var CALAIX = { node: null, modesPare: null, modesSeg: null, temps: null };
+  function calaixEditor(actiu, eines) {
+    var modes = document.getElementById('modes'), barra = document.querySelector('header.barra');
+    if (!actiu) {
+      if (CALAIX.node) {
+        if (CALAIX.modesPare && modes) CALAIX.modesPare.insertBefore(modes, CALAIX.modesSeg);
+        CALAIX.node.remove(); CALAIX.node = null;
+        document.body.classList.remove('amb-calaix');
+      }
+      return;
+    }
+    if (!CALAIX.node) {
+      var n = document.createElement('div');
+      n.className = 'calaix-editor';
+      n.setAttribute('aria-label', 'Pestanyes i eines (passa el ratolí per la capçalera per veure-les)');
+      CALAIX.modesPare = modes.parentNode; CALAIX.modesSeg = modes.nextSibling;
+      n.appendChild(modes);
+      document.body.appendChild(n);
+      CALAIX.node = n;
+      document.body.classList.add('amb-calaix');
+      var mostra = function () { clearTimeout(CALAIX.temps); posa(); n.classList.add('obert'); };
+      var amaga = function () {
+        clearTimeout(CALAIX.temps);
+        CALAIX.temps = setTimeout(function () {
+          var a = document.activeElement;
+          if (a && a.tagName === 'SELECT' && n.contains(a)) return;   // un desplegable obert no tanca el calaix
+          n.classList.remove('obert');
+        }, 350);
+      };
+      var posa = function () {
+        if (!barra) return;
+        n.style.top = Math.max(0, barra.getBoundingClientRect().bottom) + 'px';
+        document.documentElement.style.setProperty('--alt-barra', barra.offsetHeight + 'px');
+      };
+      if (barra) { barra.addEventListener('mouseenter', function () { if (CALAIX.node) mostra(); }); barra.addEventListener('mouseleave', function () { if (CALAIX.node) amaga(); }); }
+      n.addEventListener('mouseenter', mostra);
+      n.addEventListener('mouseleave', amaga);
+      n.addEventListener('change', function () { setTimeout(function () { if (!n.matches(':hover')) n.classList.remove('obert'); }, 400); });
+      window.addEventListener('scroll', function () { if (CALAIX.node) posa(); }, { passive: true });
+      posa();
+    }
+    var vella = CALAIX.node.querySelector('.capcalera-seccio');
+    if (vella && vella !== eines) vella.remove();
+    if (eines && eines.parentNode !== CALAIX.node) CALAIX.node.appendChild(eines);
+  }
+
   function canviaMode(mode) {
+    if (mode !== 'horari') calaixEditor(false);
     estat.mode = mode;
     try { if (mode && mode !== 'buit') sessionStorage.setItem('gho_mode', mode); } catch (e) { /* res */ }
     Array.prototype.forEach.call(document.querySelectorAll('.vista'), function (v) { v.hidden = v.id !== 'vista-' + mode; });
@@ -1202,7 +1254,7 @@
   function nomSubstitut(acr) { var f = substitutsActius()[String(acr)]; return f ? [f.Nom, f['Cognom 1'], f['Cognom 2']].filter(Boolean).join(' ') : null; }
 
   window.App = {
-    substitutsActius: substitutsActius, nomSubstitut: nomSubstitut, desplega: desplega,
+    substitutsActius: substitutsActius, nomSubstitut: nomSubstitut, desplega: desplega, calaixEditor: calaixEditor,
     estat: estat, api: api, el: el, toast: toast, normalitza: normalitza, color: color,
     carregant: carregant, errorSessio: errorSessio, opcionsDe: opcionsDe, etiquetaRef: etiquetaRef,
     substitueixFila: substitueixFila, canviaMode: canviaMode, presencia: function () { if (temporitzadorPresencia) enviaPresencia(); }, refrescaDades: function () { if (estat.actual) pintaTaula(); },

@@ -335,6 +335,8 @@
       el('div', { class: 'horari-eines' }, eines)
     ]));
 
+    // A l'editor, les pestanyes i aquesta fila d'eines van al calaix que s'amaga sota la capçalera blau marí
+    if (A.calaixEditor) A.calaixEditor(esEditor, esEditor ? arrel.querySelector('.capcalera-seccio') : null);
     if (/^edita/.test(vista.tipus)) window.EditorHorari.pinta(arrel, ctx, { tipus: vista.tipus, acr: vista.acr, grup: vista.grup, aula: vista.aula });
     else if (vista.tipus === 'grup') pintaGrup(arrel, ctx, vista.grup);
     else if (vista.tipus === 'aula') pintaAula(arrel, ctx, vista.aula);
