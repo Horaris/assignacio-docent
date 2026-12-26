@@ -760,9 +760,8 @@
       // (la disponibilitat es marca a Horari › Desiderates: professorat, grups i aules)
       ['hores', null, troba('ed-hores', 'ed-dispo')]
     ];
-    // «Bloc triat» s'obre sol quan es tria un bloc o una sessió; «Disponibilitat», mentre s'estan marcant franges
+    // «Bloc triat» ja no s'obre sol en clicar un bloc (no empeny l'horari avall); s'obre amb el seu botó. Es tanca en desseleccionar.
     var triat = E.sel || E.selS || null;
-    if (triat && triat !== E.triatAbans) E.obert = 'bloc';
     if (!triat && E.obert === 'bloc') E.obert = null;
     E.triatAbans = triat;
     E.modeDis = false;
