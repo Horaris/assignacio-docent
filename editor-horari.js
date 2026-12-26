@@ -1659,8 +1659,7 @@
     }).forEach(function (k) {
       var a = agrup[k], esL = !!lectiu[a.t];
       if (esL) hLectSes += a.total; else hNo += a.total;
-      // guàrdies: 1h+1h…; dedicacions i reunions: el total
-      var hores = a.t === 'Guàrdia' ? a.hores.map(function (h) { return fmt(h) + 'h'; }).join('+') : fmt(a.total) + 'h';
+      var hores = fmt(a.total) + 'h';            // total d'hores (guàrdies, dedicacions i reunions)
       (esL ? filesLect : filesNo).push(el('tr', { class: a.t === 'Tutoria' ? 'primer' : '' }, [
         el('td', {}, [xipGrup(a.x.Grup)]),
         el('td', { text: (a.x.Codi || '') + (a.x.Nom ? ' · ' + a.x.Nom : '') }),
