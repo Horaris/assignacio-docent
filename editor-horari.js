@@ -1528,7 +1528,11 @@
   /** Clau perquè dos blocs es puguin unir: mateix grup, mòdul, modalitat, docents (en qualsevol ordre), dia… */
   function clauUnio(b) {
     var dues = b.Modalitat === 'Desdoblament' || b.Modalitat === 'Quadrimestral';
-    return [b.Grup, b['Mòdul'], b.Modalitat || 'Sol', b.Dia, dues ? (b['Mòdul 2'] || b['Mòdul']) : '', docents(b).slice().sort().join('+'),
+    var aules = function (x) { return llista(x).slice().sort().join(','); };
+    // Cada docent ha de fer el mateix mòdul a les mateixes aules a totes les hores (si no, no és un sol bloc)
+    var perDocent = dues ? [String(b['Docent 1'] || '') + ':' + b['Mòdul'] + ':' + aules(b['Espais 1']), String(b['Docent 2'] || '') + ':' + (b['Mòdul 2'] || b['Mòdul']) + ':' + aules(b['Espais 2'])].sort().join('/')
+      : aules(b['Espais 1']);
+    return [b.Grup, b['Mòdul'], b.Modalitat || 'Sol', b.Dia, docents(b).slice().sort().join('+'), perDocent,
       b['Franja compartida'] === true, String(b['Desdoblament quadrimestral'] || ''), String(b.Quadrimestre || '')].join('|');
   }
   /** Cadena de blocs enganxats (sense pati entremig) que es poden unir amb b, ordenada per hora; [] si no n'hi ha. */
@@ -1551,14 +1555,10 @@
   }
   /** Uneix la cadena en el primer bloc (durada = suma, final = el del darrer, aules unides); els altres queden Actiu = FALSE. */
   function uneix(cad) {
-    var b0 = cad[0], dur = 0, e1 = [], e2 = [];
-    cad.forEach(function (x) {
-      dur += num(x.Durada);
-      llista(x['Espais 1']).forEach(function (e) { if (e1.indexOf(e) < 0) e1.push(e); });
-      llista(x['Espais 2']).forEach(function (e) { if (e2.indexOf(e) < 0) e2.push(e); });
-    });
-    var nou = { Dia: b0.Dia, Inici: b0.Inici, Final: cad[cad.length - 1].Final, Durada: Math.round(dur * 100) / 100, 'Espais 1': e1.join('; ') };
-    if (duesParts(b0)) nou['Espais 2'] = e2.join('; ');
+    // Les aules ja són les mateixes per a cada docent (clauUnio): es queden les del primer bloc
+    var b0 = cad[0], dur = 0;
+    cad.forEach(function (x) { dur += num(x.Durada); });
+    var nou = { Dia: b0.Dia, Inici: b0.Inici, Final: cad[cad.length - 1].Final, Durada: Math.round(dur * 100) / 100 };
     if (cad.some(esFix)) nou.Fix = true;
     var o = original(b0.ID), net0 = Object.assign({}, E.esborrany[b0.ID] || {}, nou);
     Object.keys(net0).forEach(function (k) { if (k === 'Durada' ? num(o[k]) === num(net0[k]) : String(o[k] == null ? '' : o[k]) === String(net0[k] == null ? '' : net0[k])) delete net0[k]; });
@@ -1983,7 +1983,7 @@
 
   function desa() {
     var ids = Object.keys(E.esborrany), idsS = Object.keys(E.ses), clausD = Object.keys(E.dis);
-    if (!ids.length && !idsS.length && !clausD.length) return;
+    if (!ids.length && !idsS.length && !clausD.length) { A.toast('No hi ha cap canvi per desar: tot ja és desat al full.', 'ok'); return; }
     var canvisD = clausD.map(function (k) { return E.dis[k]; });
     var canvis = ids.map(function (id) {
       var o = original(id);
