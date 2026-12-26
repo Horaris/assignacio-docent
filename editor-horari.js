@@ -510,6 +510,7 @@
       boto('✕ Tanca-ho tot', 'boto-secundari boto-petit', function () { E.fin = []; E.actiu = null; desaFinestres(); repinta(); }, 'Tanca totes les finestres'),
       boto('👥 Obre tots els grups', 'boto-secundari boto-petit', function () { obreMolts(qG); }, 'Obre les finestres de tots els grups del departament, ordenades'),
       boto('👤 Obre tots els profes', 'boto-secundari boto-petit', function () { obreMolts(qD); }, 'Obre les finestres de tot el professorat del departament, ordenades'),
+      boto('⚙️ Genera horari', 'boto-petit', function () { dialegMotor(D.grups); }, 'Calcula amb el motor una proposta d\'horari per als grups del departament (es carrega com a esborrany: la revises i la desas o la descartes)'),
       boto('🂠 Profes en ventall', 'boto-secundari boto-petit', function () { obreMolts(qD, 'ventall'); }, 'Obre el professorat (o col·loca el que ja és obert) un sobre l\'altre, en ventall: cada finestra un 25 % a la dreta i un 5 % avall'),
       boto('▦ Ordena', 'boto-secundari boto-petit', function () { ordenaFinestres(); }, 'Col·loca les finestres: a dalt els grups de matí, a sota els de tarda (dels més joves als més grans, 1r abans que 2n) i després el professorat')
     ]);
@@ -1572,6 +1573,73 @@
     var cad = unibles(b); if (!cad.length || cad.some(esFix)) return;
     var nou = uneix(cad);
     A.toast('🔗 ' + b['Mòdul'] + ' (' + b.Grup + '): ' + cad.length + ' sessions seguides unides en un sol bloc de ' + fmt(nou.Durada) + ' h. Si els vols separats, clica «↶ Desfés».', 'ok');
+  }
+
+  /* ================= Motor d'horaris (Cloud Run) =================
+   * El servidor (Apps Script) crida el motor i torna una proposta; aquí es carrega com a esborrany. */
+  function dialegMotor(grupsDep) {
+    if (nCanvis()) { A.toast('Desa o descarta primer els canvis pendents.', 'error'); return; }
+    var fp = grupsDep.filter(function (g) { return !/ESO|BAT/i.test(String(g)); });   // el motor treballa amb les franges d'FP (matí i tarda)
+    if (!fp.length) { A.toast('Aquest departament no té grups d\'FP per calcular.', 'error'); return; }
+    var caselles = fp.map(function (g) {
+      var c = el('input', { type: 'checkbox', value: g }); c.checked = true;
+      var col = A.color(g);
+      return el('label', { class: 'ed-motor-grup' }, [c, el('span', { class: 'ed-fitxa-grup', text: g, style: 'background:' + col.fons + ';border-color:' + col.vora + ';color:' + col.text })]);
+    });
+    var segons = el('select', {}, [['20', 'Ràpid (20 s)'], ['30', 'Normal (30 s)'], ['45', 'A fons (45 s)']].map(function (o) { return el('option', { value: o[0], text: o[1] }); }));
+    segons.value = '30';
+    var minim = el('input', { type: 'checkbox' }); minim.checked = true;
+    obreModal('⚙️ Genera horari amb el motor', [
+      el('p', { class: 'ajuda', text: 'El motor busca un horari que compleixi totes les regles obligatòries i, tant com pugui, les preferències (desiderates, horari compacte, primeres hores…). No es desa res: la proposta es carrega a l\'editor perquè la revisis.' }),
+      el('div', { class: 'ed-motor-grups' }, caselles),
+      el('label', { class: 'ed-motor-op' }, [minim, ' Canviar el mínim possible respecte de l\'horari actual']),
+      el('label', { class: 'ed-motor-op' }, ['Temps de càlcul: ', segons])
+    ], [
+      boto('Calcula', 'boto', function () {
+        var grups = caselles.map(function (l) { return l.querySelector('input'); }).filter(function (c) { return c.checked; }).map(function (c) { return c.value; });
+        if (!grups.length) { A.toast('Tria almenys un grup.', 'error'); return; }
+        tancaModal();
+        A.carregant(true, 'El motor està calculant l\'horari (fins a ' + segons.value + ' s)…');
+        A.apiDirecta('generaHorari', { grups: grups, segons: Number(segons.value), canviMinim: minim.checked }).then(function (r) {
+          A.carregant(false);
+          carregaProposta(r && r.resultat || {}, grups, r);
+        }).catch(function (e) { A.carregant(false); if (!A.errorSessio(e)) A.toast(e.message, 'error'); });
+      }),
+      boto('Cancel·la', 'boto-secundari', function () { tancaModal(); })
+    ]);
+  }
+  function carregaProposta(res, grups, r) {
+    var pos = res.posicions || {}, ids = Object.keys(pos);
+    if (!ids.length) {
+      obreModal('⚙️ El motor no ha trobat cap horari', [el('p', { text: res.missatge || ('Estat: ' + (res.estat || '?')) }),
+        (res.noColocats || []).length ? el('p', { class: 'ajuda', text: 'Blocs sense cap lloc possible: ' + res.noColocats.map(function (x) { return x.id + ' (' + x.motiu + ')'; }).join('; ') }) : null].filter(Boolean),
+        [boto('D\'acord', 'boto', function () { tancaModal(); })]);
+      return;
+    }
+    var d0 = instantania(); d0.desc = 'Proposta del motor'; E.desfer.push(d0);
+    var n = 0;
+    ids.forEach(function (id) {
+      var o = original(id); if (!o || !delMeu(o)) return;
+      var p = pos[id], nou = {};
+      if (String(o.Dia || '') !== p.Dia) nou.Dia = p.Dia;
+      if (minuts(o.Inici) !== minuts(p.Inici)) nou.Inici = p.Inici;
+      if (minuts(o.Final) !== minuts(p.Final)) nou.Final = p.Final;
+      if (Object.keys(nou).length) { E.esborrany[id] = Object.assign({}, E.esborrany[id] || {}, nou); if (!nou.Dia) E.esborrany[id].Dia = p.Dia; n++; }
+    });
+    E.nomVersio = 'Motor: ' + grups.join(', ');
+    var suma = function (x) { return Object.keys((x && x.obligatories) || {}).reduce(function (t, k) { return t + x.obligatories[k]; }, 0); };
+    var cos = [
+      el('p', {}, [el('strong', { text: n + (n === 1 ? ' bloc canvia' : ' blocs canvien') + ' de lloc' }), ' · ' + (res.optim ? 'solució òptima' : 'bona solució') + ' en ' + (res.temps || '?') + ' s']),
+      el('p', { text: 'Regles obligatòries incomplertes: ara ' + suma(res.ara) + ' → amb la proposta ' + suma(res.nou) })
+    ];
+    if ((res.noColocats || []).length) cos.push(el('p', { class: 'avis avis-alerta', text: 'No s\'han pogut col·locar: ' + res.noColocats.map(function (x) { return x.id + ' (' + x.motiu + ')'; }).join('; ') }));
+    if ((res.avisos || []).length) cos.push(el('p', { class: 'ajuda', text: 'Avisos: ' + res.avisos.slice(0, 6).join(' · ') }));
+    cos.push(el('p', { class: 'ajuda', text: 'La proposta és a l\'editor com a canvis sense desar. Revisa-la a les finestres; si t\'agrada, clica «💾 Desa els canvis» (es desa com a versió «' + E.nomVersio + '»). Si no, «Descarta la proposta».' + (r && r.limit ? ' Usos d\'avui: ' + r.usos + '/' + r.limit + '.' : '') }));
+    obreModal('⚙️ Proposta del motor', cos, [
+      boto('Revisa-la', 'boto', function () { tancaModal(); repinta(); }),
+      boto('Descarta la proposta', 'boto-secundari', function () { tancaModal(); desfes(); E.nomVersio = ''; })
+    ]);
+    repinta();
   }
 
   /* ================= Fitxa del docent: mòduls, dedicacions i guàrdies =================

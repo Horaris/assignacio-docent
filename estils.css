@@ -1641,3 +1641,8 @@ body.amb-calaix .ed-barra { top: var(--alt-barra, 68px); }
 .ed-bloc.ressaltat { outline: 3px solid #f2a900; outline-offset: 1px; box-shadow: 0 0 0 6px rgba(242, 169, 0, .25); z-index: 6; }
 .ed-fitxa-resum { align-items: center; gap: 6px 8px !important; }
 .ed-fitxa-resum .espai { flex: 1; }
+/* Diàleg del motor d'horaris */
+.ed-motor-grups { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 8px 0; }
+.ed-motor-grup { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.ed-motor-op { display: flex; align-items: center; gap: 6px; margin: 6px 0; font-size: 13px; }
+.ed-motor-op select { font: inherit; font-size: 13px; padding: 2px 6px; }

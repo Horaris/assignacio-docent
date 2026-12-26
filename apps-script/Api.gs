@@ -638,6 +638,63 @@ var ACCIONS = {
   },
 
   /**
+   * Motor d'horaris (Cloud Run, CP-SAT): calcula una proposta per als grups triats. No escriu res a l'horari:
+   * el client la carrega a l'editor com a esborrany i es desa (o es descarta) com qualsevol altre canvi.
+   * params: { grups: [...], segons, canviMinim }
+   * Propietats de l'script: MOTOR_URL i MOTOR_CLAU. Límit: 20 càlculs al dia per persona (direcció, sense límit).
+   */
+  generaHorari: function (u, p) {
+    if (u.sucre) throw errorPublic_('L\'administrador de sucre no pot fer servir el motor.', 'permis');
+    if (!potHoraris_(u)) throw errorPublic_('No tens permís per editar horaris.', 'permis');
+    var grups = (p.grups || []).map(net).filter(Boolean);
+    if (!grups.length) throw errorPublic_('Tria almenys un grup.', 'valor');
+    if (grups.length > 12) throw errorPublic_('Com a màxim 12 grups alhora.', 'valor');
+    var lim = limitHoraris_(u);
+    if (lim) grups.forEach(function (g) { lim.grup(g); });
+    var props = PropertiesService.getScriptProperties();
+    var url = net(props.getProperty('MOTOR_URL')), clau = net(props.getProperty('MOTOR_CLAU'));
+    if (!url || !clau) throw errorPublic_('El motor encara no està configurat (falten MOTOR_URL i MOTOR_CLAU a les propietats de l\'script).', 'config');
+    // Límit diari per persona (fre de cost)
+    var direccio = te_(u, 'Administrador') || te_(u, 'Equip directiu');
+    var avui = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyyMMdd');
+    var clauUs = 'motor|' + avui + '|' + String(u.real || u.email).toLowerCase(), usos = Number(props.getProperty(clauUs) || 0);
+    if (!direccio && usos >= 20) throw errorPublic_('Avui ja has fet servir el motor 20 vegades. Torna-hi demà.', 'limit');
+    props.getKeys().forEach(function (k) { if (/^motor\|/.test(k) && k.split('|')[1] !== avui) props.deleteProperty(k); });
+    props.setProperty(clauUs, String(usos + 1));
+
+    // Dades per al motor: només el que necessita (cap dada personal)
+    var hm = function (v) { return v instanceof Date ? Utilities.formatDate(v, Session.getScriptTimeZone(), 'HH:mm') : (v == null ? '' : v); };
+    var tria = function (files, cols) {
+      return files.map(function (f) { var o = {}; cols.forEach(function (c) { o[c] = (c === 'Inici' || c === 'Final') ? hm(f[c]) : (f[c] instanceof Date ? String(f[c]) : f[c]); }); return o; });
+    };
+    var dades = {
+      grups: grups,
+      blocs: tria(llegirPestanya_('Blocs').files, ['ID', 'Actiu', 'Grup', 'Mòdul', 'Durada', 'Modalitat', 'Docent 1', 'Docent 2', 'Espais 1', 'Espais 2', 'Dia', 'Inici', 'Final', 'Fix', 'Franja compartida']),
+      sessions: tria(llegirPestanya_('Altres sessions').files, ['ID', 'Actiu', 'Tipus', 'Docent', 'Grup', 'Espai', 'Dia', 'Inici', 'Final']),
+      espais: tria(llegirPestanya_('Espais').files, ['ID', 'Tipus', 'També és']),
+      moduls: tria(llegirPestanya_('Mòduls').files, ['Cicle', 'Mòdul', 'Nom']),
+      grupsInfo: tria(llegirPestanya_('Grups').files, ['ID', 'Torn', 'Cicle']),
+      disponibilitat: (function () { try { return tria(llegirPestanya_('Disponibilitat').files.filter(function (f) { return f.Actiu !== false; }), ['Tipus', 'Element', 'Dia', 'Inici', 'Final', 'Nivell', 'Validació']); } catch (e) { return []; } })(),
+      opcions: { segons: Math.max(10, Math.min(45, Number(p.segons) || 30)), canviMinim: p.canviMinim === true, ambSafata: true }
+    };
+    var resp;
+    try {
+      resp = UrlFetchApp.fetch(url.replace(/\/+$/, '') + '/resol', {
+        method: 'post', contentType: 'application/json', headers: { 'X-Clau-Motor': clau },
+        payload: JSON.stringify(dades), muteHttpExceptions: true
+      });
+    } catch (e) { throw errorPublic_('No s\'ha pogut connectar amb el motor: ' + e.message, 'motor'); }
+    var codi = resp.getResponseCode(), j = null;
+    try { j = JSON.parse(resp.getContentText()); } catch (e) { j = null; }
+    if (codi === 401) throw errorPublic_('El motor no accepta la clau (revisa MOTOR_CLAU a les propietats de l\'script).', 'motor');
+    if (codi !== 200 || !j || !j.ok) throw errorPublic_('El motor ha respost amb un error' + (j && j.error ? ': ' + j.error : ' (' + codi + ')'), 'motor');
+    var r = j.resultat || {};
+    registrar_(u, 'Horari calculat amb el motor (proposta, no desada)', 'Blocs', grups.join(', '), '',
+      (r.estat || '') + ' · ' + (r.canvis == null ? '?' : r.canvis) + ' canvis proposats · ' + (r.temps || '?') + ' s', '');
+    return { resultat: r, usos: usos + 1, limit: direccio ? null : 20 };
+  },
+
+  /**
    * Editor d'horaris · desa d'un cop els canvis d'hora (i, si cal, d'aula o de franja compartida) de diversos blocs.
    * params: { canvis: [{ id, versio, Dia, Inici, Final, 'Espais 1'?, 'Espais 2'?, 'Franja compartida'? }] }
    * Dia/Inici/Final buits = el bloc torna a la safata (sense hora).
@@ -1401,7 +1458,7 @@ function mouADotacions_(u, acr, sit, registres) {
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
 /** Versió del codi del servidor: l'app l'ensenya per saber si l'Apps Script publicat és l'últim. */
-var VERSIO_API = '2026-12-25c';
+var VERSIO_API = '2026-12-27a';
 
 var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-', 'Dotacions': 'DOT-' };
 
