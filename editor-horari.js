@@ -429,6 +429,8 @@
     if (!ids.length) files('Professorat').forEach(function (p) { if (p.Departament) { ids.push(String(p.Departament)); noms[p.Departament] = p.Departament; } });
     ids = ids.filter(function (x, i, v) { return v.indexOf(x) === i; });
     if (l) ids = ids.filter(function (d) { return l.deps.indexOf(d) >= 0; }).concat(l.deps.filter(function (d) { return ids.indexOf(d) < 0; }));
+    // Només els departaments amb grups o professorat (p. ex. «Empresa de Pràctiques» no en té i no surt)
+    ids = ids.filter(function (d) { var x = delDepartament(d); return x.grups.length || x.docs.length; });
     return ids.sort(function (a, b) { return String(noms[a]).localeCompare(String(noms[b]), 'ca'); }).map(function (d) { return { id: d, nom: noms[d] || d }; });
   }
   function delDepartament(dep) {
