@@ -1075,6 +1075,11 @@
     var d = el('div', { class: 'ed-fixa' + (c.esborra ? ' esborrada' : '') + (Object.keys(c).length ? ' modificat' : '') + (E.selS === s.ID ? ' seleccionat' : ''),
       tabindex: '0', title: (s.Codi || '') + ' · ' + (s.Nom || s.Tipus || '') + ' — clica per esborrar-la o canviar-la d\'hora' }, [
       el('span', { class: 'ed-bloc-hora', text: s.Inici }), el('span', { class: 'ed-fixa-codi', text: (c.esborra ? '🗑 ' : '') + (s.Codi || s.Tipus || '') })]);
+    // Qui i on: el docent (o el grup, a la finestra d'un docent) i l'aula
+    var aDocent = /^Docent\|/.test(E.pintantFin || '');
+    var qui = aDocent ? (s.Grup || '') : (s.Docent || '');
+    if (qui) d.appendChild(el('span', { class: 'ed-fixa-qui', text: qui }));
+    if (s.Espai) d.appendChild(el('span', { class: 'ed-fixa-aula', text: '🚪 ' + String(s.Espai).split(/[;,]/).map(function (x) { return x.trim(); }).filter(Boolean).join(' · ') }));
     function tria(ev) { ev.stopPropagation(); E.selS = E.selS === s.ID ? null : s.ID; E.sel = null; repinta(); }
     d.addEventListener('click', tria);
     d.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); tria(ev); } });

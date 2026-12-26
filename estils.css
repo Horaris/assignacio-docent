@@ -1564,3 +1564,8 @@ body.amb-calaix .ed-barra { top: var(--alt-barra, 68px); }
   box-shadow: inset var(--g) 0 0 var(--m), inset calc(-1 * var(--g)) 0 0 var(--m); }
 .ed-graella .ed-cel.ed-sobre { box-shadow: inset 0 0 0 3px var(--blau) !important; }
 .ed-mini .ed-cel { border-radius: 4px; }
+/* Sessions fixes (tutoria, guàrdies…): també el docent (o el grup) i l'aula */
+.ed-fixa-qui, .ed-fixa-aula { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ed-fixa-qui { font-weight: 600; }
+.ed-fixa-aula { opacity: .85; }
+.ed-mini .ed-fixa-aula { font-size: 8px; }
