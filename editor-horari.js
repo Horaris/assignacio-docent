@@ -1676,8 +1676,12 @@
     // ---- Resum i avís de canvis pendents (amb «Desa ara»)
     var hDed = hTipus['Dedicació lectiva'] || 0, hG = hTipus['Guàrdia'] || 0;
     cos.appendChild(el('div', { class: 'ed-fitxa-resum' }, [
-      el('strong', { text: 'Total ' + fmt(hClasse + hLectSes + hNo) + 'h' }), el('span', { text: '· Lectives ' + fmt(hClasse) + 'h' }), el('span', { text: '· Tutoria ' + fmt(hTipus['Tutoria'] || 0) + 'h' }),
-      el('span', { text: '· Dedic. lectiva ' + fmt(hDed) + 'h' }), el('span', { text: '· Guàrdies ' + fmt(hG) + 'h' }), el('span', { class: 'espai' }),
+      // Lectives = classes + tutoria (i pla lector); Dedicació = dedicacions no lectives i reunions
+      el('strong', { text: 'Total ' + fmt(hClasse + hLectSes + hNo) + 'h' }),
+      el('span', { text: '· 📚 Lectives ' + fmt(hClasse + (hTipus['Tutoria'] || 0) + (hTipus['Pla lector'] || 0)) + 'h' }),
+      el('span', { text: '· ✦ Dedic. lectiva ' + fmt(hDed) + 'h' }),
+      el('span', { text: '· ★ Dedicació ' + fmt(hNo - hG) + 'h' }),
+      el('span', { text: '· 🛡 Guàrdies ' + fmt(hG) + 'h' }), el('span', { class: 'espai' }),
       el('span', { class: nSafata ? 'avis' : 'ok', text: nSafata ? '📥 ' + nSafata + (nSafata === 1 ? ' bloc' : ' blocs') + ' a la safata' : '✓ Tot col·locat' })]));
     if (pendents) cos.appendChild(el('div', { class: 'ed-fitxa-pendents' }, [
       el('span', { text: 'Tens ' + pendents + (pendents === 1 ? ' canvi' : ' canvis') + ' de l\'horari sense desar: desa\'ls per poder assignar o editar mòduls.' }),
