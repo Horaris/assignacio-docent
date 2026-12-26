@@ -480,7 +480,7 @@
       boto('✕ Tanca-ho tot', 'boto-secundari boto-petit', function () { E.fin = []; E.actiu = null; desaFinestres(); repinta(); }, 'Tanca totes les finestres'),
       boto('👥 Obre tots els grups', 'boto-secundari boto-petit', function () { obreMolts(qG); }, 'Obre les finestres de tots els grups del departament, ordenades'),
       boto('👤 Obre tots els profes', 'boto-secundari boto-petit', function () { obreMolts(qD); }, 'Obre les finestres de tot el professorat del departament, ordenades'),
-      boto('▦ Ordena', 'boto-secundari boto-petit', function () { ordenaFinestres(); }, 'Col·loca les finestres: a dalt els grups de 1r (dels més joves als més grans), a sota els de 2n i després el professorat')
+      boto('▦ Ordena', 'boto-secundari boto-petit', function () { ordenaFinestres(); }, 'Col·loca les finestres: a dalt els grups de matí, a sota els de tarda (dels més joves als més grans, 1r abans que 2n) i després el professorat')
     ]);
     return el('div', { class: 'ed-pastilles' }, [
       el('div', { class: 'ed-pas-files' }, [
@@ -504,12 +504,9 @@
     E.ordenaDespres = true;
     desaFinestres(); repinta();
   }
-  /** Ordre: grups de 1r (dels més joves: ESO, Batxillerat, PFI/IFE, CB, CM, CS, CE), a sota els de 2n…, després el professorat i les aules. */
+  /** Files: a dalt els grups de matí, a sota els de tarda; després el professorat i les aules. */
   function filaOrdre(f) {
-    if (f.tipus === 'Grup') {
-      var n = Number((String(f.element).match(/^(\d)/) || [])[1] || 1);
-      return n - 1;
-    }
+    if (f.tipus === 'Grup') return /tarda/i.test(String(grupInfo(f.element).Torn || '')) ? 1 : 0;
     return f.tipus === 'Docent' ? 10 : 11;
   }
   function rangGrup(g) {
@@ -525,7 +522,9 @@
     var y = 10;
     claus.forEach(function (k) {
       var l = files[k].sort(function (a, b) {
-        if (a.tipus === 'Grup' && b.tipus === 'Grup') return rangGrup(a.element) - rangGrup(b.element) || String(a.element).localeCompare(String(b.element), 'ca');
+        // dins cada torn: dels més joves als més grans (ESO, Batx., PFI/IFE, CB, CM, CS, CE), cicle per cicle, 1r abans que 2n
+        var cicle = function (g) { return String(g).replace(/^\d/, ''); }, curs = function (g) { return Number((String(g).match(/^(\d)/) || [])[1] || 0); };
+        if (a.tipus === 'Grup' && b.tipus === 'Grup') return rangGrup(a.element) - rangGrup(b.element) || cicle(a.element).localeCompare(cicle(b.element), 'ca') || curs(a.element) - curs(b.element);
         return String(a.element).localeCompare(String(b.element), 'ca', { numeric: true });
       });
       var x = 10, altFila = 0;
