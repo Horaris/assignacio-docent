@@ -474,12 +474,71 @@
       if (ok) { obreFinestra({ tipus: 'Aula', element: ok }); repinta(); } else if (v) A.toast('No trobo l\'espai «' + v + '»', 'error');
     });
     var oberts2 = E.fin.filter(function (f) { return f.tipus === 'Aula'; }).map(function (f) { return pas({ tipus: 'Aula', element: f.element }, '🚪 ' + f.element, nomEspai(f.element) || f.element); });
-    return el('div', { class: 'ed-pastilles' }, [
-      el('div', { class: 'ed-pas-fila' }, [el('span', { class: 'ed-pas-etiq', text: 'Departament' }), selD,
-        el('span', { class: 'ed-pas-sep' }), selE, cerca, dl].concat(oberts2)),
-      fila('Grups', D.grups.map(function (g) { return pas({ tipus: 'Grup', element: g }, g, nomCurtGrup(g), A.color(g)); })),
-      fila('Professorat', D.docs.map(function (a) { return pas({ tipus: 'Docent', element: a }, a, nomCurtDocent(a)); }))
+    var qG = D.grups.map(function (g) { return { tipus: 'Grup', element: g }; }), qD = D.docs.map(function (a) { return { tipus: 'Docent', element: a }; });
+    var accions = el('div', { class: 'ed-pas-accions' }, [
+      boto('📂 Obre-ho tot', 'boto-secundari boto-petit', function () { obreMolts(qG.concat(qD)); }, 'Obre les finestres de tots els grups i de tot el professorat del departament, ordenades'),
+      boto('✕ Tanca-ho tot', 'boto-secundari boto-petit', function () { E.fin = []; E.actiu = null; desaFinestres(); repinta(); }, 'Tanca totes les finestres'),
+      boto('👥 Obre tots els grups', 'boto-secundari boto-petit', function () { obreMolts(qG); }, 'Obre les finestres de tots els grups del departament, ordenades'),
+      boto('👤 Obre tots els profes', 'boto-secundari boto-petit', function () { obreMolts(qD); }, 'Obre les finestres de tot el professorat del departament, ordenades'),
+      boto('▦ Ordena', 'boto-secundari boto-petit', function () { ordenaFinestres(); }, 'Col·loca les finestres: a dalt els grups de 1r (dels més joves als més grans), a sota els de 2n i després el professorat')
     ]);
+    return el('div', { class: 'ed-pastilles' }, [
+      el('div', { class: 'ed-pas-files' }, [
+        el('div', { class: 'ed-pas-fila' }, [el('span', { class: 'ed-pas-etiq', text: 'Departament' }), selD,
+          el('span', { class: 'ed-pas-sep' }), selE, cerca, dl].concat(oberts2)),
+        fila('Grups', D.grups.map(function (g) { return pas({ tipus: 'Grup', element: g }, g, nomCurtGrup(g), A.color(g)); })),
+        fila('Professorat', D.docs.map(function (a) { return pas({ tipus: 'Docent', element: a }, a, nomCurtDocent(a)); }))]),
+      accions
+    ]);
+  }
+
+  /* ================= Obrir i ordenar finestres ================= */
+  /** Obre (si no ho són) les finestres de la llista i, quan ja tenen la mida justa, les ordena. */
+  function obreMolts(qs) {
+    carregaFinestres();
+    var zmax = E.fin.reduce(function (m, x) { return Math.max(m, x.z || 0); }, 0);
+    qs.forEach(function (q) {
+      if (finestraDe(q)) return;
+      E.fin.push({ tipus: q.tipus, element: String(q.element), x: 10, y: 10, w: 430, h: 400, zoom: 1, z: ++zmax, v2: 1, auto: true });
+    });
+    E.ordenaDespres = true;
+    desaFinestres(); repinta();
+  }
+  /** Ordre: grups de 1r (dels més joves: ESO, Batxillerat, PFI/IFE, CB, CM, CS, CE), a sota els de 2n…, després el professorat i les aules. */
+  function filaOrdre(f) {
+    if (f.tipus === 'Grup') {
+      var n = Number((String(f.element).match(/^(\d)/) || [])[1] || 1);
+      return n - 1;
+    }
+    return f.tipus === 'Docent' ? 10 : 11;
+  }
+  function rangGrup(g) {
+    g = String(g);
+    var ordre = [/ESO/i, /BAT/i, /PFI|IFE|ASREA/i, /^\d?CB/i, /^\d?CM/i, /^\d?CS/i, /^CE/i];
+    for (var i = 0; i < ordre.length; i++) if (ordre[i].test(g)) return i;
+    return ordre.length;
+  }
+  function ordenaFinestres() {
+    var ample = Math.max(500, E.zonaAmple || 1200) - 10, files = {}, claus = [];
+    E.fin.forEach(function (f) { var k = filaOrdre(f); if (!files[k]) { files[k] = []; claus.push(k); } files[k].push(f); });
+    claus.sort(function (a, b) { return a - b; });
+    var y = 10;
+    claus.forEach(function (k) {
+      var l = files[k].sort(function (a, b) {
+        if (a.tipus === 'Grup' && b.tipus === 'Grup') return rangGrup(a.element) - rangGrup(b.element) || String(a.element).localeCompare(String(b.element), 'ca');
+        return String(a.element).localeCompare(String(b.element), 'ca', { numeric: true });
+      });
+      var x = 10, altFila = 0;
+      l.forEach(function (f) {
+        var h = f.min ? 40 : f.h;
+        if (x > 10 && x + f.w > ample) { y += altFila + 10; x = 10; altFila = 0; }   // no hi cap: fila nova
+        f.x = x; f.y = y; x += f.w + 10; altFila = Math.max(altFila, h);
+      });
+      y += altFila + 14;
+    });
+    E.fin.forEach(function (f, i) { f.z = i + 1; });
+    E.scrollZona = 0;
+    desaFinestres(); repinta();
   }
 
   /** Una finestra flotant amb l'horari (editable) d'un docent, grup o aula, i la seva safata. */
@@ -628,6 +687,7 @@
     if (!E.fin.length) zona.appendChild(el('p', { class: 'ed-zona-buida', text: 'Clica una pastilla de grup, de professorat o d\'espai per obrir-ne l\'horari aquí. Pots obrir-ne diverses, moure-les arrossegant la capçalera i canviar-ne la mida per sota, per la dreta o per la cantonada.' }));
     E.fin.slice().sort(function (a, b) { return (a.z || 0) - (b.z || 0); }).forEach(function (f) { zona.appendChild(finestra(f, zona)); });
     ajustaZona(zona);
+    if (E.ordenaDespres) { E.ordenaDespres = false; requestAnimationFrame(function () { requestAnimationFrame(ordenaFinestres); }); }
     var lloc = E.scrollZona || 0;
     vista.scrollTop = lloc;
     requestAnimationFrame(function () { vista.scrollTop = lloc; requestAnimationFrame(function () { restaurant = false; }); });

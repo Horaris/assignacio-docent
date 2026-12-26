@@ -1572,3 +1572,9 @@ body.amb-calaix .ed-barra { top: var(--alt-barra, 68px); }
 /* Sessions fixes: codi, docent (o grup) i aula centrats, com als blocs */
 .ed-fixa { text-align: center; display: flex; flex-direction: column; justify-content: center; }
 .ed-fixa .ed-fixa-codi, .ed-fixa .ed-fixa-qui, .ed-fixa .ed-fixa-aula { text-align: center; }
+/* Pastilles a l'esquerra i botons d'obrir/tancar/ordenar a la dreta */
+.ed-pastilles { flex-direction: row; align-items: flex-start; gap: 12px; }
+.ed-pas-files { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
+.ed-pas-accions { display: grid; grid-template-columns: repeat(2, auto); gap: 5px; align-content: start; padding-left: 12px; border-left: 1px solid #e3e8ef; }
+.ed-pas-accions .boto-petit { white-space: nowrap; }
+.ed-pas-accions button:last-child { grid-column: 1 / -1; }
