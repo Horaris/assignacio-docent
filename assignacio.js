@@ -1299,6 +1299,7 @@
   /* ================= Editor de blocs ================= */
   function obreEditor(ctx, g, codi, b, duradaInicial, modalitatInicial, numero) {
     tancaEditor();
+    vista.alDesar = null;
     var nou = !b || !b.ID;                                   // un bloc sense ID és una plantilla (p. ex. amb el dia i la franja ja triats)
     b = b || { Grup: g, 'Mòdul': codi, Durada: duradaInicial, Modalitat: modalitatInicial || 'Sol' };
     var m = modulDe(ctx, g, codi), quad = quadDe(ctx, g, codi);
@@ -1478,7 +1479,8 @@
         }
         A.toast(missatge);
         tancaEditor();
-        pinta();
+        if (vista.alDesar) { var fet = vista.alDesar; vista.alDesar = null; fet(r); }   // obert des d'una altra pantalla (p. ex. l'editor d'horaris)
+        else pinta();
         A.refrescaDades();
       }).catch(function (e) {
         progres(false);
@@ -1970,6 +1972,16 @@
     analisi: function (dep) { A = window.App; return analisiDepartament(context(), dep); },
     especialitatsModul: especialitatsModul,
     materia: function (grup, codi) { A = window.App; return modulDe(context(), grup, codi); },
+    /** Editor de bloc (el mateix de l'Assignació) obert des d'una altra pantalla; alDesar(r) en desar o esborrar. */
+    editaBloc: function (b, alDesar) { A = window.App; obreEditor(context(), b.Grup, b['Mòdul'], b, null, null, b['Número']); vista.alDesar = alDesar || null; },
+    nouBloc: function (grup, codi, docent, alDesar) {
+      A = window.App;
+      var ctx = context(), m = modulDe(ctx, grup, codi), fet = 0;
+      (A.estat.pestanyes.Blocs.files || []).forEach(function (b) { if (b.Actiu !== false && String(b.Grup) === String(grup) && String(b['Mòdul']) === String(codi)) fet += num(b.Durada); });
+      var falta = Math.max(1, Math.round((num(m && m['Hores setmana']) - fet) * 2) / 2 || 1);
+      obreEditor(ctx, grup, codi, { Grup: grup, 'Mòdul': codi, Durada: falta, Modalitat: 'Sol', 'Docent 1': docent || '' }, falta, 'Sol');
+      vista.alDesar = alDesar || null;
+    },
     obre: function (dep, sub) { vista.dep = dep; vista.sub = sub || 'assignacio'; window.App.canviaMode('assignacio'); }
   };
 })();

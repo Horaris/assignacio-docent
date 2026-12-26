@@ -1591,3 +1591,26 @@ body.amb-calaix .ed-barra { top: var(--alt-barra, 68px); }
 .ed-cerca-op span { color: var(--suau); }
 .ed-cerca-op:hover, .ed-cerca-op.tria { background: #e8f0fe; }
 .ed-cerca-buit { padding: 4px 10px; font-size: 12px; color: var(--suau); }
+/* Fitxa del docent (📋 a la capçalera de la finestra) */
+.modal.ed-fitxa { width: min(920px, 94vw); max-height: 90vh; overflow-y: auto; }
+.ed-fitxa h4 { margin: 14px 0 6px; font-size: 14px; }
+.ed-fitxa-resum { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; padding: 8px 10px; background: #f4f7fb; border-radius: 8px; margin: 4px 0; }
+.ed-fitxa-resum .avis { color: #b35c00; font-weight: 600; }
+.ed-fitxa-scroll { max-height: 42vh; overflow-y: auto; border: 1px solid #e3e8ef; border-radius: 8px; }
+.ed-fitxa-taula { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.ed-fitxa-taula th { position: sticky; top: 0; background: #eef2f7; text-align: left; padding: 4px 8px; font-weight: 600; z-index: 1; }
+.ed-fitxa-taula td { padding: 3px 8px; border-top: 1px solid #f0f2f5; vertical-align: middle; }
+.ed-fitxa-taula tr.primer td { border-top: 1px solid #d5dbe4; }
+.ed-fitxa-grup { display: inline-block; padding: 1px 8px; border: 1px solid; border-radius: 999px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; font-weight: 600; }
+.ed-fitxa-estat { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; white-space: nowrap; }
+.ed-fitxa-estat.posat { background: #e6f4ea; color: #1e6b37; }
+.ed-fitxa-estat.safata { background: #fff1db; color: #8a4b00; font-weight: 600; }
+.ed-fitxa-acc { white-space: nowrap; text-align: right; }
+.ed-fitxa-acc .boto { margin-left: 4px; }
+.ed-fitxa-assigna { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; font-size: 13px; }
+.ed-fitxa-assigna select { font: inherit; font-size: 12.5px; padding: 3px 6px; border: 1px solid #c9d1dd; border-radius: 6px; max-width: 360px; }
+.ed-fitxa-etiq { font-weight: 600; }
+.ed-fitxa-xips { display: flex; flex-wrap: wrap; gap: 4px; }
+.ed-fitxa-xip { font-size: 12px; padding: 2px 8px; border-radius: 6px; background: #eef2f7; border: 1px solid #d9e0ea; white-space: nowrap; }
+.ed-fitxa-xip.safata { background: #fff1db; border-color: #f0c98a; }
+.ed-fitxa .buit { color: var(--suau); font-style: italic; }

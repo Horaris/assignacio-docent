@@ -1310,6 +1310,7 @@
       return ((A.estat.perfil && A.estat.perfil.acronims) || []).length > 0;
     },
     pinta: pinta,
+    tipusSessio: function (s) { return tipusDe(s); },
     /** Pinta l'horari real d'una aula dins d'un node (p. ex. una finestra emergent del Tauler). */
     /** Sessions reals (Blocs i altres sessions) que fan servir un espai. */
     sessionsAula: function (aula) { A = window.App; return sessionsAula(window.Assignacio.context(), aula); },
