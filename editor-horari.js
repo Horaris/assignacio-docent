@@ -467,7 +467,7 @@
       el('optgroup', { label: 'Tallers, laboratoris i altres' }, D.espais.map(function (e) { return el('option', { value: e, text: e + (nomEspai(e) ? ' · ' + nomEspai(e) : '') }); })),
       el('optgroup', { label: 'Aules de teoria dels seus grups' }, D.teoria.map(function (e) { return el('option', { value: e, text: e + (nomEspai(e) ? ' · ' + nomEspai(e) : '') }); }))]);
     selE.addEventListener('change', function () { if (selE.value) { obreFinestra({ tipus: 'Aula', element: selE.value }); repinta(); } });
-    var totsE = opcionsEntitat('Aula'), dl = el('datalist', { id: 'ed-tots-espais' }, totsE.map(function (e) { return el('option', { value: e, label: nomEspai(e) }); }));
+    var totsE = opcionsEntitat('Aula'), dl = el('datalist', { id: 'ed-tots-espais' }, totsE.map(function (e) { return el('option', { value: e + (nomEspai(e) ? ' · ' + nomEspai(e) : '') }); }));   // número i nom en una sola línia
     var cerca = el('input', { type: 'search', class: 'ed-pas-cerca', placeholder: '🔎 Busca un espai…', list: 'ed-tots-espais' });
     cerca.addEventListener('change', function () {
       var v = cerca.value.trim().split(' ')[0], ok = totsE.filter(function (e) { return e.toLowerCase() === v.toLowerCase(); })[0];
