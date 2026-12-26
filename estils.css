@@ -1637,3 +1637,7 @@ body.amb-calaix .ed-barra { top: var(--alt-barra, 68px); }
 .ed-fitxa-tots { font-size: 11.5px; color: var(--suau); display: inline-flex; align-items: center; gap: 3px; }
 .ed-fitxa-panell .ajuda { font-size: 11px; margin: 8px 0 0; }
 .ed-fitxa-panell .ed-fitxa-assigna { border-top: 1px solid #dfe4ec; padding-top: 8px; }
+/* 👁 de la fitxa: el bloc només es ressalta (no es tria per moure'l) */
+.ed-bloc.ressaltat { outline: 3px solid #f2a900; outline-offset: 1px; box-shadow: 0 0 0 6px rgba(242, 169, 0, .25); z-index: 6; }
+.ed-fitxa-resum { align-items: center; gap: 6px 8px !important; }
+.ed-fitxa-resum .espai { flex: 1; }

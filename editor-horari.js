@@ -1152,7 +1152,7 @@
     var cf = conflictes(b, posActual(b)), niv = pitjor(cf);
     var fix = esFix(b), aliè = !delMeu(b);
     var fk = E.pintantFin || null;
-    var d = el('div', { class: 'ed-bloc nivell-' + niv + (E.esborrany[b.ID] ? ' modificat' : '') + (E.sel === b.ID && marcaAqui() ? ' seleccionat' : '') + (fix || aliè ? ' fix' : '') + (aliè ? ' alie' : ''), draggable: fix || aliè ? 'false' : 'true', tabindex: '0' });
+    var d = el('div', { class: 'ed-bloc nivell-' + niv + (E.esborrany[b.ID] ? ' modificat' : '') + (E.sel === b.ID && marcaAqui() ? ' seleccionat' : '') + (E.ressalta === b.ID && /^Docent\|/.test(fk || '') ? ' ressaltat' : '') + (fix || aliè ? ' fix' : '') + (aliè ? ' alie' : ''), draggable: fix || aliè ? 'false' : 'true', tabindex: '0' });
     if (fix) d.appendChild(el('span', { class: 'ed-cadenat', text: '🔒', title: 'Bloc fixat' }));
     else if (aliè) d.appendChild(el('span', { class: 'ed-cadenat', text: '👁', title: 'D\'un altre departament: només consulta' }));
     d.style.top = (ini - min) * PX + 1 + 'px'; d.style.height = Math.max((fi - ini) * PX - 3, 16) + 'px';
@@ -1176,7 +1176,7 @@
       .concat(cf.map(function (z) { return GRAVETAT[z.gravetat].icona + ' ' + z.text; })).filter(Boolean).join('\n');
     d.addEventListener('dragstart', function (ev) { iniciaArrossegament(b.ID, ev); });
     d.addEventListener('dragend', acabaArrossegament);
-    d.addEventListener('click', function (ev) { ev.stopPropagation(); E.sel = E.sel === b.ID && E.selFin === fk ? null : b.ID; E.selFin = fk; E.selS = null; repinta(); });
+    d.addEventListener('click', function (ev) { ev.stopPropagation(); E.ressalta = null; E.sel = E.sel === b.ID && E.selFin === fk ? null : b.ID; E.selFin = fk; E.selS = null; repinta(); });
     d.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); E.sel = E.sel === b.ID && E.selFin === fk ? null : b.ID; E.selFin = fk; repinta(); } });
     return d;
   }
@@ -1603,9 +1603,10 @@
     var estat = function (x) { var p = teHora(x); return el('span', { class: 'ed-fitxa-estat ' + (p ? 'posat' : 'safata'), text: p ? '🗓 ' + DIA_CURT[x.Dia] + ' ' + x.Inici + '–' + x.Final : '📥 a la safata' }); };
     var xipGrup = function (g) { if (!g) return ''; var c = A.color(g); return el('span', { class: 'ed-fitxa-grup', text: g, style: 'background:' + c.fons + ';border-color:' + c.vora + ';color:' + c.text }); };
     var ull = function (fn) { return boto('👁', 'boto-petit boto-secundari', fn, 'Marca-ho a l\'horari del professor'); };
-    var marca = function (id, esSessio) {
-      E.actiu = 'Docent|' + acr; E.selFin = 'Docent|' + acr;
-      if (esSessio) { E.sel = null; E.selS = id; } else { E.sel = id; E.selS = null; }
+    // 👁: només ressalta el bloc a la finestra del docent (sense triar-lo per moure'l: ni lletres D G A ni altres marques)
+    var marca = function (id) {
+      E.actiu = 'Docent|' + acr; E.sel = null; E.selS = null;
+      E.ressalta = E.ressalta === id ? null : id;
       repinta();
     };
 
@@ -1630,7 +1631,7 @@
           if (!potEditar) { A.toast(pendents ? 'Desa primer els canvis de l\'horari («💾 Desa ara»).' : 'No es pot editar des d\'aquí.', 'error'); return; }
           Asg.editaBloc(original(b.ID), tornaObrir);
         }, 'Edita: canvia el professor (desassigna i assigna a un altre), la durada, la modalitat o l\'aula, o esborra el bloc'));
-        filesLect.push(el('tr', { class: (i === 0 ? 'primer' : '') + (E.sel === b.ID ? ' marcat' : '') }, [
+        filesLect.push(el('tr', { class: (i === 0 ? 'primer' : '') + (E.ressalta === b.ID ? ' marcat' : '') }, [
           el('td', {}, i === 0 ? [xipGrup(g)] : []),
           el('td', { text: i === 0 ? codi + (m && m.Nom ? ' · ' + m.Nom : '') : '' }),
           el('td', {}, [fmt(num(b.Durada)) + ' h' + (b.Modalitat && b.Modalitat !== 'Sol' ? ' · ' + b.Modalitat.toLowerCase() : '') + (altres.length ? ' amb ' + altres.join(', ') : ''),
@@ -1675,7 +1676,8 @@
     // ---- Resum i avís de canvis pendents (amb «Desa ara»)
     var hDed = hTipus['Dedicació lectiva'] || 0, hG = hTipus['Guàrdia'] || 0;
     cos.appendChild(el('div', { class: 'ed-fitxa-resum' }, [
-      el('span', { text: '📚 Classes ' + fmt(hClasse) + ' h' }), el('span', { text: '🧭 Tutoria ' + fmt(hTipus['Tutoria'] || 0) + ' h' }), el('span', { text: '✦ Ded. lectiva ' + fmt(hDed) + ' h' }), el('span', { text: '🛡 Guàrdies ' + fmt(hG) + ' h' }),
+      el('strong', { text: 'Total ' + fmt(hClasse + hLectSes + hNo) + 'h' }), el('span', { text: '· Lectives ' + fmt(hClasse) + 'h' }), el('span', { text: '· Tutoria ' + fmt(hTipus['Tutoria'] || 0) + 'h' }),
+      el('span', { text: '· Dedic. lectiva ' + fmt(hDed) + 'h' }), el('span', { text: '· Guàrdies ' + fmt(hG) + 'h' }), el('span', { class: 'espai' }),
       el('span', { class: nSafata ? 'avis' : 'ok', text: nSafata ? '📥 ' + nSafata + (nSafata === 1 ? ' bloc' : ' blocs') + ' a la safata' : '✓ Tot col·locat' })]));
     if (pendents) cos.appendChild(el('div', { class: 'ed-fitxa-pendents' }, [
       el('span', { text: 'Tens ' + pendents + (pendents === 1 ? ' canvi' : ' canvis') + ' de l\'horari sense desar: desa\'ls per poder assignar o editar mòduls.' }),
