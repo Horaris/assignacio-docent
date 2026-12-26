@@ -254,7 +254,7 @@
     sessionStorage.setItem(CLAU_TOKEN, token);
     carregant(true, 'Comprovant l\'accés…');
     (recuperat ? Promise.resolve(null) : api('sessio'))
-      .then(function () { return carregaDades(); })
+      .then(function () { var c = carregaDades(); if (window.Cua && window.Cua.repren) window.Cua.repren(); return c; })
       .catch(function (err) {
         carregant(false);
         surt(err.message);

@@ -7,7 +7,7 @@
 (function () {
   'use strict';
 
-  var A = null, cua = [], enMarxa = false, errors = [], tocades = {}, mapaIds = {}, chip = null, tempsOk = null, reintents = 0;
+  var A = null, cua = [], enMarxa = false, pausada = false, correuPausa = '', errors = [], tocades = {}, mapaIds = {}, chip = null, tempsOk = null, reintents = 0;
   var OPTIMISTES = ['desa', 'afegeix', 'esborraFila', 'desaBloc', 'esborraBloc', 'desaHoraris', 'desaSessions', 'desaDisponibilitat',
     'estatDepartament', 'publicaHorari', 'desaContinuitat'];
   var PESTANYES = {
@@ -63,7 +63,7 @@
 
   function seguent() {
     A = window.App;
-    if (enMarxa) return;
+    if (enMarxa || pausada) return;
     if (!cua.length) { acaba(); return; }
     enMarxa = true;
     var item = cua[0];
@@ -97,9 +97,13 @@
         setTimeout(seguent, 3000 * reintents);
         return;
       }
-      var sessio = false;
-      try { sessio = A.errorSessio(err); } catch (e) { sessio = false; }
-      if (sessio) return;                                   // sessió caducada: cal tornar a entrar
+      // Sessió caducada: la cua es queda en pausa i es reprèn sola quan es torna a entrar (amb el mateix compte)
+      if (['token', 'sense_sessio', 'sense_rol'].indexOf(err.codi) >= 0) {
+        pausada = true; correuPausa = correuActual();
+        try { pintaChip(); } catch (e) { /* res */ }
+        try { A.errorSessio(err); } catch (e) { /* res */ }
+        return;
+      }
       cua.shift();
       if (item.falla) { try { item.falla(err); } catch (e) { /* res */ } }
       errors.push({ accio: item.accio, missatge: err && err.message || String(err) });
@@ -129,7 +133,12 @@
     clearTimeout(tempsOk);
     var n = cua.length;
     chip.classList.remove('ok', 'error', 'desant');
-    if (n) {
+    if (n && pausada) {
+      chip.classList.add('error');
+      chip.textContent = '⏸ ' + (n === 1 ? '1 canvi' : n + ' canvis') + ' per desar: torna a entrar i es desarà sol';
+      chip.title = 'La sessió ha caducat. Quan tornis a entrar amb el mateix compte, el canvi es desarà automàticament.';
+      chip.hidden = false;
+    } else if (n) {
       chip.classList.add('desant');
       chip.innerHTML = '<span class="cua-roda"></span>' + (text || ('Desant ' + (n === 1 ? '1 canvi' : n + ' canvis') + '…'));
       chip.hidden = false;
@@ -162,7 +171,30 @@
     });
   }
 
+  function correuActual() {
+    try { var t = (window.App && window.App.estat && window.App.estat.token) || ''; var p = t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); return String(JSON.parse(decodeURIComponent(escape(atob(p)))).email || '').toLowerCase(); }
+    catch (e) { return ''; }
+  }
+  /** Després de tornar a entrar: es reprèn la cua en pausa (si és el mateix compte; si no, es descarta). */
+  function repren() {
+    A = window.App;
+    if (!pausada) return;
+    pausada = false;
+    var ara = correuActual();
+    if (correuPausa && ara && ara !== correuPausa) {
+      var n = cua.length;
+      cua.forEach(function (it) { if (it.falla) { try { it.falla(new Error('S\'ha entrat amb un altre compte')); } catch (e) { /* res */ } } });
+      cua = []; tocades = {};
+      try { A.toast(n + (n === 1 ? ' canvi pendent no s\'ha desat' : ' canvis pendents no s\'han desat') + ': eren d\'un altre compte (' + correuPausa + ').', 'error'); } catch (e) { /* res */ }
+      pintaChip(); return;
+    }
+    reintents = 0;
+    pintaChip();
+    setTimeout(seguent, 0);
+  }
+
   window.Cua = {
+    repren: repren,
     potEncuar: potEncuar,
     encua: encua,
     encuaDirecta: encuaDirecta,
