@@ -467,11 +467,39 @@
       el('optgroup', { label: 'Tallers, laboratoris i altres' }, D.espais.map(function (e) { return el('option', { value: e, text: e + (nomEspai(e) ? ' · ' + nomEspai(e) : '') }); })),
       el('optgroup', { label: 'Aules de teoria dels seus grups' }, D.teoria.map(function (e) { return el('option', { value: e, text: e + (nomEspai(e) ? ' · ' + nomEspai(e) : '') }); }))]);
     selE.addEventListener('change', function () { if (selE.value) { obreFinestra({ tipus: 'Aula', element: selE.value }); repinta(); } });
-    var totsE = opcionsEntitat('Aula'), dl = el('datalist', { id: 'ed-tots-espais' }, totsE.map(function (e) { return el('option', { value: e + (nomEspai(e) ? ' · ' + nomEspai(e) : '') }); }));   // número i nom en una sola línia
-    var cerca = el('input', { type: 'search', class: 'ed-pas-cerca', placeholder: '🔎 Busca un espai…', list: 'ed-tots-espais' });
-    cerca.addEventListener('change', function () {
-      var v = cerca.value.trim().split(' ')[0], ok = totsE.filter(function (e) { return e.toLowerCase() === v.toLowerCase(); })[0];
-      if (ok) { obreFinestra({ tipus: 'Aula', element: ok }); repinta(); } else if (v) A.toast('No trobo l\'espai «' + v + '»', 'error');
+    // Cercador de qualsevol espai: llista pròpia (compacta: número i nom en una línia), no la del navegador
+    var totsE = opcionsEntitat('Aula'), dl = null;
+    var cerca = el('input', { type: 'search', class: 'ed-pas-cerca', placeholder: '🔎 Busca un espai…', autocomplete: 'off' });
+    var llistaE = el('div', { class: 'ed-cerca-llista', hidden: 'hidden' }), triaE = -1;
+    var caixaCerca = el('span', { class: 'ed-cerca' }, [cerca, llistaE]);
+    function obreEspai(e) { cerca.value = ''; llistaE.hidden = true; obreFinestra({ tipus: 'Aula', element: e }); repinta(); }
+    function filtraE() {
+      var t = cerca.value.trim().toLowerCase();
+      var l = totsE.filter(function (e) { return !t || (e + ' ' + (nomEspai(e) || '')).toLowerCase().indexOf(t) >= 0; });
+      llistaE.innerHTML = ''; triaE = l.length ? 0 : -1;
+      l.slice(0, 200).forEach(function (e, i) {
+        var o = el('div', { class: 'ed-cerca-op' + (i === 0 ? ' tria' : ''), 'data-e': e }, [el('strong', { text: e }), nomEspai(e) ? el('span', { text: ' · ' + nomEspai(e) }) : null]);
+        o.addEventListener('mousedown', function (ev) { ev.preventDefault(); obreEspai(e); });
+        llistaE.appendChild(o);
+      });
+      if (!l.length) llistaE.appendChild(el('div', { class: 'ed-cerca-buit', text: 'Cap espai coincideix' }));
+      llistaE.hidden = false;
+    }
+    cerca.addEventListener('focus', filtraE);
+    cerca.addEventListener('input', filtraE);
+    cerca.addEventListener('blur', function () { setTimeout(function () { llistaE.hidden = true; }, 150); });
+    cerca.addEventListener('keydown', function (ev) {
+      var ops = llistaE.querySelectorAll('.ed-cerca-op');
+      if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+        ev.preventDefault(); if (!ops.length) return;
+        triaE = Math.max(0, Math.min(ops.length - 1, triaE + (ev.key === 'ArrowDown' ? 1 : -1)));
+        Array.prototype.forEach.call(ops, function (o, i) { o.classList.toggle('tria', i === triaE); });
+        ops[triaE].scrollIntoView({ block: 'nearest' });
+      } else if (ev.key === 'Enter') {
+        ev.preventDefault();
+        if (triaE >= 0 && ops[triaE]) obreEspai(ops[triaE].getAttribute('data-e'));
+        else if (cerca.value.trim()) A.toast('No trobo l\'espai «' + cerca.value.trim() + '»', 'error');
+      } else if (ev.key === 'Escape') { llistaE.hidden = true; cerca.blur(); }
     });
     var oberts2 = E.fin.filter(function (f) { return f.tipus === 'Aula'; }).map(function (f) { return pas({ tipus: 'Aula', element: f.element }, '🚪 ' + f.element, nomEspai(f.element) || f.element); });
     var qG = D.grups.map(function (g) { return { tipus: 'Grup', element: g }; }), qD = D.docs.map(function (a) { return { tipus: 'Docent', element: a }; });
@@ -486,7 +514,7 @@
     return el('div', { class: 'ed-pastilles' }, [
       el('div', { class: 'ed-pas-files' }, [
         el('div', { class: 'ed-pas-fila' }, [el('span', { class: 'ed-pas-etiq', text: 'Departament' }), selD,
-          el('span', { class: 'ed-pas-sep' }), selE, cerca, dl].concat(oberts2)),
+          el('span', { class: 'ed-pas-sep' }), selE, caixaCerca].concat(oberts2)),
         fila('Grups', D.grups.map(function (g) { return pas({ tipus: 'Grup', element: g }, g, nomCurtGrup(g), A.color(g)); })),
         fila('Professorat', D.docs.map(function (a) { return pas({ tipus: 'Docent', element: a }, a, nomCurtDocent(a)); }))]),
       accions

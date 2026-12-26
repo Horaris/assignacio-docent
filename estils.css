@@ -1582,3 +1582,12 @@ body.amb-calaix .ed-barra { top: var(--alt-barra, 68px); }
 .barra .boto-ample { margin: 0; padding: 6px 14px; font-size: 13px; background: transparent; color: #fff; border: 1px solid rgba(255, 255, 255, .6); white-space: nowrap; }
 .barra .boto-ample:hover { background: rgba(255, 255, 255, .12); }
 .barra .boto-ample.actiu { background: #fff; color: var(--blau, #1d3b5c); border-color: #fff; }
+/* Cercador d'espais: llista compacta (número i nom en una línia, interliniat petit) */
+.ed-cerca { position: relative; display: inline-block; }
+.ed-cerca-llista { position: absolute; top: calc(100% + 3px); left: 0; z-index: 60; min-width: 280px; max-height: 340px; overflow-y: auto;
+  background: #fff; border: 1px solid #c9d1dd; border-radius: 8px; box-shadow: 0 8px 22px rgba(0, 0, 0, .15); padding: 3px 0; }
+.ed-cerca-op { padding: 2px 10px; font-size: 12.5px; line-height: 1.25; white-space: nowrap; cursor: pointer; }
+.ed-cerca-op strong { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+.ed-cerca-op span { color: var(--suau); }
+.ed-cerca-op:hover, .ed-cerca-op.tria { background: #e8f0fe; }
+.ed-cerca-buit { padding: 4px 10px; font-size: 12px; color: var(--suau); }
