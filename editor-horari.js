@@ -1073,7 +1073,7 @@
   function caixaFixa(s, min, left, w) {
     var ini = minuts(s.Inici), fi = minuts(s.Final), c = E.ses[s.ID] || {};
     var d = el('div', { class: 'ed-fixa' + (c.esborra ? ' esborrada' : '') + (Object.keys(c).length ? ' modificat' : '') + (E.selS === s.ID ? ' seleccionat' : ''),
-      tabindex: '0', title: (s.Codi || '') + ' · ' + (s.Nom || s.Tipus || '') + ' — clica per esborrar-la o canviar-la d\'hora' }, [
+      tabindex: '0', title: (s.Codi || '') + ' · ' + (s.Nom || s.Tipus || '') + (s.Docent ? '\nDocent: ' + s.Docent : '') + (s.Grup ? '\nGrup: ' + s.Grup : '') + (s.Espai ? '\nAula: ' + s.Espai : '') + '\nClica per esborrar-la o canviar-la d\'hora' }, [
       el('span', { class: 'ed-bloc-hora', text: s.Inici }), el('span', { class: 'ed-fixa-codi', text: (c.esborra ? '🗑 ' : '') + (s.Codi || s.Tipus || '') })]);
     // Qui i on: el docent (o el grup, a la finestra d'un docent) i l'aula
     var aDocent = /^Docent\|/.test(E.pintantFin || '');
