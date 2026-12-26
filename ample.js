@@ -1,6 +1,5 @@
 /* Gestió d'Horaris · Botó «Amplada completa».
- * Quan alguna taula o graella té columnes amagades (cal desplaçar-se de costat), surt un botó a dalt
- * que fa que la pàgina ocupi tota l'amplada del monitor. Es recorda la tria en aquest navegador. */
+ * Botó sempre visible a la barra blava de dalt: la pàgina ocupa tota l'amplada del monitor o l'amplada normal. Es recorda la tria en aquest navegador. */
 (function () {
   'use strict';
   var CLAU = 'gho_amplada_completa';
@@ -31,8 +30,9 @@
     if (!b) return;
     var actiu = document.body.classList.contains('ample');
     // Només té sentit si la pantalla és més ampla que la pàgina normal i hi ha dades amagades
-    var espai = window.innerWidth > 1560;
-    b.hidden = !(modes && !modes.hidden && !(modes.closest && modes.closest('[hidden]'))) || !(actiu || (espai && hiHaAmagat()));
+    // Sempre a la barra de dalt mentre s'és dins l'aplicació (es pot passar d'una amplada a l'altra quan es vulgui)
+    var dins = !!(modes && !modes.hidden && !(modes.closest && modes.closest('[hidden]')));
+    b.hidden = !dins;
     b.textContent = actiu ? '⇥⇤ Amplada normal' : '⇔ Amplada completa';
     b.classList.toggle('actiu', actiu);
   }
