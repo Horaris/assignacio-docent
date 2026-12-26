@@ -1569,3 +1569,6 @@ body.amb-calaix .ed-barra { top: var(--alt-barra, 68px); }
 .ed-fixa-qui { font-weight: 600; }
 .ed-fixa-aula { opacity: .85; }
 .ed-mini .ed-fixa-aula { font-size: 8px; }
+/* Sessions fixes: codi, docent (o grup) i aula centrats, com als blocs */
+.ed-fixa { text-align: center; display: flex; flex-direction: column; justify-content: center; }
+.ed-fixa .ed-fixa-codi, .ed-fixa .ed-fixa-qui, .ed-fixa .ed-fixa-aula { text-align: center; }
