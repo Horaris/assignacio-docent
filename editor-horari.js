@@ -1659,17 +1659,18 @@
     }).forEach(function (k) {
       var a = agrup[k], esL = !!lectiu[a.t];
       if (esL) hLectSes += a.total; else hNo += a.total;
-      var hores = a.hores.map(function (h) { return fmt(h) + 'h'; }).join('+');
+      // guàrdies: 1h+1h…; dedicacions i reunions: el total
+      var hores = a.t === 'Guàrdia' ? a.hores.map(function (h) { return fmt(h) + 'h'; }).join('+') : fmt(a.total) + 'h';
       (esL ? filesLect : filesNo).push(el('tr', { class: a.t === 'Tutoria' ? 'primer' : '' }, [
         el('td', {}, [xipGrup(a.x.Grup)]),
         el('td', { text: (a.x.Codi || '') + (a.x.Nom ? ' · ' + a.x.Nom : '') }),
         el('td', {}, [hores + (a.espais.length ? ' · ' + a.espais.join(', ') : ''), a.sense ? el('span', { class: 'ed-fitxa-estat safata', text: a.sense + ' sense hora' }) : '']),
         el('td', { class: 'ed-fitxa-acc' })]));
     });
-    grupFila('Lectives · ' + fmt(hClasse + hLectSes) + ' h');
+    grupFila('Lectives = ' + fmt(hClasse + hLectSes) + 'h');
     if (filesLect.length) filesLect.forEach(function (f) { tb.appendChild(f); });
     else tb.appendChild(el('tr', {}, [el('td', { colspan: '4', class: 'buit', text: 'No té cap mòdul assignat.' })]));
-    if (filesNo.length) { grupFila('De 19 a 24 h · ' + fmt(hNo) + ' h'); filesNo.forEach(function (f) { tb.appendChild(f); }); }
+    if (filesNo.length) { grupFila('Dedicacions = ' + fmt(hNo) + 'h'); filesNo.forEach(function (f) { tb.appendChild(f); }); }
     var taula = el('table', { class: 'ed-fitxa-taula' }, [el('thead', {}, [el('tr', {}, ['Grup', 'Activitat', 'Hores', ''].map(function (t) { return el('th', { text: t }); }))]), tb]);
 
     // ---- Resum i avís de canvis pendents (amb «Desa ara»)
