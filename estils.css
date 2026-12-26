@@ -1577,4 +1577,8 @@ body.amb-calaix .ed-barra { top: var(--alt-barra, 68px); }
 .ed-pas-files { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
 .ed-pas-accions { display: grid; grid-template-columns: repeat(2, auto); gap: 5px; align-content: start; padding-left: 12px; border-left: 1px solid #e3e8ef; }
 .ed-pas-accions .boto-petit { white-space: nowrap; }
-.ed-pas-accions button:last-child { grid-column: 1 / -1; }
+
+/* Botó «Amplada completa / normal» a la barra blava de dalt (no ocupa cap fila de la pàgina) */
+.barra .boto-ample { margin: 0; padding: 6px 14px; font-size: 13px; background: transparent; color: #fff; border: 1px solid rgba(255, 255, 255, .6); white-space: nowrap; }
+.barra .boto-ample:hover { background: rgba(255, 255, 255, .12); }
+.barra .boto-ample.actiu { background: #fff; color: var(--blau, #1d3b5c); border-color: #fff; }

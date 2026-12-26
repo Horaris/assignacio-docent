@@ -32,7 +32,7 @@
     var actiu = document.body.classList.contains('ample');
     // Només té sentit si la pantalla és més ampla que la pàgina normal i hi ha dades amagades
     var espai = window.innerWidth > 1560;
-    b.hidden = !(modes && !modes.hidden) || !(actiu || (espai && hiHaAmagat()));
+    b.hidden = !(modes && !modes.hidden && !(modes.closest && modes.closest('[hidden]'))) || !(actiu || (espai && hiHaAmagat()));
     b.textContent = actiu ? '⇥⇤ Amplada normal' : '⇔ Amplada completa';
     b.classList.toggle('actiu', actiu);
   }
@@ -40,6 +40,9 @@
   function inicia() {
     var b = document.getElementById('boto-ample');
     if (!b) return;
+    // El botó va a la barra blava de dalt, al costat de «Veure com a…»: així no ocupa cap fila de la pàgina
+    var u = document.getElementById('usuari'), sup = document.getElementById('boto-suplanta');
+    if (u) u.insertBefore(b, sup && sup.parentNode === u ? sup : u.firstChild ? u.firstChild.nextSibling : null);
     if (llegeix()) document.body.classList.add('ample');
     b.addEventListener('click', function () {
       var nou = !document.body.classList.contains('ample');
