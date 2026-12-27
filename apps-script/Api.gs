@@ -1082,7 +1082,10 @@ var ACCIONS = {
     var lock = LockService.getDocumentLock();
     lock.waitLock(30000);
     try {
-      var sh = full_('Altres sessions'), valors = sh.getDataRange().getValues(), cap = capcalera_(valors), iId = cap.indexOf('ID');
+      var sh = full_('Altres sessions');
+      // Sessions fixades (🔒: el motor no les mou): la columna «Fix» es crea la primera vegada que cal
+      if (canvis.some(function (c) { return 'Fix' in c; })) asseguraColumna_(sh, 'Fix', 'General');
+      var valors = sh.getDataRange().getValues(), cap = capcalera_(valors), iId = cap.indexOf('ID');
       var fila = {};
       for (var i = 1; i < valors.length; i++) fila[String(valors[i][iId])] = i;
       var limitS = limitHoraris_(u);
@@ -1116,6 +1119,13 @@ var ACCIONS = {
             rg.setNumberFormat('@'); rg.setValue(v);
             abans.push(k + ': ' + mostra_(valors[r][j])); despres.push(k + ': ' + mostra_(v)); dif[k] = [valors[r][j], v];
           });
+          if ('Fix' in c) {
+            var jF = cap.indexOf('Fix'), vF = c.Fix === true;
+            if (jF >= 0 && (valors[r][jF] === true) !== vF) {
+              sh.getRange(r + 1, jF + 1).setNumberFormat('General').setValue(vF);
+              abans.push('Fix: ' + mostra_(valors[r][jF])); despres.push('Fix: ' + (vF ? 'TRUE' : 'FALSE')); dif.Fix = [valors[r][jF], vF];
+            }
+          }
         }
         if (!abans.length) return;
         marcaControl_(sh, cap, r + 1, u, (Number(actual['Versió']) || 0) + 1);
@@ -1472,7 +1482,7 @@ function mouADotacions_(u, acr, sit, registres) {
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
 /** Versió del codi del servidor: l'app l'ensenya per saber si l'Apps Script publicat és l'últim. */
-var VERSIO_API = '2026-12-27c';
+var VERSIO_API = '2026-12-27d';
 
 var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-', 'Dotacions': 'DOT-' };
 

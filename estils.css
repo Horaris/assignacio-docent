@@ -1655,3 +1655,17 @@ body.amb-calaix .ed-barra { top: var(--alt-barra, 68px); }
 .ed-ses-safata.tutoria { background: #e8f3ff; border-color: #5b8fd1; }
 .ed-ses-safata.seleccionat { outline: 2px solid #2e7d32; outline-offset: 1px; }
 .ed-ses-n { font-size: 10px; color: #555; }
+
+/* Candau per fixar blocs i sessions (el generador d'horaris no els mou) */
+.ed-candau { position: absolute; top: 1px; right: 2px; z-index: 3; line-height: 0; cursor: pointer; border-radius: 3px; padding: 1px; }
+.ed-candau svg { display: block; }
+.ed-candau.obert { opacity: 0; transition: opacity .12s; }
+.ed-bloc:hover .ed-candau.obert, .ed-fixa:hover .ed-candau.obert, .ed-candau.obert:focus { opacity: .85; }
+.ed-candau.tancat { background: rgba(255,255,255,.85); box-shadow: 0 0 0 1px rgba(198,40,40,.35); }
+.ed-candau:hover { background: #fff; }
+.ed-mini .ed-candau svg { width: 10px; height: 10px; }
+.ed-fixa.fix { box-shadow: inset 0 0 0 1px rgba(198,40,40,.45); }
+.ed-fin-candau { display: inline-flex; align-items: center; justify-content: center; }
+.ed-fin-candau svg { width: 12px; height: 12px; }
+.ed-bloc .ed-bloc-avis { top: auto; bottom: 1px; right: 3px; }
+.ed-mini .ed-bloc .ed-bloc-avis { top: auto; bottom: 0; }

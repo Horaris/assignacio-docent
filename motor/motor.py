@@ -111,11 +111,16 @@ class Problema:
             elif col:
                 self._ocupa(dia, ini, fi, g, docs, esps, propi=False)
         self.ses_safata = []
+        abast = set(self.opc.get('docentsSessions') or []) or {p for b in self.mou for p in b['docents']}
         for s in d.get('sessions', []):
             if not cert(s.get('Actiu', True)):
                 continue
             if s.get('Dia') not in DIES and s.get('Tipus') != 'Reunió':
                 self.ses_safata.append(s)
+                continue
+            # Sessions ja posades però sense 🔒: el motor les pot tornar a col·locar (com les de la safata)
+            if self.ses_movible(s, abast):
+                self.ses_safata.append(dict(s, _ara=(DIES.index(s['Dia']), mins(s.get('Inici')))))
                 continue
             if s.get('Dia') not in DIES:
                 continue
@@ -179,7 +184,19 @@ class Problema:
                 grups[k] = dict(ids=[], docent=p, codi=codi, tipus=tipus, grup=g if tipus == 'Tutoria' else '', torns=torns,
                                 espais=llista(s.get('Espai')) if tipus == 'Tutoria' and g else [])
             grups[k]['ids'].append(str(s['ID']))
+            if s.get('_ara'):
+                grups[k].setdefault('ara', set()).add(s['_ara'])
         return list(grups.values())
+
+    def ses_movible(self, s, abast):
+        codi, tipus = str(s.get('Codi') or ''), str(s.get('Tipus') or '')
+        if cert(s.get('Fix')) or tipus not in ('Guàrdia', 'Tutoria', 'Càrrec o dedicació') or codi.upper().startswith(SES_NO_MOTOR):
+            return False
+        if str(s.get('Docent') or '') not in abast:
+            return False
+        if tipus == 'Tutoria' and s.get('Grup') and str(s['Grup']) not in self.grups:
+            return False
+        return s.get('Dia') in DIES and mins(s.get('Inici')) is not None
 
     def fixos_no_projecte(self, g, d):
         """Franges del dia ocupades per blocs fixos del grup que no són el projecte (la tutoria no compta)."""
@@ -305,7 +322,7 @@ def resol(dades):
              (dict(excepteTipus=PRIMERES, costLloc=True, pesAbsent=100), 1.0, 'les dedicacions')]
     for extra, part, nom in fases:
         ps = r1['posicionsSessions']
-        ses = [dict(s, **ps[str(s.get('ID'))]) if str(s.get('ID')) in ps else s for s in dades.get('sessions', [])]
+        ses = [dict(s, Fix=True, **ps[str(s.get('ID'))]) if str(s.get('ID')) in ps else s for s in dades.get('sessions', [])]
         queda = segons - (time.time() - t0)
         r2 = resol_model(dict(dades, blocs=blocs2, sessions=ses,
                               opcions=dict(opc, _fase2=True, docentsSessions=docs_motor, segons=max(8, queda * part), **extra)))
@@ -313,10 +330,14 @@ def resol(dades):
         r1['sessionsNoColocades'] += r2.get('sessionsNoColocades', [])
         if r2.get('estat') not in ('OPTIMAL', 'FEASIBLE'):
             r1['sessionsNoColocades'].append({'id': '', 'motiu': 'No s\'han pogut col·locar %s (%s)' % (nom, r2.get('estat'))})
+    # Sessions que eren posades (sense 🔒) i que ara no hi caben: tornen a la safata
+    r1['sessionsASafata'] = [str(x['ID']) for x in P0.ses_safata
+                             if x.get('_ara') and str(x['ID']) not in r1['posicionsSessions']
+                             and str(x.get('Docent') or '') in set(docs_motor)]
     # Avaluació final amb totes les sessions col·locades (perquè guàrdies i tutories no comptin com a forats)
     try:
         psf = r1['posicionsSessions']
-        sesf = [dict(s, **psf[str(s.get('ID'))]) if str(s.get('ID')) in psf else s for s in dades.get('sessions', [])]
+        sesf = [dict(s, Fix=True, **psf[str(s.get('ID'))]) if str(s.get('ID')) in psf else s for s in dades.get('sessions', [])]
         Pf = Problema(dict(dades, sessions=sesf))
         pos = {}
         for b in Pf.mou:
@@ -387,6 +408,8 @@ def resol_model(dades):
                         continue                          # G4: l'IPO no pot quedar entremig
                     y[gi, d, tn, t] = md.NewBoolVar('')
                     vs.append(y[gi, d, tn, t])
+                    if P.opc.get('canviMinim') and sg.get('ara') and (d, a) not in sg['ara']:
+                        obj.append(P.pesos['canvi'] * y[gi, d, tn, t])
                     if cost_lloc:
                         c = P.cost_dedicacio(sg['docent'], d, tn, a, z)
                         if c:
