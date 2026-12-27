@@ -453,7 +453,11 @@ function copiaAssignacio_(u, p) {
   var docents = {}, espais = {};
   llegirPestanya_('Professorat').files.forEach(function (f) { if (f.Actiu !== false && f['Acrònim'] && f['Continuïtat'] !== 'No continua') docents[String(f['Acrònim'])] = true; });
   llegirPestanya_('Espais').files.forEach(function (f) { if (f.Actiu !== false) espais[String(f.ID)] = true; });
-  var vells = llegirDeCurs_(origen, 'Blocs').filter(function (b) { return b.Actiu !== false && mpg[b.Grup + '|' + b['Mòdul']] === dep; });
+  var totsVells = llegirDeCurs_(origen, 'Blocs');
+  var vells = totsVells.filter(function (b) { return b.Actiu !== false && mpg[b.Grup + '|' + b['Mòdul']] === dep; });
+  // ESO/BAT: paquets d'optatives a partir de l'horari del curs d'origen (calculats amb TOTS els blocs, perquè
+  // els noms siguin els mateixos copiï qui copiï) i blocs de tarda (laboratoris, tecnologia) que es queden on són
+  var paquets = paquetsOptatives_(totsVells);
   if (!vells.length) throw errorPublic_('Al curs ' + origen.Curs + ' no hi ha cap bloc del departament ' + dep + ' que encaixi amb els grups i mòduls d\'aquest curs.', 'valor');
   var n = 0, sense = 0, aulesFora = 0, id0, errors = [];
   var lock = LockService.getDocumentLock();
@@ -464,7 +468,9 @@ function copiaAssignacio_(u, p) {
     asseguraLlista_('Modalitat');
     var usades = {};
     vells.forEach(function (b) { ['Número', 'Desdoblament quadrimestral', 'Va després de', 'Quadrimestre'].forEach(function (k) { if (b[k] !== undefined && b[k] !== '' && b[k] !== null) usades[k] = true; }); });
+    if (vells.some(function (b) { return paquets[String(b.ID)]; })) usades.Paquet = true;
     Object.keys(usades).forEach(function (k) { asseguraColumna_(sh, k, k === 'Número' ? 'General' : '@'); });
+    if (vells.some(function (b) { return /^\d(ESO|BAT)/i.test(String(b.Grup)) && b.Dia && hhmm_(b.Inici) >= '15:00'; })) asseguraColumna_(sh, 'Fix', 'General');
     valors = sh.getDataRange().getValues(); cap = capcalera_(valors);
     var iId = cap.indexOf('ID'), existents = {}, jaHiHa = false;
     for (var i = 1; i < valors.length; i++) {
@@ -479,7 +485,11 @@ function copiaAssignacio_(u, p) {
       cap.forEach(function (c) { nou[c] = b[c] === undefined ? '' : b[c]; });
       var id = idAutomatic_('Blocs', {}, existents); existents[id] = true; if (!id0) id0 = id;
       nou.ID = id; nou.Actiu = true;
-      ['Dia', 'Inici', 'Final', 'Fix'].forEach(function (k) { if (k in nou) nou[k] = k === 'Fix' ? false : ''; });
+      var esb = /^\d(ESO|BAT)/i.test(String(b.Grup)), tardaEsb = esb && b.Dia && hhmm_(b.Inici) >= '15:00';
+      if (tardaEsb) nou.Fix = true;                                          // mateix dia i hora que el curs d'origen, amb el candau tancat
+      else ['Dia', 'Inici', 'Final', 'Fix'].forEach(function (k) { if (k in nou) nou[k] = k === 'Fix' ? false : ''; });
+      if (tardaEsb) { nou.Inici = hhmm_(b.Inici); nou.Final = hhmm_(b.Final); }
+      if (paquets[String(b.ID)]) nou.Paquet = paquets[String(b.ID)];
       ['Docent 1', 'Docent 2'].forEach(function (k) { if (nou[k] && !docents[String(nou[k])]) { nou[k] = ''; sense++; } });
       ['Espais 1', 'Espais 2'].forEach(function (k) {
         if (!nou[k]) return;
@@ -507,6 +517,35 @@ function copiaAssignacio_(u, p) {
   } finally { lock.releaseLock(); }
   registrar_(u, 'Assignació copiada del curs ' + origen.Curs, 'Blocs', dep, '', n + ' blocs (des de ' + id0 + ')' + (sense ? ' · ' + sense + ' docents que no continuen, sense docent' : '') + (errors.length ? ' · ' + errors.length + ' no copiats: ' + errors.slice(0, 5).join(' | ') : ''));
   return { copiats: n, senseDocent: sense, aulesTretes: aulesFora, origen: origen.Curs, errors: errors, pestanya: dadesPestanya_(u, 'Blocs', false) };
+}
+
+/** Hora com a text «HH:MM» (el full la pot tornar com a text o com a data). */
+function hhmm_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, Session.getScriptTimeZone(), 'HH:mm');
+  var m = String(v == null ? '' : v).match(/(\d{1,2})[:.h](\d{2})/);
+  return m ? ('0' + m[1]).slice(-2) + ':' + m[2] : '';
+}
+
+/**
+ * Paquets d'optatives d'ESO/Batxillerat a partir d'un horari: els blocs d'un mateix curs que coincideixen exactament
+ * (mateix dia, inici i final) en una franja on hi ha almenys un grup de matèria (optativa) formen un paquet.
+ * Nom: «4ESO Dj 11:05» (curs, dia i hora d'origen). Retorna { idBloc: nom }.
+ */
+function paquetsOptatives_(blocs) {
+  var DC = { Dilluns: 'Dl', Dimarts: 'Dt', Dimecres: 'Dc', Dijous: 'Dj', Divendres: 'Dv' };
+  var materia = function (g) { g = String(g); return /^\d(ESO|BAT)/i.test(g) && !/^\dESO-[A-Z]$/i.test(g) && !/^\dBAT-[A-Z]{2}$/i.test(g); };
+  var fin = {}, out = {};
+  blocs.forEach(function (b) {
+    if (b.Actiu === false || !/^\d(ESO|BAT)/i.test(String(b.Grup)) || !DC[b.Dia]) return;
+    var k = String(b.Grup).match(/^\d(ESO|BAT)/i)[0].toUpperCase() + '|' + b.Dia + '|' + hhmm_(b.Inici) + '|' + hhmm_(b.Final);
+    (fin[k] = fin[k] || []).push(b);
+  });
+  Object.keys(fin).forEach(function (k) {
+    if (!fin[k].some(function (b) { return materia(b.Grup); })) return;
+    var p = k.split('|'), nom = p[0] + ' ' + DC[p[1]] + ' ' + p[2];
+    fin[k].forEach(function (b) { out[String(b.ID)] = nom; });
+  });
+  return out;
 }
 
 /** Proves: esborra tots els blocs d'un departament del curs actual (només administrador, curs en preparació). params: { departament } */

@@ -1402,6 +1402,16 @@
     var explicacio = el('p', { class: 'ajuda' });
     form.appendChild(explicacio);
 
+    // ESO/BAT: paquet d'optatives (els blocs amb el mateix nom van sempre alhora; el motor els mou junts)
+    var esESOBatG = /^\d(ESO|BAT)/i.test(String(g));
+    var inpPaquet = el('input', { type: 'text', maxlength: '40', value: String(b.Paquet || ''), placeholder: 'p. ex. 4ESO Dj 11:05', list: 'llista-paquets' });
+    if (esESOBatG) {
+      var noms = {};
+      (ctx.blocs || []).forEach(function (x) { if (x.Paquet && String(x.Grup).slice(0, 4) === String(g).slice(0, 4)) noms[x.Paquet] = true; });
+      form.appendChild(el('datalist', { id: 'llista-paquets' }, Object.keys(noms).sort().map(function (n) { return el('option', { value: n }); })));
+      form.appendChild(camp('Paquet d\'optatives (els blocs del mateix paquet van alhora; buit = cap)', inpPaquet));
+    }
+
 
     var accions = el('div', { class: 'accions' });
     var desa = el('button', { type: 'submit', class: 'boto', text: nou ? 'Afegeix el bloc' : 'Desa' });
@@ -1461,6 +1471,7 @@
         if (!pos) { A.toast('El bloc no hi cap: tria una franja d\'inici més aviat o menys durada.', 'error'); return; }
         bloc.Dia = pos.Dia; bloc.Inici = pos.Inici; bloc.Final = pos.Final;
       }
+      if (esESOBatG && (inpPaquet.value.trim() || b.Paquet)) bloc.Paquet = inpPaquet.value.trim();
       if (estatEd.modalitat === 'Desdoblament' || estatEd.modalitat === 'Codocència') bloc['Desdoblament quadrimestral'] = selDQ.value;
       else if (b['Desdoblament quadrimestral']) bloc['Desdoblament quadrimestral'] = '';                 // la casella (Bloc 1, Bloc 2…) queda guardada al bloc
       envia('desaBloc', { id: nou ? '' : b.ID, versio: nou ? '' : b['Versió'], bloc: bloc }, nou ? 'Bloc afegit' : 'Bloc desat');

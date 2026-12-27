@@ -23,6 +23,20 @@
     fp: [['8:00', '9:00'], ['9:00', '10:00'], ['10:00', '11:00'], ['11:00', '11:30', 'Pati'], ['11:30', '12:30'], ['12:30', '13:30'], ['13:30', '14:30']].concat(TARDA),
     eso: [['8:00', '8:55'], ['8:55', '9:50'], ['9:50', '10:10', 'Pati'], ['10:10', '11:05'], ['11:05', '12:00'], ['12:00', '12:50'], ['12:50', '13:45'], ['13:45', '14:40']].concat(TARDA)
   };
+  // PFI d'hoteleria: a la tarda, pati de 16:50 a 17:20 i 3a sessió de 17:20 a 18:15
+  var TARDA_H = [['15:00', '15:55'], ['15:55', '16:50'], ['16:50', '17:20', 'Pati'], ['17:20', '18:15'], ['18:15', '19:10'], ['19:10', '20:05'], ['20:05', '21:00']];
+  GRAELLES.fph = GRAELLES.fp.slice(0, 7).concat(TARDA_H);
+  var GRUPS_TARDA_H = ['PFIH'];
+  /** El curs no té franges pròpies d'ESO/BAT (des del 2027-28 tothom fa les de l'FP al matí). */
+  function senseFrangesESO() {
+    var t = A.estat.pestanyes['Franges horàries'];
+    if (!t || !t.files.length) return false;
+    return !t.files.some(function (f) {
+      if (f.Actiu === false) return false;
+      var i = min(f.Inici), fi = min(f.Final);
+      return i != null && fi != null && i < 15 * 60 && fi - i >= 50 && (i % 30 !== 0 || fi % 30 !== 0);
+    });
+  }
   function min(h) { var m = String(h).match(/(\d{1,2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; }
   function hh(v) { var m = min(v); return m == null ? String(v) : Math.floor(m / 60) + ':' + ('0' + (m % 60)).slice(-2); }
   function clau(dia, ini, fi) { return dia + '|' + hh(ini) + '|' + hh(fi); }
@@ -80,8 +94,10 @@
     // Graella: un grup, la del seu ensenyament; la resta, la que ja fa servir (si té desiderates desades) o la de FP
     if (!st.graella[acr]) {
       var meves = delElement(tipus, element), eso = tipus === 'Grup' ? esESOBat(element) : meves.some(function (d) { return /:(55|50|05|10|45|40)$/.test(hh(d.Inici)) && min(d.Inici) < 15 * 60; });
-      st.graella[acr] = eso ? 'eso' : 'fp';
+      st.graella[acr] = eso && !senseFrangesESO() ? 'eso' : 'fp';
     }
+    if (tipus === 'Grup' && GRUPS_TARDA_H.indexOf(String(element)) >= 0) st.graella[acr] = 'fph';
+    if (st.graella[acr] === 'eso' && senseFrangesESO()) st.graella[acr] = 'fp';
     var franges = GRAELLES[st.graella[acr]];
 
     // Estat de cada casella: el del full (o el per defecte d'un grup sense res desat) + els canvis encara no desats
@@ -116,7 +132,7 @@
 
     var eines = el('div', { class: 'des-eines' });
     var gr = el('div', { class: 'segmentat des-graella-tria' });
-    [['fp', 'Hores de FP'], ['eso', 'Sessions d\'ESO i Batxillerat']].forEach(function (x) {
+    (senseFrangesESO() || st.graella[acr] === 'fph' ? [] : [['fp', 'Hores de FP'], ['eso', 'Sessions d\'ESO i Batxillerat']]).forEach(function (x) {
       var b = el('button', { type: 'button', class: st.graella[acr] === x[0] ? 'actiu' : '', text: x[1] });
       b.addEventListener('click', function () { st.graella[acr] = x[0]; repinta(); });
       gr.appendChild(b);

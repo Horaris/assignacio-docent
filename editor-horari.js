@@ -171,16 +171,29 @@
       g[x].push({ ini: i, fi: fi });
     });
     if (!g.fp.length) [[480, 540], [540, 600], [600, 660], [690, 750], [750, 810], [810, 870]].forEach(function (x) { g.fp.push({ ini: x[0], fi: x[1] }); });
-    if (!g.eso.length) [[480, 535], [535, 590], [610, 665], [665, 720], [770, 825], [825, 880]].forEach(function (x) { g.eso.push({ ini: x[0], fi: x[1] }); });
+    // Sense franges d'ESO al full (des del 2027-28): l'ESO i el Batxillerat fan les de l'FP
     if (!g.tarda.length) [[900, 955], [955, 1010], [1010, 1065], [1095, 1150], [1150, 1205], [1205, 1260]].forEach(function (x) { g.tarda.push({ ini: x[0], fi: x[1] }); });
     Object.keys(g).forEach(function (x) {                          // ordenades i sense solapaments
       var v = g[x].sort(function (a, b) { return a.ini - b.ini || a.fi - b.fi; }), out = [];
       v.forEach(function (f) { if (!out.length || f.ini >= out[out.length - 1].fi) out.push(f); });
       g[x] = out;
     });
+    // PFI d'hoteleria: pati de 16:50 a 17:20 i 3a sessió de 17:20 a 18:15
+    g.tardaH = g.tarda.map(function (f) { return f.ini === 16 * 60 + 50 ? { ini: 17 * 60 + 20, fi: 18 * 60 + 15 } : f; });
     CACHE_G = g;
     return g;
   }
+  var GRUPS_TARDA_H = ['PFIH'];
+  function tardaH(grup) { return GRUPS_TARDA_H.indexOf(String(grup)) >= 0; }
+  /** Graella d'un bloc per a una xarxa (la tarda del PFI d'hoteleria és diferent). */
+  function seqDe(b, xarxa) { var G = graelles(); return xarxa === 'tarda' && b && tardaH(b.Grup) ? G.tardaH : G[xarxa]; }
+  /** Paquet d'optatives d'ESO/BAT: { base: '4ESO Dj 10:10', off: 1 } (o null). */
+  function paquetDe(b) {
+    var v = String((b && b.Paquet) || '').trim(); if (!v) return null;
+    var m = v.match(/^(.*?)\s*\+(\d+)$/);
+    return m ? { base: m[1].trim(), off: Number(m[2]) } : { base: v, off: 0 };
+  }
+  function mateixPaquet(a, b) { var pa = paquetDe(a), pb = paquetDe(b); return !!(pa && pb && pa.base === pb.base); }
   function esESOBat(grup) {
     var g = A.estat.pestanyes.Grups ? files('Grups').filter(function (x) { return String(x.ID) === String(grup); })[0] : null;
     var cicle = g ? String(g.Cicle || '') : '';
@@ -188,12 +201,12 @@
     var ens = c ? String(c.Ensenyament || '') : '';
     return ens === 'ESO' || ens === 'BAT' || /ESO|BAT/.test(cicle);
   }
-  function xarxaMati(b) { return esESOBat(b.Grup) ? 'eso' : 'fp'; }
+  function xarxaMati(b) { return esESOBat(b.Grup) && graelles().eso.length ? 'eso' : 'fp'; }
   function xarxaActual(b) { var i = minuts(b.Inici); return i != null && i >= 15 * 60 ? 'tarda' : xarxaMati(b); }
   function nSessions(b) { return Math.max(1, Math.ceil(num(b.Durada) - 1e-9)); }
   /** Posició resultant de començar el bloc a la franja k d'una graella (o null si no hi cap). */
   function posicio(b, dia, xarxa, k) {
-    var seq = graelles()[xarxa], n = nSessions(b);
+    var seq = seqDe(b, xarxa), n = nSessions(b);
     if (!seq || k < 0 || k + n > seq.length) return null;
     return { Dia: dia, ini: seq[k].ini, fi: seq[k + n - 1].fi, Inici: hora(seq[k].ini), Final: hora(seq[k + n - 1].fi), xarxa: xarxa, k: k };
   }
@@ -232,7 +245,9 @@
       if (comuns.length && String(o['Mòdul']) === String(b['Mòdul']) && aulesO === aulesB.slice().sort().join(';')) return;
       if (comuns.length) res.push({ tipus: 'docent', gravetat: 'mitjana', bloc: o, text: comuns.join(', ') + ' ja fa classe a ' + descBloc(o) + ' (si s\'alternen, marca-ho com a franja compartida)' });
       var oOptativa = String(o.Grup).indexOf('-') < 0 && esESOBat(o.Grup);
-      if (gs.indexOf(String(o.Grup)) >= 0 && !(bOptativa && oOptativa && String(o.Grup) !== String(b.Grup)))
+      // Blocs del mateix paquet d'optatives: van alhora a propòsit (l'alumnat es reparteix entre ells)
+      var paq = mateixPaquet(o, b) && String(o.Grup).slice(0, 4) === String(b.Grup).slice(0, 4) && String(o.Grup) !== String(b.Grup);
+      if (!paq && gs.indexOf(String(o.Grup)) >= 0 && !(bOptativa && oOptativa && String(o.Grup) !== String(b.Grup)))
         res.push({ tipus: 'grup', gravetat: 'alta', bloc: o, text: 'L\'alumnat de ' + b.Grup + ' ja té ' + descBloc(o) });
       var aulesComuns = espaisDe(o).filter(function (e) { return aulesB.indexOf(e) >= 0; });
       if (aulesComuns.length) res.push({ tipus: 'aula', gravetat: 'alta', bloc: o, aules: aulesComuns, text: 'L\'aula ' + aulesComuns.join(', ') + ' està ocupada per ' + descBloc(o) });
@@ -907,6 +922,7 @@
 
   function graella(sel, ambHora, M, nomesXarxes) {
     var G = graelles(), xarxes = nomesXarxes || M.concat(['tarda']);
+    if (sel && sel.tipus === 'edita-grup' && tardaH(sel.grup)) G = Object.assign({}, G, { tarda: G.tardaH });
     var min = Infinity, max = -Infinity;
     xarxes.forEach(function (x) { G[x].forEach(function (f) { min = Math.min(min, f.ini); max = Math.max(max, f.fi); }); });
     ambHora.forEach(function (b) { min = Math.min(min, minuts(b.Inici)); max = Math.max(max, minuts(b.Final)); });
@@ -1598,6 +1614,7 @@
     var pos = posicio(b, dia, xarxa, k);
     if (!pos) { A.toast('El bloc de ' + fmt(num(b.Durada)) + ' h no hi cap: passaria de l\'última franja.', 'error'); repinta(); return; }
     if (xarxa !== 'tarda' && xarxa !== xarxaMati(b)) { A.toast('Aquest grup fa servir les franges ' + (xarxaMati(b) === 'eso' ? 'd\'ESO i Batxillerat' : 'd\'FP') + '.', 'error'); repinta(); return; }
+    if (paquetDe(b)) { mouPaquet(b, dia, xarxa, k, pos); return; }
     var abans = posActual(b);
     if (abans && abans.Dia === pos.Dia && abans.ini === pos.ini) { E.sel = null; repinta(); return; }
     var cf = conflictes(b, pos);
@@ -1609,6 +1626,25 @@
       E.sel = null; repinta(); return;
     }
     dialegDecisio(b, pos, cf, abans);
+  }
+
+  /** ESO/BAT: un bloc d'un paquet d'optatives es mou amb tots els altres del paquet (cadascun amb el seu desplaçament). */
+  function mouPaquet(b, dia, xarxa, k, pos) {
+    var pb = paquetDe(b), curs = String(b.Grup).slice(0, 4);
+    var altres = blocs().filter(function (o) { return String(o.ID) !== String(b.ID) && String(o.Grup).slice(0, 4) === curs && mateixPaquet(o, b); });
+    var bloquejats = altres.filter(function (o) { return esFix(o) || !delMeu(o); });
+    if (bloquejats.length) { A.toast('El paquet ' + pb.base + ' té blocs fixats o d\'altres departaments (' + bloquejats.map(function (o) { return o.Grup; }).join(', ') + '): no es pot moure sencer.', 'error'); E.sel = null; repinta(); return; }
+    var moviments = [{ b: b, pos: pos }];
+    for (var i = 0; i < altres.length; i++) {
+      var o = altres[i], po = posicio(o, dia, xarxa, k + (paquetDe(o).off - pb.off));
+      if (!po) { A.toast('El paquet ' + pb.base + ' no hi cap a partir d\'aquesta franja.', 'error'); repinta(); return; }
+      moviments.push({ b: o, pos: po });
+    }
+    var d = instantania(); d.desc = 'Moure el paquet ' + pb.base + ' a ' + dia + ' ' + pos.Inici; E.desfer.push(d);
+    moviments.forEach(function (m) { E.esborrany[m.b.ID] = Object.assign({}, E.esborrany[m.b.ID] || {}, { Dia: m.pos.Dia, Inici: m.pos.Inici, Final: m.pos.Final }); });
+    var cf = moviments.reduce(function (n, m) { return n + conflictes(bloc(m.b.ID), m.pos).filter(function (z) { return z.gravetat === 'alta'; }).length; }, 0);
+    A.toast('📦 Paquet ' + pb.base + ': ' + moviments.length + ' blocs moguts junts' + (cf ? ' · ⚠ ' + cf + ' conflictes greus: revisa-ho' : '') + '.', cf ? 'error' : 'ok');
+    E.sel = null; repinta();
   }
 
   /* ================= Unir blocs seguits del mateix mòdul ================= */
@@ -1695,30 +1731,35 @@
   function dialegMotor(grupsDep) {
     if (nCanvis()) { A.toast('Desa o descarta primer els canvis pendents.', 'error'); return; }
     var rols = (A.estat.perfil && A.estat.perfil.rols) || [], direccio = rols.indexOf('Administrador') >= 0 || rols.indexOf('Equip directiu') >= 0;
-    // El motor treballa amb les franges d'FP (matí i tarda); els grups per reptes (p. ex. CEFA) no els pot fer
+    // El motor treballa amb les franges d'FP (matí i tarda); els grups per reptes (p. ex. CEFA) no els pot fer.
+    // L'ESO i el Batxillerat hi entren quan fan les mateixes franges que l'FP (des del 2027-28).
+    var ambESO = !graelles().eso.length;
     var ambReptes = {}; blocs().forEach(function (b) { if (String(b['Mòdul']) === 'REPTES') ambReptes[String(b.Grup)] = true; });
-    var potMotor = function (g) { var gi = grupInfo(g); return !/ESO|BAT/i.test(String(g)) && gi.Actiu !== false && gi['Per reptes'] !== true && !ambReptes[g]; };
-    var totaFP = files('Grups').map(function (g) { return String(g.ID); }).filter(potMotor).sort();
+    var potMotor = function (g) { var gi = grupInfo(g); return (ambESO || !/ESO|BAT/i.test(String(g))) && gi.Actiu !== false && gi['Per reptes'] !== true && !ambReptes[g]; };
+    var esEB = function (g) { return /^\d(ESO|BAT)/i.test(String(g)); };
+    var tots = files('Grups').map(function (g) { return String(g.ID); }).filter(potMotor).sort();
+    var totaFP = tots.filter(function (g) { return !esEB(g); }), totESO = tots.filter(esEB);
     var deDep = grupsDep.filter(potMotor);
-    var abast = el('select', {}, [el('option', { value: 'dep', text: 'Grups del departament' })].concat(direccio ? [el('option', { value: 'fp', text: 'Tota l\'FP (' + totaFP.length + ' grups)' })] : []));
+    var abast = el('select', {}, [el('option', { value: 'dep', text: 'Grups del departament' })].concat(direccio ? [el('option', { value: 'fp', text: 'Tota l\'FP (' + totaFP.length + ' grups)' })] : [])
+      .concat(direccio && ambESO && totESO.length ? [el('option', { value: 'eso', text: 'ESO i Batxillerat (' + totESO.length + ' grups)' }), el('option', { value: 'tot', text: 'Tot el centre (' + tots.length + ' grups)' })] : []));
     var caixa = el('div', { class: 'ed-motor-grups' });
     var pintaCaselles = function () {
       caixa.innerHTML = '';
-      var l = abast.value === 'fp' ? totaFP : deDep;
+      var l = abast.value === 'fp' ? totaFP : abast.value === 'eso' ? totESO : abast.value === 'tot' ? tots : deDep;
       if (!l.length) caixa.appendChild(el('p', { class: 'ajuda', text: 'No hi ha grups d\'FP per calcular.' }));
       l.forEach(function (g) {
         var c = el('input', { type: 'checkbox', value: g }); c.checked = true;
         var col = A.color(g);
         caixa.appendChild(el('label', { class: 'ed-motor-grup' }, [c, el('span', { class: 'ed-fitxa-grup', text: g, style: 'background:' + col.fons + ';border-color:' + col.vora + ';color:' + col.text })]));
       });
-      segons.value = abast.value === 'fp' ? '240' : '30';
+      segons.value = abast.value === 'dep' ? '30' : '240';
     };
     var segons = el('select', {}, [['20', 'Ràpid (20 s)'], ['30', 'Normal (30 s)'], ['60', 'A fons (1 min)'], ['120', 'Molt a fons (2 min)'], ['240', 'Màxim (4 min)']].map(function (o) { return el('option', { value: o[0], text: o[1] }); }));
     var minim = el('input', { type: 'checkbox' }); minim.checked = true;
     abast.addEventListener('change', pintaCaselles);
     pintaCaselles();
     obreModal('⚙️ Genera horari amb el motor', [
-      el('p', { class: 'ajuda', text: 'El motor busca un horari que compleixi totes les regles obligatòries i, tant com pugui, les preferències (desiderates, horari compacte, primeres hores…). No es desa res: la proposta es carrega a l\'editor perquè la revisis. Els grups per reptes (CEFA) i els d\'ESO i Batxillerat no hi surten.' }),
+      el('p', { class: 'ajuda', text: 'El motor busca un horari que compleixi totes les regles obligatòries i, tant com pugui, les preferències (desiderates, horari compacte, primeres hores…). No es desa res: la proposta es carrega a l\'editor perquè la revisis. Els grups per reptes (CEFA) no hi surten.' + (ambESO ? ' A l\'ESO i el Batxillerat, quan hi entra un grup hi entra tot el seu curs (grups-classe i optatives), i els blocs d\'un mateix paquet d\'optatives van alhora.' : ' L\'ESO i el Batxillerat no hi surten perquè aquest curs fan unes altres franges.') }),
       direccio ? el('label', { class: 'ed-motor-op' }, ['Quins grups: ', abast]) : null,
       caixa,
       el('label', { class: 'ed-motor-op' }, [minim, ' Canviar el mínim possible respecte de l\'horari actual (si ja en té)']),
@@ -1727,6 +1768,9 @@
       boto('Calcula', 'boto', function () {
         var grups = Array.prototype.map.call(caixa.querySelectorAll('input:checked'), function (c) { return c.value; });
         if (!grups.length) { A.toast('Tria almenys un grup.', 'error'); return; }
+        // ESO/BAT: tot el curs junt (grups-classe i optatives comparteixen alumnat)
+        var cursos = {}; grups.forEach(function (g) { if (esEB(g)) cursos[String(g).slice(0, 4).toUpperCase()] = true; });
+        tots.forEach(function (g) { if (esEB(g) && cursos[String(g).slice(0, 4).toUpperCase()] && grups.indexOf(g) < 0) grups.push(g); });
         tancaModal();
         executaMotor(grups, Number(segons.value), minim.checked);
       }),
@@ -1744,7 +1788,7 @@
     A.apiDirecta('permisMotor', { grups: grups }).then(function (perm) {
       var dades = {
         grups: grups,
-        blocs: tria('Blocs', ['ID', 'Actiu', 'Grup', 'Mòdul', 'Durada', 'Modalitat', 'Docent 1', 'Docent 2', 'Espais 1', 'Espais 2', 'Dia', 'Inici', 'Final', 'Fix', 'Franja compartida']),
+        blocs: tria('Blocs', ['ID', 'Actiu', 'Grup', 'Mòdul', 'Durada', 'Modalitat', 'Docent 1', 'Docent 2', 'Espais 1', 'Espais 2', 'Dia', 'Inici', 'Final', 'Fix', 'Franja compartida', 'Paquet']),
         sessions: tria('Altres sessions', ['ID', 'Actiu', 'Tipus', 'Codi', 'Docent', 'Grup', 'Espai', 'Dia', 'Inici', 'Final', 'Fix']),
         espais: tria('Espais', ['ID', 'Tipus', 'També és']),
         moduls: tria('Mòduls', ['Cicle', 'Mòdul', 'Nom']),
@@ -1794,11 +1838,15 @@
     };
     Object.keys(posS).forEach(function (id) { if (posaS(id, { Dia: posS[id].Dia, Inici: posS[id].Inici, Final: posS[id].Final })) nS++; });
     var nSaf = 0;
+    (res.blocsASafata || []).forEach(function (id) {
+      var o = original(id); if (!o || !delMeu(o) || esFix(o)) return;
+      E.esborrany[id] = Object.assign({}, E.esborrany[id] || {}, { Dia: '', Inici: '', Final: '' }); nSaf++;
+    });
     (res.sessionsASafata || []).forEach(function (id) { if (posaS(id, { Dia: '', Inici: '', Final: '' })) nSaf++; });
     E.nomVersio = 'Motor: ' + grups.join(', ');
     var suma = function (x) { return Object.keys((x && x.obligatories) || {}).reduce(function (t, k) { return t + x.obligatories[k]; }, 0); };
     var cos = [
-      el('p', {}, [el('strong', { text: n + (n === 1 ? ' bloc canvia' : ' blocs canvien') + ' de lloc' + (nS ? ' · ' + nS + ' sessions col·locades o mogudes' : '') + (nSaf ? ' · ' + nSaf + ' sessions tornen a la safata' : '') }), ' · ' + (res.optim ? 'solució òptima' : 'bona solució') + ' en ' + (res.temps || '?') + ' s']),
+      el('p', {}, [el('strong', { text: n + (n === 1 ? ' bloc canvia' : ' blocs canvien') + ' de lloc' + (nS ? ' · ' + nS + ' sessions col·locades o mogudes' : '') + (nSaf ? ' · ' + nSaf + ' blocs o sessions tornen a la safata' : '') }), ' · ' + (res.optim ? 'solució òptima' : 'bona solució') + ' en ' + (res.temps || '?') + ' s']),
       el('p', { text: 'Regles obligatòries incomplertes: ara ' + suma(res.ara) + ' → amb la proposta ' + suma(res.nou) })
     ];
     if ((res.noColocats || []).length) cos.push(el('p', { class: 'avis avis-alerta', text: 'No s\'han pogut col·locar: ' + res.noColocats.map(function (x) { return x.id + ' (' + x.motiu + ')'; }).join('; ') }));

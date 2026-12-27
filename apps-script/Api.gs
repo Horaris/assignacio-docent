@@ -325,6 +325,7 @@ var ACCIONS = {
       if (p.bloc && p.bloc['Desdoblament quadrimestral']) asseguraColumna_(sh, 'Desdoblament quadrimestral', '@');
       if (p.bloc && p.bloc['Va després de']) asseguraColumna_(sh, 'Va després de', '@');
       if (p.bloc && p.bloc.Quadrimestre) asseguraColumna_(sh, 'Quadrimestre', '@');
+      if (p.bloc && p.bloc.Paquet) asseguraColumna_(sh, 'Paquet', '@');
       if (p.bloc && p.bloc.Modalitat === 'Quadrimestral') asseguraLlista_('Modalitat');
       var valors = sh.getDataRange().getValues(), cap = capcalera_(valors), iId = cap.indexOf('ID');
       var r = -1, actual = null;
@@ -1482,7 +1483,7 @@ function mouADotacions_(u, acr, sit, registres) {
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
 /** Versió del codi del servidor: l'app l'ensenya per saber si l'Apps Script publicat és l'últim. */
-var VERSIO_API = '2026-12-27d';
+var VERSIO_API = '2026-12-27e';
 
 var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-', 'Dotacions': 'DOT-' };
 
@@ -2045,6 +2046,7 @@ function validaBloc_(b) {
     out['Desdoblament quadrimestral'] = modalitat === 'Desdoblament' || modalitat === 'Codocència' ? dq : '';
   }
   if ('Va després de' in b) out['Va després de'] = net(b['Va després de']);
+  if ('Paquet' in b) out.Paquet = net(b.Paquet).slice(0, 40);
   // Blocs de reptes: el dia i les franges es posen des del mateix bloc (buit = a la safata)
   if (reptes && 'Dia' in b) {
     var dia = net(b.Dia), ini = net(b.Inici), fi = net(b.Final);
@@ -2436,14 +2438,16 @@ function filesVersions_() {
   return out;
 }
 
-/** Comprovacions comunes del motor: permís, grups (els caps, només els seus; màxim 12, direcció 60), configuració i límit diari. */
+/** Comprovacions comunes del motor: permís, grups (els caps, només els seus; màxim 12, direcció 150; les optatives d'ESO/BAT no compten), configuració i límit diari. */
 function comprovaMotor_(u, grupsP) {
   if (u.sucre) throw errorPublic_('L\'administrador de sucre no pot fer servir el motor.', 'permis');
   if (!potHoraris_(u)) throw errorPublic_('No tens permís per editar horaris.', 'permis');
   var direccio = te_(u, 'Administrador') || te_(u, 'Equip directiu');
   var grups = (grupsP || []).map(net).filter(Boolean);
   if (!grups.length) throw errorPublic_('Tria almenys un grup.', 'valor');
-  if (grups.length > (direccio ? 60 : 12)) throw errorPublic_('Com a màxim ' + (direccio ? 60 : 12) + ' grups alhora.', 'valor');
+  // Els grups d'optativa d'ESO/BAT (3ESOBIA, 4ESO-MAT…) no compten: van amb el seu curs
+  var nG = grups.filter(function (g) { g = String(g); return !(/^\d(ESO|BAT)/i.test(g) && !/^\dESO-[A-Z]$/i.test(g) && !/^\dBAT-[A-Z]{2}$/i.test(g)); }).length;
+  if (nG > (direccio ? 150 : 12)) throw errorPublic_('Com a màxim ' + (direccio ? 150 : 12) + ' grups alhora.', 'valor');
   var lim = limitHoraris_(u);
   if (lim) grups.forEach(function (g) { lim.grup(g); });
   var props = PropertiesService.getScriptProperties();

@@ -204,7 +204,8 @@ var ESQUEMA = {
     { nom: 'Número', tipus: 'num', min: 0 },                              // posició del bloc dins del mòdul (Bloc 1, Bloc 2…)
     { nom: 'Desdoblament quadrimestral', tipus: 'text', llista: 'Quadrimestre' },  // el 2n docent només hi és el 1r o el 2n quadrimestre (buit = tot el curs)
     { nom: 'Quadrimestre', tipus: 'text', llista: 'Quadrimestre' },       // bloc quadrimestral: quadrimestre que fa el Mòdul (el Mòdul 2 fa l'altre)
-    { nom: 'Va després de', tipus: 'text' }                                // ID del bloc (del mateix grup) que ha d'anar just abans
+    { nom: 'Va després de', tipus: 'text' },                               // ID del bloc (del mateix grup) que ha d'anar just abans
+    { nom: 'Paquet', tipus: 'text' }                                       // ESO/BAT: paquet d'optatives (els blocs del mateix paquet van alhora)
   ]},
   // Dotacions del Departament (plantilla del concurs): una fila per especialitat i tipus (1 = funcionari, 2 = laboral).
   // Cada recompte té al costat els acrònims de qui hi correspon (separats per comes).
