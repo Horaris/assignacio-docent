@@ -766,8 +766,10 @@ var ACCIONS = {
         if (r === undefined) throw errorPublic_('El bloc ' + c.id + ' ja no existeix. Torna a carregar les dades.', 'no_trobat');
         var actual = filaObjecte_(cap, valors[r]);
         if (limit) limit.bloc(actual);
-        if (c.versio !== undefined && c.versio !== null && c.versio !== '' && Number(c.versio) !== (Number(actual['Versió']) || 0))
+        if (c.versio !== undefined && c.versio !== null && c.versio !== '' && Number(c.versio) !== (Number(actual['Versió']) || 0)) {
+          if (jaAplicat_(actual, c)) { c._jaFet = true; return; }   // un intent anterior (p. ex. després d'un temps d'espera) ja ho va desar
           throw conflicte_(actual, 'el bloc ' + c.id);
+        }
         if (c.Dia && LLISTES['Dia'].indexOf(c.Dia) < 0) throw errorPublic_('Dia no vàlid: ' + c.Dia, 'valor');
         ['Inici', 'Final'].forEach(function (k) {
           if (c[k] && !/^\d{1,2}:\d{2}$/.test(String(c[k]))) throw errorPublic_(k + ' no vàlid: ' + c[k], 'valor');
@@ -780,8 +782,10 @@ var ACCIONS = {
         });
         if ('Durada' in c) { var dd = Number(String(c.Durada).replace(',', '.')); if (!(dd > 0 && dd <= 12)) throw errorPublic_('Durada no vàlida: ' + c.Durada, 'valor'); }
       });
-      // 2. Escriure
+      // 2. Escriure (en bloc)
+      var eb = new EscripturaBloc_(sh, cap, valors);
       canvis.forEach(function (c) {
+        if (c._jaFet) return;
         var r = fila[String(c.id)], actual = filaObjecte_(cap, valors[r]), abans = [], despres = [], dif = {};
         // Durada i Actiu: per unir sessions seguides en un sol bloc (l'editor), i per tornar-les a separar des de Versions
         ['Dia', 'Inici', 'Final', 'Espais 1', 'Espais 2', 'Franja compartida', 'Fix', 'Durada', 'Actiu'].forEach(function (k) {
@@ -791,19 +795,20 @@ var ACCIONS = {
           var v = k === 'Actiu' ? !(c[k] === false || String(c[k]).toLowerCase() === 'false') : esBool ? c[k] === true
             : k === 'Durada' ? Number(String(c[k]).replace(',', '.')) : String(c[k] == null ? '' : c[k]);
           if (k === 'Durada' ? Number(String(valors[r][j]).replace(',', '.')) === v : iguals_(valors[r][j], v)) return;
-          var rg = sh.getRange(r + 1, j + 1);
-          if (!esBool && k !== 'Durada') rg.setNumberFormat('@'); else rg.setNumberFormat('General');
-          rg.setValue(v);
-          abans.push(k + ': ' + mostra_(valors[r][j])); despres.push(k + ': ' + mostra_(v)); dif[k] = [valors[r][j], v];
+          var vell = valors[r][j];
+          eb.posa(r, j, v, !esBool && k !== 'Durada' ? '@' : 'General');
+          abans.push(k + ': ' + mostra_(vell)); despres.push(k + ': ' + mostra_(v)); dif[k] = [vell, v];
         });
         if (!abans.length) return;
-        marcaControl_(sh, cap, r + 1, u, (Number(actual['Versió']) || 0) + 1);
+        eb.control(r, u, (Number(actual['Versió']) || 0) + 1);
         registres.push([u, 'Horari modificat', 'Blocs', c.id, abans.join(' · '), despres.join(' · '), desferCel_('Blocs', c.id, dif)]);
         itemsV.push({ t: 'B', id: String(c.id), fila: actual, dif: dif });
       });
+      eb.escriu();
       SpreadsheetApp.flush();
       guardaVersio_(u, p, itemsV);
-      canvis.forEach(function (c) { resultat.push(llegirFilaPerId_('Blocs', c.id)); });
+      var perId = {}; llegirPestanya_('Blocs').files.forEach(function (f) { perId[String(f.ID)] = f; });
+      canvis.forEach(function (c) { if (perId[String(c.id)]) resultat.push(perId[String(c.id)]); });
     } finally {
       lock.releaseLock();
       registres.forEach(function (x) { registrar_.apply(null, x); });
@@ -1128,47 +1133,55 @@ var ACCIONS = {
         if (r === undefined) throw errorPublic_('La sessió ' + c.id + ' ja no existeix. Torna a carregar les dades.', 'no_trobat');
         var actual = filaObjecte_(cap, valors[r]);
         if (limitS) { if (actual.Docent) limitS.docent(actual.Docent); else limitS.grup(actual.Grup); }
-        if (c.versio !== undefined && c.versio !== null && c.versio !== '' && Number(c.versio) !== (Number(actual['Versió']) || 0))
+        if (c.versio !== undefined && c.versio !== null && c.versio !== '' && Number(c.versio) !== (Number(actual['Versió']) || 0)) {
+          if (jaAplicat_(actual, c)) { c._jaFet = true; return; }
           throw conflicte_(actual, 'la sessió ' + c.id);
+        }
         if (c.Dia && LLISTES['Dia'].indexOf(c.Dia) < 0) throw errorPublic_('Dia no vàlid: ' + c.Dia, 'valor');
         ['Inici', 'Final'].forEach(function (k) {
           if (c[k] && !/^\d{1,2}:\d{2}$/.test(String(c[k]))) throw errorPublic_(k + ' no vàlid: ' + c[k], 'valor');
         });
       });
+      var eb = new EscripturaBloc_(sh, cap, valors);
       canvis.forEach(function (c) {
+        if (c._jaFet) return;
         var r = fila[String(c.id)], actual = filaObjecte_(cap, valors[r]), abans = [], despres = [], dif = {};
         var ref = (actual.Codi || '') + ' · ' + (actual.Docent || actual.Grup || '') + ' · ' + mostra_(actual.Dia) + ' ' + mostra_(actual.Inici) + '–' + mostra_(actual.Final);
         if (c.esborra === true) {
           var jA = cap.indexOf('Actiu');
           if (jA < 0) throw errorPublic_('A "Altres sessions" hi falta la columna Actiu.', 'estructura');
-          sh.getRange(r + 1, jA + 1).setNumberFormat('General').setValue(false);
-          abans.push(ref); despres.push('Esborrada (Actiu = FALSE)'); dif.Actiu = [valors[r][jA], false];
+          var vA = valors[r][jA];
+          eb.posa(r, jA, false, 'General');
+          abans.push(ref); despres.push('Esborrada (Actiu = FALSE)'); dif.Actiu = [vA, false];
         } else {
           ['Dia', 'Inici', 'Final'].forEach(function (k) {
             if (!(k in c)) return;
             var j = cap.indexOf(k); if (j < 0) return;
             var v = String(c[k] == null ? '' : c[k]);
             if (iguals_(valors[r][j], v)) return;
-            var rg = sh.getRange(r + 1, j + 1);
-            rg.setNumberFormat('@'); rg.setValue(v);
-            abans.push(k + ': ' + mostra_(valors[r][j])); despres.push(k + ': ' + mostra_(v)); dif[k] = [valors[r][j], v];
+            var vell = valors[r][j];
+            eb.posa(r, j, v, '@');
+            abans.push(k + ': ' + mostra_(vell)); despres.push(k + ': ' + mostra_(v)); dif[k] = [vell, v];
           });
           if ('Fix' in c) {
             var jF = cap.indexOf('Fix'), vF = c.Fix === true;
             if (jF >= 0 && (valors[r][jF] === true) !== vF) {
-              sh.getRange(r + 1, jF + 1).setNumberFormat('General').setValue(vF);
-              abans.push('Fix: ' + mostra_(valors[r][jF])); despres.push('Fix: ' + (vF ? 'TRUE' : 'FALSE')); dif.Fix = [valors[r][jF], vF];
+              var vFv = valors[r][jF];
+              eb.posa(r, jF, vF, 'General');
+              abans.push('Fix: ' + mostra_(vFv)); despres.push('Fix: ' + (vF ? 'TRUE' : 'FALSE')); dif.Fix = [vFv, vF];
             }
           }
         }
         if (!abans.length) return;
-        marcaControl_(sh, cap, r + 1, u, (Number(actual['Versió']) || 0) + 1);
+        eb.control(r, u, (Number(actual['Versió']) || 0) + 1);
         registres.push([u, c.esborra === true ? 'Sessió esborrada' : 'Sessió modificada', 'Altres sessions', c.id, abans.join(' · '), despres.join(' · '), desferCel_('Altres sessions', c.id, dif)]);
         itemsV.push({ t: 'S', id: String(c.id), fila: actual, dif: dif });
       });
+      eb.escriu();
       SpreadsheetApp.flush();
       guardaVersio_(u, p, itemsV);
-      canvis.forEach(function (c) { resultat.push(llegirFilaPerId_('Altres sessions', c.id)); });
+      var perIdS = {}; llegirPestanya_('Altres sessions').files.forEach(function (f) { perIdS[String(f.ID)] = f; });
+      canvis.forEach(function (c) { if (perIdS[String(c.id)]) resultat.push(perIdS[String(c.id)]); });
     } finally {
       lock.releaseLock();
       registres.forEach(function (x) { registrar_.apply(null, x); });
@@ -1516,7 +1529,7 @@ function mouADotacions_(u, acr, sit, registres) {
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
 /** Versió del codi del servidor: l'app l'ensenya per saber si l'Apps Script publicat és l'últim. */
-var VERSIO_API = '2026-12-27f';
+var VERSIO_API = '2026-12-27g';
 
 var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-', 'Dotacions': 'DOT-' };
 
@@ -2202,6 +2215,50 @@ function pestanyesSubstitucio_(u) {
   var out = {};
   ['Substitucions', 'Professorat', 'Blocs', 'Altres sessions', 'Càrrecs'].forEach(function (n) { out[n] = dadesPestanya_(u, n, false); });
   return { pestanyes: out };
+}
+
+/**
+ * Escriptura en bloc (molt més ràpida que cel·la a cel·la quan es desen centenars de canvis, p. ex. un horari del motor):
+ * es van apuntant els valors nous i, en acabar, s'escriuen per columnes en trams de files seguides.
+ */
+function EscripturaBloc_(sh, cap, valors) {
+  this.sh = sh; this.cap = cap; this.valors = valors; this.brut = {};   // columna → { fila: format }
+}
+EscripturaBloc_.prototype.posa = function (r, j, v, format) {
+  this.valors[r][j] = v;
+  (this.brut[j] = this.brut[j] || {})[r] = format || '';
+};
+EscripturaBloc_.prototype.control = function (r, u, versio) {
+  var self = this;
+  [['Darrera modificació', new Date()], ['Modificat per', u.real || u.email], ['Versió', versio]].forEach(function (x) {
+    var j = self.cap.indexOf(x[0]); if (j >= 0) self.posa(r, j, x[1]);
+  });
+};
+EscripturaBloc_.prototype.escriu = function () {
+  var self = this;
+  Object.keys(this.brut).forEach(function (jj) {
+    var j = Number(jj), files = Object.keys(self.brut[j]).map(Number).sort(function (a, b) { return a - b; }), trams = [];
+    files.forEach(function (r) { var t = trams[trams.length - 1]; if (t && t.fi === r - 1 && self.brut[j][t.ini] === self.brut[j][r]) t.fi = r; else trams.push({ ini: r, fi: r }); });
+    trams.forEach(function (t) {
+      var rg = self.sh.getRange(t.ini + 1, j + 1, t.fi - t.ini + 1, 1), f = self.brut[j][t.ini];
+      if (f) rg.setNumberFormat(f);
+      rg.setValues(self.valors.slice(t.ini, t.fi + 1).map(function (row) { return [row[j]]; }));
+    });
+  });
+};
+
+/** El canvi demanat ja és al full (mateixos valors): s'havia desat en un intent anterior. */
+function jaAplicat_(actual, c) {
+  var claus = Object.keys(c).filter(function (k) { return ['id', 'versio', '_jaFet'].indexOf(k) < 0; });
+  if (!claus.length) return false;
+  return claus.every(function (k) {
+    if (k === 'esborra') return c.esborra === true ? actual.Actiu === false : true;
+    var a = actual[k], v = c[k];
+    if (k === 'Fix' || k === 'Franja compartida') return (a === true) === (v === true);
+    if (k === 'Actiu') return (a !== false) === !(v === false || String(v).toLowerCase() === 'false');
+    if (k === 'Durada') return Number(String(a).replace(',', '.')) === Number(String(v).replace(',', '.'));
+    return iguals_(a, String(v == null ? '' : v));
+  });
 }
 
 function marcaControl_(sh, cap, n, u, versio) {
