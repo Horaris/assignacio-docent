@@ -49,7 +49,7 @@ def es_grup_materia(g):
 REUNIONS = ('Dimarts', 900, 1065)                 # dimarts de 15:00 a 17:45: reunions, cap classe
 QUIMICA = ('CMOL', 'CSPF', 'CSAC')                # G3 obligatòria
 IPO = ('1709', '1710')
-CAPACITAT = {'B200': (2, True)}                   # espai: (grups alhora, mai dos de 1r)
+CAPACITAT = {'B200': (2, True), 'A100': (2, False)}   # espai: (grups alhora, mai dos de 1r) · A100 = gimnàs (27/12/2026)
 PESOS = dict(matitarda=60, forat_docent=12, teoria_pati=4, practica_pati=40, hora_tardana=1,
              millor_no=20, si=5, canvi=8, jornada_dies=50, materia_seguida=4, guardia_pic=15, guardia_dia=6, sessio_safata=500, guardia_exces=25)
 # Sessions sense hora que el motor NO col·loca (van amb franges d'ESO/BAT o de pati): es deixen a la safata
@@ -772,7 +772,7 @@ def resol_model(dades):
                 ex = md.NewIntVar(0, 5, '')
                 md.Add(ex >= sum(pres) - maxd)
                 obj.append(P.pesos['jornada_dies'] * ex)
-    # ---- Espais: un grup per espai (B200: dos, mai dos de 1r)
+    # ---- Espais: un grup per espai (B200: dos, mai dos de 1r; gimnàs A100: dos)
     for e in sorted({e for b in mou for e in b['espais']} | {e for sg in SG for e in sg['espais']}):
         be = [b for b in mou if e in b['espais']]
         tut = [gi for gi, sg in enumerate(SG) if e in sg['espais']]
