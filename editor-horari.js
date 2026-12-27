@@ -1820,6 +1820,9 @@
         .then(function (resp) { return resp.json().catch(function () { return { ok: false, error: 'resposta no vàlida (' + resp.status + ')' }; }); })
         .then(function (j) {
           if (!j || !j.ok) throw new Error('El motor ha respost amb un error: ' + (j && j.error || '?'));
+          // Comptador d'ús: temps de càlcul d'aquesta crida (l'administrador el veu a Permisos)
+          var seg = Number(j.resultat && j.resultat.temps) || Math.round((Date.now() - t0) / 1000);
+          A.apiDirecta('registraTempsMotor', { segons: seg }).catch(function () { /* no és imprescindible */ });
           return { resultat: j.resultat, usos: perm.usos, limit: perm.limit };
         }, function (e) { throw new Error('No s\'ha pogut connectar amb el motor (' + (e && e.message || e) + '). Si el motor és nou, cal tornar-lo a publicar amb la versió que accepta permisos.'); });
     }).then(function (r) {

@@ -338,6 +338,58 @@
       if (g[0] === 'Professorat') eines.push(controlDesiderates());
       arrel.appendChild(seccio(g[0], g[1], g[2], llista.length, cos, eines));
     });
+    arrel.appendChild(seccioMotor());
+  }
+
+  /* ---------- Ús del motor d'horaris per persona ---------- */
+  var usMotor = null, carregantMotor = false;
+  function seccioMotor() {
+    var obert = plegat.motor === false;
+    var cos;
+    if (obert && !usMotor && !carregantMotor) {
+      carregantMotor = true;
+      A.apiDirecta('usosMotor', {}).then(function (r) { carregantMotor = false; usMotor = r; pinta(); })
+        .catch(function (e) { carregantMotor = false; if (!A.errorSessio(e)) A.toast(e.message, 'error'); });
+    }
+    if (!usMotor) cos = el('p', { class: 'suau', text: 'Carregant…' });
+    else {
+      var vcpu = usMotor.vcpu || 4;
+      var desa = function (correu, camp, valor) {
+        var p = { correu: correu }; p[camp] = valor;
+        A.carregant(true, 'Desant…');
+        A.apiDirecta('desaUsMotor', p).then(function (r) { A.carregant(false); usMotor = r; A.toast('Ús del motor desat', 'ok'); pinta(); })
+          .catch(function (e) { A.carregant(false); if (!A.errorSessio(e)) A.toast(e.message, 'error'); pinta(); });
+      };
+      var num = function (p, camp, placeholder, titol) {
+        var i = el('input', { type: 'number', min: '0', step: camp === 'segons' ? '0.1' : '1', value: p[camp] === '' ? '' : String(p[camp]), placeholder: placeholder || '', class: 'perm-motor-num', title: titol || '' });
+        i.addEventListener('change', function () { desa(p.correu, camp, i.value === '' ? '' : Number(i.value)); });
+        return i;
+      };
+      var tot = usMotor.persones.reduce(function (a, p) { a.n += p.n; a.s += p.segons; return a; }, { n: 0, s: 0 });
+      cos = el('div', {}, [
+        el('table', { class: 'taula perm-motor' }, [
+          el('thead', {}, [el('tr', {}, [['Persona'], ['Càrrec'], ['Vegades', 'c'], ['Segons de càlcul', 'c'], ['Segons de CPU', 'c', 'Segons de càlcul × ' + vcpu + ' vCPU (el que factura Google Cloud)'], ['Límit al dia', 'c', 'Buit = 20; 0 = no el pot fer servir. L\'equip directiu i l\'administrador no tenen límit.'], ['Darrer ús', 'c']]
+            .map(function (c) { return el('th', { class: c[1] || '', text: c[0], title: c[2] || '' }); }))]),
+          el('tbody', {}, usMotor.persones.map(function (p) {
+            return el('tr', {}, [
+              el('td', { text: p.correu }),
+              el('td', { class: 'suau', text: p.rols.join(', ') + (p.departaments.length ? ' · ' + p.departaments.join(', ') : '') }),
+              el('td', { class: 'c' }, [num(p, 'n')]),
+              el('td', { class: 'c' }, [num(p, 'segons')]),
+              el('td', { class: 'c', text: String(p.cpu) }),
+              el('td', { class: 'c' }, [num(p, 'limitDia', '20')]),
+              el('td', { class: 'c suau', text: p.darrer || '—' })]);
+          }))]),
+        el('p', { class: 'suau', text: 'Total: ' + tot.n + ' vegades · ' + Math.round(tot.s) + ' s de càlcul · ' + Math.round(tot.s * vcpu) + ' s de CPU. Canvia un número i es desa sol (per posar un comptador a zero, escriu 0).' })
+      ]);
+    }
+    var cap = el('button', { type: 'button', class: 'perm-grup-cap', 'aria-expanded': String(obert) }, [
+      el('span', { class: 'perm-fletxa', text: obert ? '▾' : '▸' }), el('span', { class: 'perm-grup-nom', text: '⚙️ Ús del motor d\'horaris' }),
+      el('span', { class: 'perm-compte', text: usMotor ? String(usMotor.persones.reduce(function (a, p) { return a + p.n; }, 0)) : '' })]);
+    cap.addEventListener('click', function () { plegat.motor = obert; if (!obert) usMotor = null; pinta(); });
+    var s = el('section', { class: 'perm-grup' + (obert ? '' : ' plegat') }, [el('div', { class: 'perm-grup-barra' }, [cap])]);
+    if (obert) { s.appendChild(el('p', { class: 'ajuda', text: 'Quantes vegades ha fet córrer el motor cada persona i quant temps ha calculat. Pots corregir els comptadors i posar un límit de vegades al dia a cada cap.' })); s.appendChild(cos); }
+    return s;
   }
 
   /** Desiderates: botó general per a tot el professorat, amb dates d'inici i final opcionals.

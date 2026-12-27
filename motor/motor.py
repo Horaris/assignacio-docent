@@ -19,7 +19,12 @@ FRANGES = {
     # PFI d'hoteleria: pati de 16:50 a 17:20 i la 3a sessió de 17:20 a 18:15
     'TardaH': [(900, 955), (955, 1010), (1040, 1095), (1095, 1150), (1150, 1205), (1205, 1260)],
 }
-PATI_DESPRES = {'Matí': 2, 'Tarda': 2, 'TardaH': 1}   # índex de la sessió després de la qual hi ha el pati
+# Grups que tenen més hores que franges al seu torn (p. ex. el PFI administratiu, 28 h a la tarda i 27 franges):
+# poden fer al matí les hores que sobren (molt penalitzat, perquè només ho faci amb el mínim imprescindible)
+FRANGES['MatíTarda'] = FRANGES['Matí'] + FRANGES['Tarda']
+PATI_DESPRES = {'Matí': (2,), 'Tarda': (2,), 'TardaH': (1,), 'MatíTarda': (2, 5, 8)}   # índexs després dels quals hi ha pati (o el migdia)
+SALT_MIGDIA = {'MatíTarda': 5}                         # cap bloc no pot passar del matí a la tarda
+PES_ALTRE_TORN = 400                                   # cada hora fora del torn del grup
 GRUPS_TARDA_H = ('PFIH',)                              # grups amb les franges de tarda del PFI d'hoteleria
 ESO_PATI = 20                                          # pes: bloc de 2 h d'ESO/BAT partit pel pati
 
@@ -94,6 +99,26 @@ class Problema:
         for g in self.grups:
             if self.torn[g] == 'Tarda' and g in GRUPS_TARDA_H:
                 self.torn[g] = 'TardaH'
+        # Grups amb més hores que franges al seu torn: poden fer al matí (o a la tarda) les que sobren
+        self.torn_orig, self.desborda = dict(self.torn), {}
+        hores = collections.Counter()
+        for b in d.get('blocs', []):
+            if cert(b.get('Actiu', True)) and str(b.get('Grup', '')) in self.torn:
+                try:
+                    hores[str(b['Grup'])] += max(1, int(round(float(str(b.get('Durada') or 1).replace(',', '.')))))
+                except ValueError:
+                    pass
+        for g in self.grups:
+            tn = self.torn[g]
+            if tn not in ('Matí', 'Tarda'):
+                continue
+            cabuda = sum(1 for d_ in range(5) for (a, z) in FRANGES[tn] if not (DIES[d_] == REUNIONS[0] and solapa(a, z, REUNIONS[1], REUNIONS[2])))
+            if hores[g] > cabuda:
+                self.desborda[g] = hores[g] - cabuda
+                self.torn[g] = 'MatíTarda'
+                self.avisos_torn = getattr(self, 'avisos_torn', []) + [
+                    '%s té %d h i al seu torn només hi caben %d: el motor pot posar-ne %d %s' % (
+                        g, hores[g], cabuda, hores[g] - cabuda, 'a la tarda' if tn == 'Matí' else 'al matí')]
         self.cicle = {g: str((info.get(g) or {}).get('Cicle', '')) for g in self.grups}
         # ESO i Batxillerat: grups-classe i grups de matèria (optatives) del mateix curs comparteixen alumnat
         self.esb = {g: es_eso_bat(g, self.cicle[g]) for g in self.grups}
@@ -109,7 +134,7 @@ class Problema:
             if str(m.get('Mòdul')) == '1713' or str(m.get('Nom', '')).strip().lower().startswith('projecte intermodular'):
                 self.projectes.add((str(m.get('Cicle')), str(m.get('Mòdul'))))
 
-        self.mou, self.fixos_propis, self.avisos = [], [], []
+        self.mou, self.fixos_propis, self.avisos = [], [], list(getattr(self, 'avisos_torn', []))
         self.ocup_doc = collections.defaultdict(list)    # docent -> [(dia, ini, fi, tipus)]
         self.ocup_esp = collections.defaultdict(list)    # espai  -> [(dia, ini, fi, grup)]
         self.ocup_grup = collections.defaultdict(list)   # grup   -> [(dia, ini, fi)]
@@ -261,8 +286,8 @@ class Problema:
 
     def cost_dedicacio(self, p, d, tn, a, z):
         """0 si la franja és un forat de l'horari del docent; si no, com més sobrecàrrega, més cost."""
-        dins = [x for x in self.ocup_doc[p] if x[0] == d and (x[1] >= 900) == es_tarda(tn)]
-        altre = [x for x in self.ocup_doc[p] if x[0] == d and (x[1] >= 900) != es_tarda(tn)]
+        dins = [x for x in self.ocup_doc[p] if x[0] == d and (x[1] >= 900) == (a >= 900)]
+        altre = [x for x in self.ocup_doc[p] if x[0] == d and (x[1] >= 900) != (a >= 900)]
         if dins:
             ini, fi = min(x[1] for x in dins), max(x[2] for x in dins)
             if a >= ini and z <= fi:
@@ -283,7 +308,11 @@ class Problema:
         f = self.fr(b)
         return f[s][0], f[s + b['L'] - 1][1]
 
-    def creua_pati(self, s, L, tn='Matí'): return s <= PATI_DESPRES[tn] < s + L - 1
+    def creua_pati(self, s, L, tn='Matí'): return any(s <= p < s + L - 1 for p in PATI_DESPRES[tn] if p != SALT_MIGDIA.get(tn))
+
+    def fora_torn(self, g, s):
+        """Grup que desborda el seu torn: la franja s és de l'altre torn?"""
+        return self.torn[g] == 'MatíTarda' and (s >= 6) != (self.torn_orig[g] == 'Tarda')
 
     def es_projecte(self, b): return (self.cicle[b['grup']], b['modul']) in self.projectes
 
@@ -306,6 +335,9 @@ class Problema:
         f = self.fr(b)
         if s + b['L'] > len(f):
             return 'no hi cap'
+        mig = SALT_MIGDIA.get(self.torn[b['grup']])
+        if mig is not None and s <= mig < s + b['L'] - 1:
+            return 'no pot passar del matí a la tarda'
         a, z = self.interval(b, d, s)
         sess = [f[t] for t in range(s, s + b['L'])]
         if any(self.es_reunio(d, x, y) for x, y in sess):
@@ -400,6 +432,21 @@ def resol(dades):
 
 
 def resol_model(dades):
+    """Primer intenta col·locar-ho tot (més ràpid de resoldre); si és impossible o no ho troba a temps,
+    torna-hi deixant que els blocs que no hi caben es quedin a la safata."""
+    opc = dades.get('opcions') or {}
+    if opc.get('_provaExacte') or opc.get('_flexible'):
+        return resol_model_un(dades)
+    t0 = time.time()
+    segons = min(float(opc.get('segons', 45)), 280)
+    r = resol_model_un(dict(dades, opcions=dict(opc, _provaExacte=True, segons=max(5, segons * 0.5))))
+    if r.get('estat') in ('OPTIMAL', 'FEASIBLE'):
+        return r
+    queda = max(5, segons - (time.time() - t0))
+    return resol_model_un(dict(dades, opcions=dict(opc, _flexible=True, segons=queda)))
+
+
+def resol_model_un(dades):
     t0 = time.time()
     P = Problema(dades)
     segons = min(float(P.opc.get('segons', 45)), 280)
@@ -588,7 +635,10 @@ def resol_model(dades):
                 o.append(ov)
                 obj.append(P.pesos['hora_tardana'] * t * ov)
             if not P.materia.get(g) and not P.opc.get('_provaSenseG1'):   # les optatives no han d'omplir el dia
+                mig = SALT_MIGDIA.get(P.torn[g])
                 for t1, t2, t3 in itertools.combinations(range(len(f)), 3):
+                    if mig is not None and (t1 <= mig) != (t3 <= mig):
+                        continue                       # el matí i la tarda d'un grup que desborda, cadascun sense forats
                     md.Add(o[t1] + o[t3] - o[t2] <= 1)
             if P.segon_cicle(g):
                 # La tutoria no hi compta (27/12/2026)
@@ -698,8 +748,8 @@ def resol_model(dades):
                             md.Add(v + v2 <= 1)
             # D5: matí i tarda el mateix dia (excepte dimarts)
             if DIES[d] != 'Dimarts':
-                m_var = [v for (dd, tn, t), v in o.items() if dd == d and tn == 'Matí']
-                t_var = [v for (dd, tn, t), v in o.items() if dd == d and es_tarda(tn)]
+                m_var = [v for (dd, tn, t), v in o.items() if dd == d and FRANGES[tn][t][0] < 900]
+                t_var = [v for (dd, tn, t), v in o.items() if dd == d and FRANGES[tn][t][0] >= 900]
                 mf, tf = P.classe_mati(p, d), P.classe_tarda(p, d)
                 if not (mf and tf) and (m_var or mf) and (t_var or tf):
                     am = 1 if mf else md.NewBoolVar('')
@@ -803,6 +853,8 @@ def resol_model(dades):
             obj.append(pes * v)
         if P.opc.get('canviMinim') and b['ara'] and (d, s) != b['ara']:
             obj.append(P.pesos['canvi'] * v)
+        if P.fora_torn(b['grup'], s):
+            obj.append(PES_ALTRE_TORN * b['L'] * v)        # hores fora del torn del grup: només les imprescindibles
     md.Minimize(sum(obj))
 
     sv = cp_model.CpSolver()
@@ -844,6 +896,18 @@ def resol_model(dades):
     res['blocsASafata'] = [b['id'] for b in mou if b['id'] not in pos and b['ara']]
     res['canvis'] = sum(1 for b in P.mou if b['id'] in pos and b['ara'] != (pos[b['id']]['_d'], pos[b['id']]['_s']))
     return res
+
+
+def compta_forats(o, tn):
+    """Forats d'una llista d'ocupació (1/0) per franges; el matí i la tarda d'un grup que desborda es compten a part."""
+    mig = SALT_MIGDIA.get(tn)
+    trossos = [o[:mig + 1], o[mig + 1:]] if mig is not None else [o]
+    n = 0
+    for tr in trossos:
+        if 1 in tr:
+            p0, u = tr.index(1), len(tr) - 1 - tr[::-1].index(1)
+            n += sum(1 for t in range(p0, u + 1) if not tr[t])
+    return n
 
 
 def avalua(P, pos):
@@ -914,8 +978,7 @@ def avalua(P, pos):
             o = [1 if occ.get(('g', g, d, P.torn[g], t)) or P.grup_fix(g, d, a, z) or (P.esb.get(g) and (P.cicle[g], d, t) in curs_ocupat)
                  else 0 for t, (a, z) in enumerate(f)]
             if 1 in o:
-                p0, u = o.index(1), len(o) - 1 - o[::-1].index(1)
-                forats = sum(1 for t in range(p0, u + 1) if not o[t])
+                forats = compta_forats(o, P.torn[g])
                 if forats:
                     mal('Forats a l\'horari del grup', '%s %s (%d)' % (g, DIES[d], forats))
             if P.segon_cicle(g):
@@ -945,13 +1008,12 @@ def avalua(P, pos):
             if minuts > 480:
                 mal('Més de 8 h de classe al dia', '%s %s' % (p, DIES[d]))
             if DIES[d] != 'Dimarts':
-                m_ = P.classe_mati(p, d) or any(tn == 'Matí' for tn, t in meus)
-                t_ = P.classe_tarda(p, d) or any(es_tarda(tn) for tn, t in meus)
+                m_ = P.classe_mati(p, d) or any(FRANGES[tn][t][0] < 900 for tn, t in meus)
+                t_ = P.classe_tarda(p, d) or any(FRANGES[tn][t][0] >= 900 for tn, t in meus)
                 if m_ and t_:
                     tou['Docents amb classe de matí i de tarda el mateix dia'] += 1
             for tn, f in FRANGES.items():
                 o = [1 if (tn, t) in meus or P.doc_fix(p, d, a, z) else 0 for t, (a, z) in enumerate(f)]
                 if any((tn, t) in meus for t in range(len(f))):
-                    p0, u = o.index(1), len(o) - 1 - o[::-1].index(1)
-                    tou['Forats a l\'horari dels docents'] += sum(1 for t in range(p0, u + 1) if not o[t])
+                    tou['Forats a l\'horari dels docents'] += compta_forats(o, tn)
     return {'obligatories': dict(dur), 'preferencies': dict(tou), 'detall': {k: v[:20] for k, v in det.items()}}

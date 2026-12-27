@@ -658,6 +658,39 @@ var ACCIONS = {
     return { url: c.url.replace(/\/+$/, ''), permis: cos + '.' + sig, usos: c.usos, limit: c.limit };
   },
 
+  /** Temps que ha tardat un càlcul del motor (l'app l'envia quan rep la proposta). params: { segons } */
+  registraTempsMotor: function (u, p) {
+    if (u.sucre || !potHoraris_(u)) return { ok: true };
+    var s = Math.max(0, Math.min(300, Number(p.segons) || 0));
+    var o = usMotor_(u.real || u.email);
+    o.segons = Math.round(((Number(o.segons) || 0) + s) * 10) / 10;
+    desaUsMotor_(u.real || u.email, o);
+    return { ok: true, segons: o.segons };
+  },
+
+  /** Administrador: ús del motor de cada persona (vegades, segons de càlcul, segons de CPU, límit diari). */
+  usosMotor: function (u) {
+    if (!te_(u, 'Administrador')) throw errorPublic_('Només l\'administrador pot veure l\'ús del motor.', 'permis');
+    return { persones: llistaUsMotor_(), vcpu: MOTOR_VCPU };
+  },
+
+  /** Administrador: canvia el comptador o el límit diari d'una persona. params: { correu, n?, segons?, limitDia? ('' = per defecte) } */
+  desaUsMotor: function (u, p) {
+    if (!te_(u, 'Administrador')) throw errorPublic_('Només l\'administrador pot canviar l\'ús del motor.', 'permis');
+    var c = net(p.correu).toLowerCase();
+    if (!/@biada\.net$/.test(c)) throw errorPublic_('Correu no vàlid.', 'valor');
+    var o = usMotor_(c), abans = JSON.stringify(o);
+    if ('n' in p) { var n = Number(p.n); if (!(n >= 0)) throw errorPublic_('Les vegades han de ser un número ≥ 0.', 'valor'); o.n = Math.round(n); }
+    if ('segons' in p) { var sg = Number(p.segons); if (!(sg >= 0)) throw errorPublic_('Els segons han de ser un número ≥ 0.', 'valor'); o.segons = sg; }
+    if ('limitDia' in p) {
+      if (p.limitDia === '' || p.limitDia == null) delete o.limitDia;
+      else { var l = Number(p.limitDia); if (!(l >= 0)) throw errorPublic_('El límit ha de ser un número ≥ 0.', 'valor'); o.limitDia = Math.round(l); }
+    }
+    desaUsMotor_(c, o);
+    registrar_(u, 'Motor d\'horaris: ús modificat', 'Configuració', c, abans, JSON.stringify(o), '');
+    return { persones: llistaUsMotor_(), vcpu: MOTOR_VCPU };
+  },
+
   generaHorari: function (u, p) {
     if (u.sucre) throw errorPublic_('L\'administrador de sucre no pot fer servir el motor.', 'permis');
     if (!potHoraris_(u)) throw errorPublic_('No tens permís per editar horaris.', 'permis');
@@ -1483,7 +1516,7 @@ function mouADotacions_(u, acr, sit, registres) {
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
 /** Versió del codi del servidor: l'app l'ensenya per saber si l'Apps Script publicat és l'últim. */
-var VERSIO_API = '2026-12-27e';
+var VERSIO_API = '2026-12-27f';
 
 var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-', 'Dotacions': 'DOT-' };
 
@@ -2455,10 +2488,47 @@ function comprovaMotor_(u, grupsP) {
   if (!url || !clau) throw errorPublic_('El motor encara no està configurat (falten MOTOR_URL i MOTOR_CLAU a les propietats de l\'script).', 'config');
   var avui = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyyMMdd');
   var clauUs = 'motor|' + avui + '|' + String(u.real || u.email).toLowerCase(), usos = Number(props.getProperty(clauUs) || 0);
-  if (!direccio && usos >= 20) throw errorPublic_('Avui ja has fet servir el motor 20 vegades. Torna-hi demà.', 'limit');
+  var total = usMotor_(u.real || u.email), limitDia = total.limitDia != null && total.limitDia !== '' ? Number(total.limitDia) : 20;
+  if (!direccio && usos >= limitDia) throw errorPublic_(limitDia ? 'Avui ja has fet servir el motor ' + limitDia + ' vegades. Torna-hi demà.' : 'L\'administrador t\'ha desactivat el motor. Parla-hi si el necessites.', 'limit');
   props.getKeys().forEach(function (k) { if (/^motor\|/.test(k) && k.split('|')[1] !== avui) props.deleteProperty(k); });
   props.setProperty(clauUs, String(usos + 1));
-  return { grups: grups, url: url, clau: clau, usos: usos + 1, limit: direccio ? null : 20 };
+  total.n = (Number(total.n) || 0) + 1; total.darrer = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd/MM/yyyy HH:mm');
+  desaUsMotor_(u.real || u.email, total);
+  return { grups: grups, url: url, clau: clau, usos: usos + 1, limit: direccio ? null : limitDia };
+}
+
+/* ---------- Comptador d'ús del motor per persona (propietats de l'script: «motorUs|correu» → JSON) ----------
+ * n: vegades que l'ha fet córrer · segons: temps de càlcul acumulat (el motor té 4 vCPU: CPU = segons × 4)
+ * limitDia: usos al dia (buit = 20; 0 = desactivat) · darrer: data de l'últim ús */
+var MOTOR_VCPU = 4;
+function usMotor_(correu) {
+  var v = PropertiesService.getScriptProperties().getProperty('motorUs|' + String(correu).toLowerCase());
+  try { return v ? JSON.parse(v) : {}; } catch (e) { return {}; }
+}
+function desaUsMotor_(correu, o) {
+  PropertiesService.getScriptProperties().setProperty('motorUs|' + String(correu).toLowerCase(), JSON.stringify(o));
+}
+function llistaUsMotor_() {
+  var props = PropertiesService.getScriptProperties().getProperties(), per = {};
+  Object.keys(props).forEach(function (k) {
+    if (!/^motorUs\|/.test(k)) return;
+    try { per[k.slice(8)] = JSON.parse(props[k]); } catch (e) { /* res */ }
+  });
+  // Tots els caps de departament i l'equip directiu, encara que no l'hagin fet servir mai
+  var gent = {};
+  llegirPestanya_('Correus').files.forEach(function (f) {
+    var c = String(f.Correu || '').toLowerCase(); if (!c || f.Actiu === false) return;
+    if (['Cap de departament', 'Equip directiu', 'Administrador'].indexOf(String(f.Rol)) < 0) return;
+    var g = gent[c] = gent[c] || { correu: c, rols: [], departaments: [] };
+    if (g.rols.indexOf(String(f.Rol)) < 0) g.rols.push(String(f.Rol));
+    if (f.Departament && g.departaments.indexOf(String(f.Departament)) < 0) g.departaments.push(String(f.Departament));
+  });
+  Object.keys(per).forEach(function (c) { if (!gent[c]) gent[c] = { correu: c, rols: [], departaments: [] }; });
+  return Object.keys(gent).sort().map(function (c) {
+    var u = per[c] || {}, g = gent[c];
+    return { correu: c, rols: g.rols, departaments: g.departaments, n: Number(u.n) || 0, segons: Math.round(Number(u.segons) || 0),
+      cpu: Math.round((Number(u.segons) || 0) * MOTOR_VCPU), limitDia: u.limitDia == null ? '' : u.limitDia, darrer: u.darrer || '' };
+  });
 }
 
 function registrar_(u, accio, pestanya, idFila, abans, despres, desfer) {
