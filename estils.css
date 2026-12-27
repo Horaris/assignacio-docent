@@ -1674,3 +1674,6 @@ body.amb-calaix .ed-barra { top: var(--alt-barra, 68px); }
 .perm-motor { width: 100%; font-size: 12px; }
 .perm-motor td, .perm-motor th { padding: 3px 6px; }
 .perm-motor-num { width: 78px; text-align: right; }
+/* Finestres: la barra de desplaçament vertical sempre visible; les sessions es poden arrossegar */
+.ed-fin-cos { overflow-y: scroll; }
+.ed-fixa[draggable="true"] { cursor: grab; }
