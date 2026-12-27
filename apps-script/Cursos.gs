@@ -529,6 +529,80 @@ function buidaDepartament_(u, p) {
   return { esborrats: n, pestanya: dadesPestanya_(u, 'Blocs', false) };
 }
 
+/**
+ * Curs nou (en preparació): crea les «Altres sessions» del professorat que continua.
+ *  · Dedicacions: a partir de la pestanya Càrrecs del curs (1 sessió per hora, sense dia ni hora → a la safata).
+ *    Els codis que no surten enlloc a Càrrecs (p. ex. D-CAPTL) es copien del curs d'origen, també a la safata.
+ *  · Reunions i pla lector: es copien del curs d'origen amb el mateix dia i hora.
+ *  · Tutories, guàrdies i la resta: es copien del curs d'origen sense dia ni hora (a la safata).
+ * Només si la pestanya és buida. params: {}
+ */
+function preparaSessionsCursNou_(u, p) {
+  nomesAdmin_(u); calMestre_();
+  if (CURS_.Estat !== 'En preparació') throw errorPublic_('Només es pot fer en un curs en preparació.', 'valor');
+  var origen = cursOrigen_();
+  var sh = full_('Altres sessions'), valors = sh.getDataRange().getValues(), cap = capcalera_(valors);
+  if (valors.slice(1).some(function (r) { return r.some(function (x) { return x !== '' && x !== null; }); }))
+    throw errorPublic_('Aquest curs ja té sessions. Només es poden preparar quan la pestanya «Altres sessions» és buida.', 'valor');
+  var docents = {};
+  llegirPestanya_('Professorat').files.forEach(function (f) { if (f.Actiu !== false && f['Acrònim'] && f['Continuïtat'] !== 'No continua') docents[String(f['Acrònim'])] = true; });
+  var vells = llegirDeCurs_(origen, 'Altres sessions').filter(function (s) { return s.Actiu !== false; });
+  var tipusDeCodi = {};
+  vells.forEach(function (s) { if (s.Codi && s.Tipus) tipusDeCodi[String(s.Codi)] = s.Tipus; });
+  var nous = [], perCarrec = {}, n = { dedicacions: 0, dedicacionsCopiades: 0, reunions: 0, ambHora: 0, safata: 0, fora: 0 };
+  var num = function (x) { var v = Number(String(x == null ? '' : x).replace(',', '.')); return v > 0 ? v : 0; };
+  // 1) Dedicacions dels càrrecs (les reunions R- es copien del curs d'origen)
+  llegirPestanya_('Càrrecs').files.forEach(function (c) {
+    var codi = String(c['Acrònim horari'] || '').trim(), doc = String(c.Docent || '').trim();
+    if (c.Actiu === false || !codi || /^R-/i.test(codi)) return;
+    perCarrec[codi] = true;                                   // aquest codi el porta Càrrecs (encara que ara no tingui docent)
+    if (!doc) return;
+    if (!docents[doc]) { n.fora++; return; }
+    var h = Math.round(num(c['Hores lectives']) + num(c['Hores dedicació']) + num(c['Hores centre']));
+    for (var i = 0; i < h; i++) nous.push({ Tipus: tipusDeCodi[codi] || 'Càrrec o dedicació', Codi: codi, Nom: c['Nom a la llegenda'] || c['Càrrec'] || '', Docent: doc, Espai: '', Grup: '', Dia: '', Inici: '', Final: '' });
+    n.dedicacions += h;
+  });
+  // 2) Sessions del curs d'origen
+  vells.forEach(function (s) {
+    var codi = String(s.Codi || ''), tipus = String(s.Tipus || '');
+    if (tipus !== 'Reunió' && perCarrec[codi]) return;          // ja surt de Càrrecs
+    if (tipus === 'Càrrec o dedicació' || /^(D|X|CR|GM)-/i.test(codi)) n.dedicacionsCopiades++;
+    if (s.Docent && !docents[String(s.Docent)]) { n.fora++; return; }
+    // Amb hora: reunions, pla lector i guàrdies de pati / de pla lector (lligades a una franja fixa)
+    var ambHora = tipus === 'Reunió' || tipus === 'Pla lector' || /^G-(P\d|LEC)/i.test(codi);
+    nous.push({ Tipus: tipus, Codi: codi, Nom: s.Nom || '', Docent: s.Docent || '', Espai: s.Espai || '', Grup: s.Grup || '',
+      Dia: ambHora ? s.Dia : '', Inici: ambHora ? s.Inici : '', Final: ambHora ? s.Final : '' });
+    if (ambHora) { n.ambHora++; if (tipus === 'Reunió') n.reunions++; } else n.safata++;
+  });
+  if (!nous.length) throw errorPublic_('No hi ha cap sessió per crear.', 'valor');
+  var lock = LockService.getDocumentLock();
+  lock.waitLock(30000);
+  var errors = [];
+  try {
+    var ara = new Date(), primera = sh.getLastRow() + 1;
+    var files = nous.map(function (o, i) {
+      o.ID = 'SES-' + ('00000' + (i + 1)).slice(-5); o.Actiu = true;
+      o['Darrera modificació'] = ara; o['Modificat per'] = u.real || u.email; o['Versió'] = 1;
+      return cap.map(function (c) { return c in o ? o[c] : ''; });
+    });
+    ['Dia', 'Inici', 'Final', 'Codi', 'Docent', 'Grup', 'Espai'].forEach(function (k) { var j = cap.indexOf(k); if (j >= 0) sh.getRange(primera, j + 1, files.length, 1).setNumberFormat('@'); });
+    try { sh.getRange(primera, 1, files.length, cap.length).setValues(files); }
+    catch (e) {
+      // alguna fila no passa les validacions del full: fila a fila
+      sh.getRange(primera, 1, files.length, cap.length).clearContent();
+      var r = primera;
+      files.forEach(function (f) {
+        try { sh.getRange(r, 1, 1, cap.length).setValues([f]); r++; }
+        catch (e2) { sh.getRange(r, 1, 1, cap.length).clearContent(); errors.push(f[cap.indexOf('Codi')] + ' ' + f[cap.indexOf('Docent')] + ': ' + e2.message); }
+      });
+    }
+    SpreadsheetApp.flush();
+  } finally { lock.releaseLock(); }
+  registrar_(u, 'Sessions del curs nou preparades', 'Altres sessions', '', '',
+    (nous.length - errors.length) + ' sessions · ' + n.dedicacions + ' h de dedicacions de Càrrecs · ' + n.dedicacionsCopiades + ' dedicacions copiades (codis que no són a Càrrecs) · ' + n.ambHora + ' amb hora (reunions i pla lector) · ' + n.safata + ' a la safata' + (n.fora ? ' · ' + n.fora + ' de docents que no continuen, no creades' : '') + (errors.length ? ' · ' + errors.length + ' amb error' : ''));
+  return { creades: nous.length - errors.length, n: n, errors: errors };
+}
+
 /** Continuïtat del professorat al curs nou. params: { acronims: [...], valor: 'Continua' | 'Pendent de confirmar' | 'No continua' } */
 function desaContinuitat_(u, p) {
   var valor = String(p.valor || '');

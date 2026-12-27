@@ -66,6 +66,7 @@ var ACCIONS = {
   desaCurs: function (u, p) { return desaCurs_(u, p); },
   /** Curs nou: copiar l'assignació del curs anterior, continuïtat del professorat i desfer per proves. */
   copiaAssignacio: function (u, p) { return copiaAssignacio_(u, p); },
+  preparaSessionsCursNou: function (u, p) { return preparaSessionsCursNou_(u, p); },
   buidaDepartament: function (u, p) { return buidaDepartament_(u, p); },
   desaContinuitat: function (u, p) { return desaContinuitat_(u, p); },
   reiniciaContinuitat: function (u) { return reiniciaContinuitat_(u); },
@@ -1471,7 +1472,7 @@ function mouADotacions_(u, acr, sit, registres) {
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
 /** Versió del codi del servidor: l'app l'ensenya per saber si l'Apps Script publicat és l'últim. */
-var VERSIO_API = '2026-12-27b';
+var VERSIO_API = '2026-12-27c';
 
 var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-', 'Dotacions': 'DOT-' };
 

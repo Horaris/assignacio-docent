@@ -510,6 +510,7 @@
       boto('✕ Tanca-ho tot', 'boto-secundari boto-petit', function () { E.fin = []; E.actiu = null; desaFinestres(); repinta(); }, 'Tanca totes les finestres'),
       boto('👥 Obre tots els grups', 'boto-secundari boto-petit', function () { obreMolts(qG); }, 'Obre les finestres de tots els grups del departament, ordenades'),
       boto('👤 Obre tots els profes', 'boto-secundari boto-petit', function () { obreMolts(qD); }, 'Obre les finestres de tot el professorat del departament, ordenades'),
+      prepSessions(),
       boto('⚙️ Genera horari', 'boto-petit', function () { dialegMotor(D.grups); }, 'Calcula amb el motor una proposta d\'horari per als grups del departament (es carrega com a esborrany: la revises i la desas o la descartes)'),
       boto('🂠 Profes en ventall', 'boto-secundari boto-petit', function () { obreMolts(qD, 'ventall'); }, 'Obre el professorat (o col·loca el que ja és obert) un sobre l\'altre, en ventall: cada finestra un 25 % a la dreta i un 5 % avall'),
       boto('▦ Ordena', 'boto-secundari boto-petit', function () { ordenaFinestres(); }, 'Col·loca les finestres: a dalt els grups de matí, a sota els de tarda (dels més joves als més grans, 1r abans que 2n) i després el professorat')
@@ -923,6 +924,7 @@
               posaDis(E.disQui.tipus, E.disQui.element, dia, f.ini, f.fi, act && act.Nivell === E.disNivell && minuts(act.Inici) === f.ini ? null : E.disNivell);
               repinta(); return;
             }
+            if (E.selS && E.selSSafata) { deixaSessio(E.selS, dia, x, k); E.selSSafata = false; return; }
             if (E.sel && !c.classList.contains('ed-no')) deixa(E.sel, dia, x, k);
           });
           cos.appendChild(c);
@@ -1129,6 +1131,21 @@
   }
   /** Es pot deixar aquí el bloc que s'arrossega? (només a la mateixa finestra d'on surt) */
   function dinsOrigen(node) { return !E.dragArrel || E.dragArrel === document || E.dragArrel.contains(node); }
+  /** Sessió de la safata (o ja posada) deixada en una franja: ocupa aquella franja sencera. */
+  function deixaSessio(id, dia, xarxa, k) {
+    var s = sessio(id), f = (graelles()[xarxa] || [])[k];
+    if (!s || !f) return;
+    aplicaSessio(id, { Dia: dia, Inici: hora(f.ini), Final: hora(f.fi) }, 'Posar ' + (s.Codi || 'la sessió') + ' a ' + dia + ' ' + hora(f.ini));
+    E.selS = null; E.sel = null; repinta();
+  }
+  function iniciaArrossegamentSessio(id, ev) {
+    E.drag = 'S:' + id;
+    ev.dataTransfer.effectAllowed = 'move';
+    try { ev.dataTransfer.setData('text/plain', 'S:' + id); } catch (e) { /* IE */ }
+    var arrel = (ev.target && ev.target.closest && ev.target.closest('.ed-finestra')) || document;
+    E.dragArrel = arrel;
+    setTimeout(function () { Array.prototype.forEach.call(arrel.querySelectorAll('.ed-graella'), function (g) { g.classList.add('arrossegant'); }); }, 0);
+  }
   function acabaArrossegament() { E.dragArrel = null; if (E.drag !== null) { E.drag = null; repinta(); } }
 
   function colorBloc(b) {
@@ -1311,6 +1328,7 @@
     zona.addEventListener('dragleave', function () { zona.classList.remove('ed-sobre'); });
     zona.addEventListener('drop', function (ev) {
       ev.preventDefault(); if (!dinsOrigen(zona)) return; var id = E.drag; E.drag = null;
+      if (/^S:/.test(String(id))) { var s0 = sessio(String(id).slice(2)); if (s0 && teHora(s0)) aplicaSessio(s0.ID, { Dia: '', Inici: '', Final: '' }, 'Treure ' + (s0.Codi || 'la sessió') + ' a la safata'); repinta(); return; }
       var bb = bloc(id);
       if (bb && teHora(bb)) aplica(id, { Dia: '', Inici: '', Final: '' }, 'Treure ' + bb['Mòdul'] + ' a la safata');
       repinta();
@@ -1337,7 +1355,26 @@
       it.addEventListener('click', function () { E.sel = E.sel === sb.ID && E.selFin === fkS ? null : sb.ID; E.selFin = fkS; E.selS = null; repinta(); });
       graellaSafata.appendChild(it);
     });
-    if (!safata.length) zona.appendChild(el('p', { class: 'buit', text: 'Buida' }));
+    // Sessions sense hora (dedicacions, guàrdies, tutories…): una pastilla per codi, amb quantes en queden
+    var sesS = sel ? files('Altres sessions').map(efS).filter(function (x) { return x.Actiu !== false && !(E.ses[x.ID] || {}).esborra && !teHora(x) && sessioDe(x, sel); }) : [];
+    var grupsS = {}, ordreS = [];
+    sesS.forEach(function (x) { var k = (x.Codi || '') + '|' + (x.Docent || '') + '|' + (x.Grup || ''); if (!grupsS[k]) { grupsS[k] = []; ordreS.push(k); } grupsS[k].push(x); });
+    if (ordreS.length) {
+      var caixaS = el('div', { class: 'ed-safata-ses' });
+      ordreS.sort().forEach(function (k) {
+        var l = grupsS[k], x = l[0], t = window.Horari && window.Horari.tipusSessio ? window.Horari.tipusSessio(x) : (x.Tipus || '');
+        var chip = el('div', { class: 'ed-ses-safata' + (E.selS === x.ID ? ' seleccionat' : '') + (/Guàrdia/.test(t) ? ' guardia' : /Tutoria/.test(t) ? ' tutoria' : ''), draggable: 'true', tabindex: '0',
+          title: (x.Codi || '') + ' · ' + (x.Nom || t) + (x.Grup ? '\nGrup: ' + x.Grup : '') + (x.Docent ? '\nDocent: ' + x.Docent : '') + '\n' + l.length + (l.length === 1 ? ' sessió' : ' sessions') + ' sense hora. Arrossega-la a l\'horari o clica-la i després clica una franja.' },
+          [el('strong', { text: x.Codi || t }), l.length > 1 ? el('span', { class: 'ed-ses-n', text: '×' + l.length }) : null]);
+        chip.addEventListener('dragstart', function (ev) { iniciaArrossegamentSessio(x.ID, ev); });
+        chip.addEventListener('dragend', acabaArrossegament);
+        chip.addEventListener('click', function (ev) { ev.stopPropagation(); var tria = E.selS !== x.ID; E.selS = tria ? x.ID : null; E.selSSafata = tria; E.sel = null; repinta(); });
+        caixaS.appendChild(chip);
+      });
+      zona.appendChild(caixaS);
+    }
+    if (!safata.length && !ordreS.length) zona.appendChild(el('p', { class: 'buit', text: 'Buida' }));
+    var h3 = zona.querySelector('h3'); if (h3 && sesS.length) h3.textContent = '📥 Safata (' + (safata.length ? safata.length + (safata.length === 1 ? ' bloc' : ' blocs') + ' + ' : '') + sesS.length + (sesS.length === 1 ? ' sessió' : ' sessions') + ')';
     if (compacta) zona.classList.add('ed-safata-compacta');
     return zona;
   }
@@ -1354,6 +1391,7 @@
     else {
       botons.push(boto('🗑 Esborra aquesta sessió', 'boto-perill boto-petit', function () { aplicaSessio(ss.ID, { esborra: true }, 'Esborrar ' + ss.Codi + ' ' + ss.Dia + ' ' + ss.Inici); repinta(); }));
       botons.push(boto('🕑 Canvia el dia o l\'hora…', 'boto-secundari boto-petit', function () { dialegHoraSessio(ss); }));
+      if (teHora(ss)) botons.push(boto('📥 Treu a la safata', 'boto-secundari boto-petit', function () { aplicaSessio(ss.ID, { Dia: '', Inici: '', Final: '' }, 'Treure ' + (ss.Codi || 'la sessió') + ' a la safata'); E.selS = null; repinta(); }));
     }
     // Totes les sessions iguals (mateix codi i docent)
     var germanes = files('Altres sessions').map(efS).filter(function (x) {
@@ -1505,6 +1543,7 @@
 
   /** Deixar un bloc a la franja k d'una graella: si hi ha conflictes, s'obre el diàleg de decisió. */
   function deixa(id, dia, xarxa, k) {
+    if (/^S:/.test(String(id))) return deixaSessio(String(id).slice(2), dia, xarxa, k);
     var b = bloc(id);
     if (!b) return;
     if (esFix(b)) { A.toast('🔒 Aquest bloc està fixat: desfixa\'l per moure\'l.', 'error'); E.sel = null; repinta(); return; }
@@ -1575,6 +1614,35 @@
     A.toast('🔗 ' + b['Mòdul'] + ' (' + b.Grup + '): ' + cad.length + ' sessions seguides unides en un sol bloc de ' + fmt(nou.Durada) + ' h. Si els vols separats, clica «↶ Desfés».', 'ok');
   }
 
+  /** Curs nou en preparació i sense sessions: botó per crear-les (dedicacions de Càrrecs, reunions amb hora, la resta a la safata). */
+  function prepSessions() {
+    var c = A.estat.cursos && A.estat.cursos.curs, rols = (A.estat.perfil && A.estat.perfil.rols) || [];
+    if (!c || c.Estat !== 'En preparació' || rols.indexOf('Administrador') < 0) return null;
+    if (files('Altres sessions').length) return null;
+    return boto('🗂 Prepara les sessions', 'boto-petit', function () {
+      obreModal('🗂 Prepara les sessions del curs ' + c.Curs, [
+        el('p', { text: 'Es crearan les «Altres sessions» del professorat que continua:' }),
+        el('ul', {}, [
+          el('li', { text: 'Dedicacions: a partir de la pestanya Càrrecs (una sessió per hora), sense hora → a la safata.' }),
+          el('li', { text: 'Reunions i pla lector: copiades del curs d\'origen amb el mateix dia i hora.' }),
+          el('li', { text: 'Tutories, guàrdies i la resta: copiades del curs d\'origen sense hora → a la safata.' })]),
+        el('p', { class: 'ajuda', text: 'Només es pot fer un cop, mentre la pestanya és buida.' })
+      ], [
+        boto('Crea les sessions', 'boto', function () {
+          tancaModal();
+          A.carregant(true, 'Creant les sessions del curs ' + c.Curs + '…');
+          A.apiDirecta('preparaSessionsCursNou', {}).then(function (r) {
+            A.carregant(false);
+            A.toast(r.creades + ' sessions creades: ' + r.n.dedicacions + ' h de dedicacions, ' + r.n.ambHora + ' amb hora (reunions i pla lector), ' + r.n.safata + ' a la safata' + (r.n.fora ? ' · ' + r.n.fora + ' de docents que no continuen' : ''), 'ok');
+            if (r.errors && r.errors.length) A.toast(r.errors.length + ' no s\'han pogut crear: ' + r.errors.slice(0, 3).join(' · '), 'error');
+            (A.recarregaPestanyes ? A.recarregaPestanyes(['Altres sessions'], true) : Promise.resolve()).then(function () { repinta(); });
+          }).catch(function (e) { A.carregant(false); if (!A.errorSessio(e)) A.toast(e.message, 'error'); });
+        }),
+        boto('Cancel·la', 'boto-secundari', function () { tancaModal(); repinta(); })
+      ]);
+    }, 'Curs nou: crea les dedicacions (de Càrrecs), les reunions (amb hora) i les tutories i guàrdies (a la safata)');
+  }
+
   /* ================= Motor d'horaris (Cloud Run) =================
    * El servidor (Apps Script) crida el motor i torna una proposta; aquí es carrega com a esborrany. */
   function dialegMotor(grupsDep) {
@@ -1630,7 +1698,7 @@
       var dades = {
         grups: grups,
         blocs: tria('Blocs', ['ID', 'Actiu', 'Grup', 'Mòdul', 'Durada', 'Modalitat', 'Docent 1', 'Docent 2', 'Espais 1', 'Espais 2', 'Dia', 'Inici', 'Final', 'Fix', 'Franja compartida']),
-        sessions: tria('Altres sessions', ['ID', 'Actiu', 'Tipus', 'Docent', 'Grup', 'Espai', 'Dia', 'Inici', 'Final']),
+        sessions: tria('Altres sessions', ['ID', 'Actiu', 'Tipus', 'Codi', 'Docent', 'Grup', 'Espai', 'Dia', 'Inici', 'Final']),
         espais: tria('Espais', ['ID', 'Tipus', 'També és']),
         moduls: tria('Mòduls', ['Cicle', 'Mòdul', 'Nom']),
         grupsInfo: tria('Grups', ['ID', 'Torn', 'Cicle', 'Per reptes']),
@@ -1650,8 +1718,8 @@
     }).catch(function (e) { clearInterval(rellotge); A.carregant(false); if (!A.errorSessio(e)) A.toast(e.message, 'error'); });
   }
   function carregaProposta(res, grups, r) {
-    var pos = res.posicions || {}, ids = Object.keys(pos);
-    if (!ids.length) {
+    var pos = res.posicions || {}, ids = Object.keys(pos), posS = res.posicionsSessions || {};
+    if (!ids.length && !Object.keys(posS).length) {
       obreModal('⚙️ El motor no ha trobat cap horari', [el('p', { text: res.missatge || ('Estat: ' + (res.estat || '?')) }),
         (res.noColocats || []).length ? el('p', { class: 'ajuda', text: 'Blocs sense cap lloc possible: ' + res.noColocats.map(function (x) { return x.id + ' (' + x.motiu + ')'; }).join('; ') }) : null].filter(Boolean),
         [boto('D\'acord', 'boto', function () { tancaModal(); })]);
@@ -1667,13 +1735,20 @@
       if (minuts(o.Final) !== minuts(p.Final)) nou.Final = p.Final;
       if (Object.keys(nou).length) { E.esborrany[id] = Object.assign({}, E.esborrany[id] || {}, nou); if (!nou.Dia) E.esborrany[id].Dia = p.Dia; n++; }
     });
+    // Sessions de la safata (dedicacions, guàrdies d'FP, tutories) que el motor ha col·locat
+    var nS = 0;
+    Object.keys(posS).forEach(function (id) {
+      var so = sessioOriginal(id); if (!so || !sessioMeva(so)) return;
+      E.ses[id] = Object.assign({}, E.ses[id] || {}, { Dia: posS[id].Dia, Inici: posS[id].Inici, Final: posS[id].Final }); nS++;
+    });
     E.nomVersio = 'Motor: ' + grups.join(', ');
     var suma = function (x) { return Object.keys((x && x.obligatories) || {}).reduce(function (t, k) { return t + x.obligatories[k]; }, 0); };
     var cos = [
-      el('p', {}, [el('strong', { text: n + (n === 1 ? ' bloc canvia' : ' blocs canvien') + ' de lloc' }), ' · ' + (res.optim ? 'solució òptima' : 'bona solució') + ' en ' + (res.temps || '?') + ' s']),
+      el('p', {}, [el('strong', { text: n + (n === 1 ? ' bloc canvia' : ' blocs canvien') + ' de lloc' + (nS ? ' · ' + nS + ' sessions de la safata col·locades' : '') }), ' · ' + (res.optim ? 'solució òptima' : 'bona solució') + ' en ' + (res.temps || '?') + ' s']),
       el('p', { text: 'Regles obligatòries incomplertes: ara ' + suma(res.ara) + ' → amb la proposta ' + suma(res.nou) })
     ];
     if ((res.noColocats || []).length) cos.push(el('p', { class: 'avis avis-alerta', text: 'No s\'han pogut col·locar: ' + res.noColocats.map(function (x) { return x.id + ' (' + x.motiu + ')'; }).join('; ') }));
+    if ((res.sessionsNoColocades || []).length) cos.push(el('p', { class: 'avis avis-alerta', text: 'Sessions que es queden a la safata: ' + res.sessionsNoColocades.slice(0, 8).map(function (x) { return x.motiu; }).join('; ') + (res.sessionsNoColocades.length > 8 ? '…' : '') }));
     if ((res.avisos || []).length) cos.push(el('p', { class: 'ajuda', text: 'Avisos: ' + res.avisos.slice(0, 6).join(' · ') }));
     cos.push(el('p', { class: 'ajuda', text: 'La proposta és a l\'editor com a canvis sense desar. Revisa-la a les finestres; si t\'agrada, clica «💾 Desa els canvis» (es desa com a versió «' + E.nomVersio + '»). Si no, «Descarta la proposta».' + (r && r.limit ? ' Usos d\'avui: ' + r.usos + '/' + r.limit + '.' : '') }));
     obreModal('⚙️ Proposta del motor', cos, [
