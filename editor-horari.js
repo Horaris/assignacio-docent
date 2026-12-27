@@ -1225,8 +1225,42 @@
   function deixaSessio(id, dia, xarxa, k) {
     var s = sessio(id), f = (graelles()[xarxa] || [])[k];
     if (!s || !f) return;
-    if (esFix(s) && teHora(s)) { A.toast('🔒 Aquesta sessió està fixada: desfixa-la per moure-la.', 'error'); return; }
-    aplicaSessio(id, { Dia: dia, Inici: hora(f.ini), Final: hora(f.fi) }, 'Posar ' + (s.Codi || 'la sessió') + ' a ' + dia + ' ' + hora(f.ini));
+    if (esFix(s) && teHora(s) && s.Tipus !== 'Reunió') { A.toast('🔒 Aquesta sessió està fixada: desfixa-la per moure-la.', 'error'); return; }
+    // Una sessió que ja tenia hora conserva la seva durada (una reunió de 2 h 45 min continua sent-ho)
+    var dur = teHora(s) ? minuts(s.Final) - minuts(s.Inici) : f.fi - f.ini;
+    var nou = { Dia: dia, Inici: hora(f.ini), Final: hora(f.ini + dur) };
+    if (s.Dia === nou.Dia && minuts(s.Inici) === f.ini) { E.selS = null; repinta(); return; }
+    if (s.Tipus === 'Reunió') {
+      // Reunió amb més persones: la mateixa reunió (codi, dia i hora) la tenen altres docents
+      var altres = files('Altres sessions').map(efS).filter(function (x) {
+        return x.ID !== s.ID && x.Actiu !== false && !(E.ses[x.ID] || {}).esborra && String(x.Codi) === String(s.Codi)
+          && x.Dia === s.Dia && minuts(x.Inici) === minuts(s.Inici) && minuts(x.Final) === minuts(s.Final);
+      });
+      if (altres.length) {
+        var noMeves = altres.filter(function (x) { return !sessioMeva(x); });
+        var noms = altres.map(function (x) { return x.Docent || x.Grup; }).filter(Boolean).sort();
+        var mouTots = function (tots) {
+          var d = instantania(); d.desc = 'Moure la reunió ' + s.Codi + ' a ' + dia + ' ' + nou.Inici; E.desfer.push(d);
+          [s].concat(tots ? altres.filter(sessioMeva) : []).forEach(function (x) {
+            var o = sessioOriginal(x.ID), c = Object.assign({}, E.ses[x.ID] || {}, nou);
+            ['Dia', 'Inici', 'Final'].forEach(function (k) { if (o && String(o[k] == null ? '' : o[k]) === String(c[k])) delete c[k]; });
+            if (Object.keys(c).length) E.ses[x.ID] = c; else delete E.ses[x.ID];
+          });
+          E.selS = null; E.sel = null; repinta();
+        };
+        obreModal('🔒 Moure la reunió ' + (s.Codi || ''), [
+          el('p', { text: 'Aquesta reunió (' + s.Dia + ' ' + s.Inici + '–' + s.Final + ') la tenen ' + (altres.length + 1) + ' persones: ' + [s.Docent || s.Grup].concat(noms).join(', ') + '.' }),
+          el('p', { text: 'Si la mous a ' + dia + ' ' + nou.Inici + '–' + nou.Final + ', també es mou per a totes les altres persones.' }),
+          noMeves.length ? el('p', { class: 'avis avis-alerta', text: noMeves.length + ' d\'aquestes persones no són del teu departament i no les pots moure: ' + noMeves.map(function (x) { return x.Docent || x.Grup; }).join(', ') + '. Parla-ho amb direcció.' }) : null
+        ].filter(Boolean), [
+          opcio('Mou tota la reunió', 'Per a les ' + (altres.length - noMeves.length + 1) + ' persones', 'bona', function () { mouTots(true); }),
+          opcio('Només per a ' + (s.Docent || s.Grup), 'Les altres persones la mantenen on és', '', function () { mouTots(false); }),
+          opcio('Cancel·la', '', 'neutra', function () { })
+        ]);
+        return;
+      }
+    }
+    aplicaSessio(id, nou, 'Posar ' + (s.Codi || 'la sessió') + ' a ' + dia + ' ' + nou.Inici);
     E.selS = null; E.sel = null; repinta();
   }
   function iniciaArrossegamentSessio(id, ev) {
@@ -1300,9 +1334,10 @@
     if (s.Espai) d.appendChild(el('span', { class: 'ed-fixa-aula', text: '🚪 ' + String(s.Espai).split(/[;,]/).map(function (x) { return x.trim(); }).filter(Boolean).join(' · ') }));
     var fixS = esFix(s);
     if (fixS) d.classList.add('fix');
-    if (!c.esborra && sessioMeva(s) && sesFixable(s)) d.appendChild(candau(fixS, true, function () { aplicaSessio(s.ID, { Fix: !fixS }, (fixS ? 'Desfixar ' : 'Fixar ') + (s.Codi || 'la sessió')); repinta(); }));
+    if (s.Tipus === 'Reunió') d.appendChild(candau(true, false));      // el motor no les mou mai; a mà, sí (amb avís)
+    else if (!c.esborra && sessioMeva(s) && sesFixable(s)) d.appendChild(candau(fixS, true, function () { aplicaSessio(s.ID, { Fix: !fixS }, (fixS ? 'Desfixar ' : 'Fixar ') + (s.Codi || 'la sessió')); repinta(); }));
     // Es pot moure com un bloc: arrossegant-la, o clicant-la i després clicant una franja (si és teva i no està fixada)
-    var movible = !c.esborra && sessioMeva(s) && !fixS && s.Tipus !== 'Reunió';
+    var movible = !c.esborra && sessioMeva(s) && (!fixS || s.Tipus === 'Reunió');
     function tria(ev) { ev.stopPropagation(); var t = E.selS !== s.ID; E.selS = t ? s.ID : null; E.selSSafata = t && movible; E.sel = null; repinta(); }
     if (movible) {
       d.setAttribute('draggable', 'true');
