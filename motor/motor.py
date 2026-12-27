@@ -23,7 +23,8 @@ FRANGES = {
 # poden fer al matí les hores que sobren (molt penalitzat, perquè només ho faci amb el mínim imprescindible)
 FRANGES['MatíTarda'] = FRANGES['Matí'] + FRANGES['Tarda']
 PATI_DESPRES = {'Matí': (2,), 'Tarda': (2,), 'TardaH': (1,), 'MatíTarda': (2, 5, 8)}   # índexs després dels quals hi ha pati (o el migdia)
-SALT_MIGDIA = {'MatíTarda': 5}                         # cap bloc no pot passar del matí a la tarda
+SALT_MIGDIA = {'MatíTarda': 5}
+DINAR = [(750, 810), (810, 870), (900, 955)]            # franges dins de 12:30–15:55 (D7: hora per dinar)                         # cap bloc no pot passar del matí a la tarda
 PES_ALTRE_TORN = 400                                   # cada hora fora del torn del grup
 GRUPS_TARDA_H = ('PFIH',)                              # grups amb les franges de tarda del PFI d'hoteleria
 ESO_PATI = 20                                          # pes: bloc de 2 h d'ESO/BAT partit pel pati
@@ -56,7 +57,7 @@ QUIMICA = ('CMOL', 'CSPF', 'CSAC')                # G3 obligatòria
 IPO = ('1709', '1710')
 CAPACITAT = {'B200': (2, True), 'A100': (2, False)}   # espai: (grups alhora, mai dos de 1r) · A100 = gimnàs (27/12/2026)
 PESOS = dict(matitarda=60, forat_docent=12, teoria_pati=4, practica_pati=40, hora_tardana=1,
-             millor_no=20, si=5, canvi=8, jornada_dies=50, materia_seguida=4, guardia_pic=15, guardia_dia=6, sessio_safata=500, guardia_exces=25)
+             millor_no=20, si=5, canvi=8, jornada_dies=300, materia_seguida=4, guardia_pic=15, guardia_dia=6, sessio_safata=500, guardia_exces=25)
 # Sessions sense hora que el motor NO col·loca (van amb franges d'ESO/BAT o de pati): es deixen a la safata
 SES_NO_MOTOR = ('G-ESO', 'GF-ESO', 'G-LEC', 'G-P', 'PL-')
 
@@ -779,6 +780,24 @@ def resol_model_un(dades):
                     z = md.NewBoolVar('')
                     md.Add(z >= am + at - 1)
                     obj.append(P.pesos['matitarda'] * z)
+            # D7 (O): hora per dinar. Si el docent té alguna activitat abans de les 12:30 o després de les 15:55,
+            # entre les 12:30 i les 15:55 li ha de quedar almenys una hora lliure: no pot tenir ocupades alhora
+            # 12:30–13:30, 13:30–14:30 i 15:00–15:55 (entre 14:30 i 15:00 només hi ha mitja hora)
+            dinar = []
+            for (a0, z0) in DINAR:
+                vs = [v for (dd, tn, t), v in o.items() if dd == d and FRANGES[tn][t] == (a0, z0)]
+                dinar.append(1 if P.doc_fix(p, d, a0, z0) else (sum(vs) if vs else 0))
+            if not all(isinstance(x, int) for x in dinar) and sum(1 for x in dinar if not (isinstance(x, int) and x == 0)) == 3:
+                fora_fix = any(dd == d and (i < 750 or fi > 955) for (dd, i, fi, tp) in P.ocup_doc[p])
+                fora = [v for (dd, tn, t), v in o.items() if dd == d and (FRANGES[tn][t][0] < 750 or FRANGES[tn][t][1] > 955)]
+                fixos_dinar = sum(1 for x in dinar if isinstance(x, int) and x == 1)
+                if fixos_dinar < 3:                      # si ja està tot ocupat per coses fixes, no s'hi pot fer res
+                    if fora_fix:
+                        md.Add(sum(dinar) <= 2)
+                    elif fora:
+                        act = md.NewBoolVar('')
+                        md.AddMaxEquality(act, fora)
+                        md.Add(sum(dinar) <= 3 - act)
             # D6: forats dins de cada torn (compten com a ocupades les guàrdies, dedicacions, reunions…)
             for tn, f in FRANGES.items():
                 if not any((d, tn, t) in o for t in range(len(f))):
@@ -1076,6 +1095,12 @@ def avalua(P, pos):
                 sum(FRANGES[tn][t][1] - FRANGES[tn][t][0] for tn, t in meus)
             if minuts > 480:
                 mal('Més de 8 h de classe al dia', '%s %s' % (p, DIES[d]))
+            # D7: hora per dinar (compten també les sessions i reunions fixes)
+            ocup = lambda a0, z0: any(FRANGES[tn][t] == (a0, z0) for tn, t in meus) or P.doc_fix(p, d, a0, z0)
+            if all(ocup(a0, z0) for (a0, z0) in DINAR) and (any(FRANGES[tn][t][0] < 750 or FRANGES[tn][t][1] > 955 for tn, t in meus)
+                                                         or any(dd == d and (i < 750 or fi > 955) for (dd, i, fi, tp) in P.ocup_doc[p])):
+                if not all(P.doc_fix(p, d, a0, z0) for (a0, z0) in DINAR):
+                    mal('Sense una hora per dinar (12:30–15:55)', '%s %s' % (p, DIES[d]))
             if DIES[d] != 'Dimarts':
                 m_ = P.classe_mati(p, d) or any(FRANGES[tn][t][0] < 900 for tn, t in meus)
                 t_ = P.classe_tarda(p, d) or any(FRANGES[tn][t][0] >= 900 for tn, t in meus)
