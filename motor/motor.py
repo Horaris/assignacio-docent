@@ -78,6 +78,7 @@ class Problema:
         self.ocup_doc = collections.defaultdict(list)    # docent -> [(dia, ini, fi, tipus)]
         self.ocup_esp = collections.defaultdict(list)    # espai  -> [(dia, ini, fi, grup)]
         self.ocup_grup = collections.defaultdict(list)   # grup   -> [(dia, ini, fi)]
+        self.fix_mod = collections.defaultdict(list)     # grup   -> [(dia, ini, fi, mòdul)] dels blocs fixos
         for b in d.get('blocs', []):
             if not cert(b.get('Actiu', True)):
                 continue
@@ -98,6 +99,7 @@ class Problema:
                     if not encaixa and not fix:
                         self.avisos.append('%s (%s) no encaixa a les franges de %s: es deixa on és' % (b['ID'], g, self.torn[g].lower()))
                     self.fixos_propis.append(b['ID'])
+                    self.fix_mod[g].append((dia, ini, fi, str(b.get('Mòdul', ''))))
                     self._ocupa(dia, ini, fi, g, docs, esps, propi=True)
                     continue
                 if not col and not self.opc.get('ambSafata', True):
@@ -145,13 +147,15 @@ class Problema:
         if propi:
             self.ocup_grup[g].append((dia, ini, fi))
 
-    def sessions_a_colocar(self, docs_motor):
+    def sessions_a_colocar(self, docs_motor, nomes=None, excepte=None):
         """Sessions sense hora (dedicacions, guàrdies d'FP, tutories…) dels docents que entren al càlcul.
         Retorna llista de grups de sessions iguals: dict(ids, docent, codi, tipus, grup, torns)."""
         grups, avisos = collections.OrderedDict(), []
         for s in self.ses_safata:
             p, codi, tipus, g = str(s.get('Docent') or ''), str(s.get('Codi') or ''), str(s.get('Tipus') or ''), str(s.get('Grup') or '')
             if not p or p not in docs_motor or codi.upper().startswith(SES_NO_MOTOR):
+                continue
+            if (nomes and tipus not in nomes) or (excepte and tipus in excepte):
                 continue
             if tipus == 'Tutoria' and g and g not in self.grups:
                 continue                                   # tutoria d'un grup que no entra al càlcul
@@ -165,9 +169,40 @@ class Problema:
                 torns = sorted({self.torn[b['grup']] for b in self.mou if p in b['docents']} | self._torns_fixos(p)) or ['Matí', 'Tarda']
             k = (p, codi, g)
             if k not in grups:
-                grups[k] = dict(ids=[], docent=p, codi=codi, tipus=tipus, grup=g if tipus == 'Tutoria' else '', torns=torns)
+                grups[k] = dict(ids=[], docent=p, codi=codi, tipus=tipus, grup=g if tipus == 'Tutoria' else '', torns=torns,
+                                espais=llista(s.get('Espai')) if tipus == 'Tutoria' and g else [])
             grups[k]['ids'].append(str(s['ID']))
         return list(grups.values())
+
+    def sense_descans(self, p, d, a, z):
+        dema = [x[1] for x in self.ocup_doc[p] if x[0] == d + 1]
+        ahir = [x[2] for x in self.ocup_doc[p] if x[0] == d - 1]
+        return bool((dema and (1440 - z) + min(dema) < 720) or (ahir and (1440 - max(ahir)) + a < 720))
+
+    def trenca_ipo(self, g, d, a, z):
+        if not self.cicle.get(g, '').startswith('CS'):
+            return False
+        for (dd, i, fi, m) in self.fix_mod[g]:
+            if dd != d or m not in IPO:
+                continue
+            altres = [x for x in self.ocup_grup[g] if x[0] == d and not (x[1] >= i and x[2] <= fi)]
+            if (z <= i and any(x[1] >= fi for x in altres)) or (a >= fi and any(x[2] <= i for x in altres)):
+                return True
+        return False
+
+    def cost_dedicacio(self, p, d, tn, a, z):
+        """0 si la franja és un forat de l'horari del docent; si no, com més sobrecàrrega, més cost."""
+        dins = [x for x in self.ocup_doc[p] if x[0] == d and (x[1] >= 900) == (tn == 'Tarda')]
+        altre = [x for x in self.ocup_doc[p] if x[0] == d and (x[1] >= 900) != (tn == 'Tarda')]
+        if dins:
+            ini, fi = min(x[1] for x in dins), max(x[2] for x in dins)
+            if a >= ini and z <= fi:
+                return 0                                   # forat: ideal
+            dist = (ini - z) if z <= ini else (a - fi)
+            return 3 + max(0, dist) // 30                  # allarga el torn: poc cost si és enganxat
+        if altre:
+            return 40                                      # obligaria a venir matí i tarda
+        return 20                                          # dia sense res
 
     def _torns_fixos(self, p):
         return {('Tarda' if i >= 900 else 'Matí') for (_, i, _, tp) in self.ocup_doc[p] if tp in ('classe', 'Tutoria')}
@@ -242,21 +277,45 @@ def resol(dades):
     docs_motor = sorted({p for b in P0.mou for p in b['docents']})
     if not P0.sessions_a_colocar(set(docs_motor)):
         return resol_model(dades)
-    d1 = dict(dades, opcions=dict(opc, ambSessions=False, segons=max(10, segons * 0.6)))
-    r1 = resol_model(d1)
+    PRIMERES = ['Guàrdia', 'Tutoria']
+    # 1a passada: els blocs dels mòduls i les tutories (la tutoria és com un mòdul)
+    r1 = resol_model(dict(dades, opcions=dict(opc, docentsSessions=docs_motor, nomesTipus=['Tutoria'], segons=max(10, segons * 0.6))))
     if not r1.get('posicions'):
         return r1
     blocs2 = []
     for b in dades.get('blocs', []):
         p = r1['posicions'].get(b.get('ID'))
         blocs2.append(dict(b, Dia=p['Dia'], Inici=p['Inici'], Final=p['Final'], Fix=True) if p else b)
-    d2 = dict(dades, blocs=blocs2, opcions=dict(opc, _fase2=True, docentsSessions=docs_motor,
-                                                 segons=max(8, segons - (time.time() - t0))))
-    r2 = resol_model(d2)
-    r1['posicionsSessions'] = r2.get('posicionsSessions', {})
-    r1['sessionsNoColocades'] = r2.get('sessionsNoColocades', [])
-    if r2.get('estat') not in ('OPTIMAL', 'FEASIBLE'):
-        r1['sessionsNoColocades'] = [{'id': '', 'motiu': 'No s\'han pogut col·locar les sessions de la safata (%s)' % r2.get('estat')}]
+    r1.setdefault('posicionsSessions', {}); r1.setdefault('sessionsNoColocades', [])
+    # 2a passada: guàrdies (repartides per tot el dia); 3a: dedicacions als forats (o on facin menys nosa)
+    fases = [(dict(nomesTipus=['Guàrdia']), 0.5, 'les guàrdies'),
+             (dict(excepteTipus=PRIMERES, costLloc=True), 1.0, 'les dedicacions')]
+    for extra, part, nom in fases:
+        ps = r1['posicionsSessions']
+        ses = [dict(s, **ps[str(s.get('ID'))]) if str(s.get('ID')) in ps else s for s in dades.get('sessions', [])]
+        queda = segons - (time.time() - t0)
+        r2 = resol_model(dict(dades, blocs=blocs2, sessions=ses,
+                              opcions=dict(opc, _fase2=True, docentsSessions=docs_motor, segons=max(8, queda * part), **extra)))
+        r1['posicionsSessions'] = dict(ps, **r2.get('posicionsSessions', {}))
+        r1['sessionsNoColocades'] += r2.get('sessionsNoColocades', [])
+        if r2.get('estat') not in ('OPTIMAL', 'FEASIBLE'):
+            r1['sessionsNoColocades'].append({'id': '', 'motiu': 'No s\'han pogut col·locar %s (%s)' % (nom, r2.get('estat'))})
+    # Avaluació final amb totes les sessions col·locades (perquè guàrdies i tutories no comptin com a forats)
+    try:
+        psf = r1['posicionsSessions']
+        sesf = [dict(s, **psf[str(s.get('ID'))]) if str(s.get('ID')) in psf else s for s in dades.get('sessions', [])]
+        Pf = Problema(dict(dades, sessions=sesf))
+        pos = {}
+        for b in Pf.mou:
+            p = r1['posicions'].get(b['id'])
+            if p:
+                ini = mins(p['Inici'])
+                ss = [k for k, (x, _) in enumerate(Pf.fr(b)) if x == ini]
+                if ss:
+                    pos[b['id']] = (DIES.index(p['Dia']), ss[0])
+        r1['nou'] = avalua(Pf, pos)
+    except Exception as e:                               # l'avaluació no ha de fer caure la proposta
+        r1.setdefault('avisos', []).append('No s\'ha pogut avaluar la proposta final: %s' % e)
     r1['temps'] = round(time.time() - t0, 1)
     return r1
 
@@ -292,7 +351,10 @@ def resol_model(dades):
     obj = []
     # ---- Sessions de la safata (dedicacions, guàrdies d'FP, tutories): 1 franja cadascuna
     docs_motor = set(P.opc.get('docentsSessions') or []) or {p for b in mou for p in b['docents']}
-    SG = P.sessions_a_colocar(docs_motor) if P.opc.get('ambSessions', True) else []
+    SG = (P.sessions_a_colocar(docs_motor, P.opc.get('nomesTipus'), P.opc.get('excepteTipus'))
+          if P.opc.get('ambSessions', True) else [])
+    # Fase de dedicacions: on fan menys nosa (forats de l'horari del docent → allargar el torn → dia nou → matí i tarda)
+    cost_lloc = P.opc.get('costLloc')
     y = {}                                            # (núm. grup de sessions, d, torn, t) -> bool
     ses_no = []
     for gi, sg in enumerate(SG):
@@ -306,8 +368,16 @@ def resol_model(dades):
                         continue
                     if any(dd == d and niv == 'No' and val and solapa(a, z, i, fi) for (dd, i, fi, niv, val) in P.des[sg['docent']]):
                         continue
+                    if P.sense_descans(sg['docent'], d, a, z):
+                        continue                          # D3: 12 h de descans (compten totes les activitats)
+                    if sg['grup'] and P.trenca_ipo(sg['grup'], d, a, z):
+                        continue                          # G4: l'IPO no pot quedar entremig
                     y[gi, d, tn, t] = md.NewBoolVar('')
                     vs.append(y[gi, d, tn, t])
+                    if cost_lloc:
+                        c = P.cost_dedicacio(sg['docent'], d, tn, a, z)
+                        if c:
+                            obj.append(c * y[gi, d, tn, t])
         n = len(sg['ids'])
         if not vs:
             continue
@@ -361,9 +431,13 @@ def resol_model(dades):
                 obj.append(P.pesos['hora_tardana'] * t * ov)
             for t1, t2, t3 in itertools.combinations(range(len(f)), 3):
                 md.Add(o[t1] + o[t3] - o[t2] <= 1)
-            if P.segon_cicle(g) and not P.opc.get('_fase2'):
+            if P.segon_cicle(g):
+                fixnp = sum(1 for (a, z) in f if any(x[0] == d and solapa(x[1], x[2], a, z) and (P.cicle[g], x[3]) not in P.projectes
+                                                     for x in P.fix_mod[g])) + \
+                    sum(1 for (a, z) in f if P.grup_fix(g, d, a, z) and not any(x[0] == d and solapa(x[1], x[2], a, z) for x in P.fix_mod[g]))
                 md.Add(sum(v for b in bg if not P.es_projecte(b) for t in range(len(f)) for v in occ(b, d, t))
-                       + sum(1 for (a, z) in f if P.grup_fix(g, d, a, z)) <= 4)
+                       + sum(v for t in range(len(f)) for v in ocs(g=g, d=d, tn=P.torn[g], t=t))
+                       + fixnp <= max(4, fixnp))
             if P.cicle[g].startswith('CS'):
                 for b in bg:
                     if b['modul'] not in IPO:
@@ -379,12 +453,15 @@ def resol_model(dades):
     totes = sorted({(tn, t) for tn in FRANGES for t in range(len(FRANGES[tn]))}, key=lambda k: FRANGES[k[0]][k[1]][0])
     for p in docs:
         bp = [b for b in mou if p in b['docents']]
-        o = {}
+        o, ob = {}, {}
         for d in range(5):
             for tn, t in totes:
-                terms = [v for b in bp if P.torn[b['grup']] == tn for v in occ(b, d, t)] + ocs(p=p, d=d, tn=tn, t=t)
+                tb = [v for b in bp if P.torn[b['grup']] == tn for v in occ(b, d, t)]
+                terms = tb + ocs(p=p, d=d, tn=tn, t=t)
                 if not terms:
                     continue
+                if tb:
+                    ob[d, tn, t] = tb
                 # una cosa alhora (també entre franges de matí i de tarda que es toquen)
                 md.Add(sum(terms) <= 1)
                 ov = md.NewBoolVar('')
@@ -393,7 +470,8 @@ def resol_model(dades):
         for d in range(5):
             # D4
             fixmin = sum(fi - i for (dd, i, fi, tp) in P.ocup_doc[p] if dd == d and tp == 'classe')
-            durs = [(FRANGES[tn][t][1] - FRANGES[tn][t][0]) * v for (dd, tn, t), v in o.items() if dd == d]
+            # D4 compta només classes (blocs), no guàrdies ni dedicacions
+            durs = [(FRANGES[tn][t][1] - FRANGES[tn][t][0]) * v for (dd, tn, t), tb in ob.items() if dd == d for v in tb]
             if durs:
                 md.Add(fixmin + sum(durs) <= 480)
             # D3 entre blocs que es mouen (els fixos ja s'han tingut en compte en les opcions)
@@ -454,13 +532,15 @@ def resol_model(dades):
                     elif niv == 'Sí':
                         obj.append(-P.pesos['si'] * v)
     # ---- Espais: un grup per espai (B200: dos, mai dos de 1r)
-    for e in sorted({e for b in mou for e in b['espais']}):
+    for e in sorted({e for b in mou for e in b['espais']} | {e for sg in SG for e in sg['espais']}):
         be = [b for b in mou if e in b['espais']]
+        tut = [gi for gi, sg in enumerate(SG) if e in sg['espais']]
         cap, no11 = CAPACITAT.get(e, (1, False))
         for d in range(5):
             for tn, f in FRANGES.items():
                 for t, (a, z) in enumerate(f):
-                    terms = [v for b in be if P.torn[b['grup']] == tn for v in occ(b, d, t)]
+                    terms = [v for b in be if P.torn[b['grup']] == tn for v in occ(b, d, t)] + \
+                        [y[gi, d, tn, t] for gi in tut if (gi, d, tn, t) in y]
                     if not terms:
                         continue
                     fx = P.esp_fix(e, d, a, z)
