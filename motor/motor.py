@@ -103,15 +103,15 @@ class Problema:
         self.torn_orig, self.desborda = dict(self.torn), {}
         hores = collections.Counter()
         for b in d.get('blocs', []):
-            if cert(b.get('Actiu', True)) and str(b.get('Grup', '')) in self.torn:
+            if cert(b.get('Actiu', True)) and str(b.get('Grup', '')) in self.torn and not cert(b.get('Fix')):
                 try:
                     hores[str(b['Grup'])] += max(1, int(round(float(str(b.get('Durada') or 1).replace(',', '.')))))
                 except ValueError:
                     pass
         for g in self.grups:
             tn = self.torn[g]
-            if tn not in ('Matí', 'Tarda'):
-                continue
+            if tn not in ('Matí', 'Tarda') or es_eso_bat(g, (info.get(g) or {}).get('Cicle', '')):
+                continue                                  # ESO/BAT: les hores es compten amb els paquets d'optatives
             cabuda = sum(1 for d_ in range(5) for (a, z) in FRANGES[tn] if not (DIES[d_] == REUNIONS[0] and solapa(a, z, REUNIONS[1], REUNIONS[2])))
             if hores[g] > cabuda:
                 self.desborda[g] = hores[g] - cabuda
@@ -442,8 +442,26 @@ def resol_model(dades):
     r = resol_model_un(dict(dades, opcions=dict(opc, _provaExacte=True, segons=max(5, segons * 0.5))))
     if r.get('estat') in ('OPTIMAL', 'FEASIBLE'):
         return r
+    impossible = r.get('estat') == 'INFEASIBLE'           # demostrat: no hi ha cap horari amb tots els blocs
     queda = max(5, segons - (time.time() - t0))
-    return resol_model_un(dict(dades, opcions=dict(opc, _flexible=True, segons=queda)))
+    r2 = resol_model_un(dict(dades, opcions=dict(opc, _flexible=True, segons=queda)))
+    # Motiu de cada bloc que no s'ha col·locat: un excés concret, una combinació impossible o falta de temps
+    P = Problema(dades)
+    diag = diagnostic(P, P.mou)
+    quin = {b['id']: '%s · %s: ' % (b['grup'], b['modul']) for b in P.mou}
+    for x in r2.get('noColocats', []):
+        if x['motiu'].startswith('no hi cap amb les regles obligatòries'):
+            if x['id'] in diag:
+                x['motiu'] = quin.get(x['id'], '') + diag[x['id']]
+                x['tipus'] = 'excés'
+            elif impossible:
+                x['motiu'] = quin.get(x['id'], '') + 'no hi ha lloc: les regles obligatòries no es poden complir totes alhora'
+                x['tipus'] = 'impossible'
+            else:
+                x['motiu'] = quin.get(x['id'], '') + 'no hi ha hagut prou temps per trobar-li lloc (prova amb més temps o per parts)'
+                x['tipus'] = 'temps'
+    r2['provaCompleta'] = r.get('estat')
+    return r2
 
 
 def resol_model_un(dades):
@@ -896,6 +914,57 @@ def resol_model_un(dades):
     res['blocsASafata'] = [b['id'] for b in mou if b['id'] not in pos and b['ara']]
     res['canvis'] = sum(1 for b in P.mou if b['id'] in pos and b['ara'] != (pos[b['id']]['_d'], pos[b['id']]['_s']))
     return res
+
+
+def diagnostic(P, mou):
+    """Per què un bloc pot no tenir lloc: grups, docents o aules que demanen més hores que franges.
+    Els blocs d'un mateix paquet d'ESO/BAT compten com una sola estona. Retorna { id del bloc: motiu }."""
+    out = {}
+    lliures = lambda tn: sum(1 for d in range(5) for (a, z) in FRANGES[tn] if not P.es_reunio(d, a, z))
+    torn_real = lambda g: P.torn_orig.get(g, P.torn[g]) if P.torn[g] == 'MatíTarda' else P.torn[g]
+    mig = lambda g: 'Tarda' if torn_real(g) in ('Tarda', 'TardaH') else 'Matí'
+
+    def hores(bl):
+        """Hores d'un conjunt de blocs, comptant cada paquet una vegada (la seva durada total)."""
+        tot, paq = 0, {}
+        for b in bl:
+            if b['paquet'] and P.esb.get(b['grup']):
+                k = (P.cicle[b['grup']], b['paquet'])
+                paq[k] = max(paq.get(k, 0), b['poff'] + b['L'])
+            else:
+                tot += b['L']
+        return tot + sum(paq.values())
+    # Grups (els grups-classe d'ESO/BAT, amb tots els paquets i optatives del curs)
+    for g in P.grups:
+        if P.materia.get(g) or P.torn[g] == 'MatíTarda':
+            continue
+        if P.esb.get(g):
+            bl = [b for b in P.mou if P.esb.get(b['grup']) and P.cicle[b['grup']] == P.cicle[g] and (b['grup'] == g or b['paquet'] or P.materia[b['grup']])]
+        else:
+            bl = [b for b in P.mou if b['grup'] == g]
+        fix = sum(1 for d in range(5) for (a, z) in FRANGES[P.torn[g]] if P.grup_fix(g, d, a, z))
+        h, cab = hores(bl) + fix, lliures(P.torn[g])
+        if h > cab:
+            for b in bl:
+                if b['grup'] == g:
+                    out.setdefault(b['id'], 'el grup %s té %d h i només hi caben %d' % (g, h, cab))
+    # Docents i aules, per torn: hores de classe que es mouen + franges ja ocupades vs. franges (× capacitat)
+    per = collections.defaultdict(list)
+    for b in P.mou:
+        for p in b['docents']:
+            per['docent', p, mig(b['grup'])].append(b)
+        for e in b['espais']:
+            per['aula', e, mig(b['grup'])].append(b)
+    for (tipus, qui, tn), bl in per.items():
+        cap = CAPACITAT.get(qui, (1, False))[0] if tipus == 'aula' else 1
+        ocup = P.ocup_doc[qui] if tipus == 'docent' else P.ocup_esp[qui]
+        fix = sum(1 for d in range(5) for (a, z) in FRANGES[tn] if not P.es_reunio(d, a, z) and any(x[0] == d and solapa(a, z, x[1], x[2]) for x in ocup))
+        h, cab = hores(bl), lliures(tn) * cap
+        if h + fix * (1 if tipus == 'docent' else 1) > cab:
+            nom = ('el docent ' if tipus == 'docent' else "l'aula ") + qui
+            for b in bl:
+                out.setdefault(b['id'], '%s (%s) té %d h de classe%s i només hi caben %d' % (nom, tn.lower(), h, ' i %d franges ja ocupades' % fix if fix else '', cab))
+    return out
 
 
 def compta_forats(o, tn):

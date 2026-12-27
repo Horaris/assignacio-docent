@@ -527,23 +527,37 @@ function hhmm_(v) {
 }
 
 /**
- * Paquets d'optatives d'ESO/Batxillerat a partir d'un horari: els blocs d'un mateix curs que coincideixen exactament
- * (mateix dia, inici i final) en una franja on hi ha almenys un grup de matèria (optativa) formen un paquet.
- * Nom: «4ESO Dj 11:05» (curs, dia i hora d'origen). Retorna { idBloc: nom }.
+ * Paquets d'optatives d'ESO/Batxillerat a partir d'un horari: dins de cada curs i dia, els blocs que se solapen formen
+ * una estona; si hi ha almenys un grup de matèria (optativa), és un paquet. Nom: «4ESO Dj 10:10» (curs, dia i hora
+ * d'inici a l'horari d'origen); un bloc que començava N sessions més tard porta « +N». Retorna { idBloc: nom }.
  */
 function paquetsOptatives_(blocs) {
   var DC = { Dilluns: 'Dl', Dimarts: 'Dt', Dimecres: 'Dc', Dijous: 'Dj', Divendres: 'Dv' };
+  var SES = ['08:00', '08:55', '10:10', '11:05', '12:50', '13:45', '15:00', '15:55', '16:50', '18:15', '19:10', '20:05'];   // sessions d'ESO/BAT (origen)
+  var mins = function (h) { h = hhmm_(h); return h ? +h.slice(0, 2) * 60 + +h.slice(3) : null; };
   var materia = function (g) { g = String(g); return /^\d(ESO|BAT)/i.test(g) && !/^\dESO-[A-Z]$/i.test(g) && !/^\dBAT-[A-Z]{2}$/i.test(g); };
-  var fin = {}, out = {};
+  var per = {}, out = {};
   blocs.forEach(function (b) {
-    if (b.Actiu === false || !/^\d(ESO|BAT)/i.test(String(b.Grup)) || !DC[b.Dia]) return;
-    var k = String(b.Grup).match(/^\d(ESO|BAT)/i)[0].toUpperCase() + '|' + b.Dia + '|' + hhmm_(b.Inici) + '|' + hhmm_(b.Final);
-    (fin[k] = fin[k] || []).push(b);
+    if (b.Actiu === false || !/^\d(ESO|BAT)/i.test(String(b.Grup)) || !DC[b.Dia] || mins(b.Inici) == null || mins(b.Final) == null) return;
+    var k = String(b.Grup).match(/^\d(ESO|BAT)/i)[0].toUpperCase() + '|' + b.Dia;
+    (per[k] = per[k] || []).push(b);
   });
-  Object.keys(fin).forEach(function (k) {
-    if (!fin[k].some(function (b) { return materia(b.Grup); })) return;
-    var p = k.split('|'), nom = p[0] + ' ' + DC[p[1]] + ' ' + p[2];
-    fin[k].forEach(function (b) { out[String(b.ID)] = nom; });
+  Object.keys(per).forEach(function (k) {
+    var l = per[k].sort(function (a, b) { return mins(a.Inici) - mins(b.Inici); }), comps = [];
+    l.forEach(function (b) {
+      var c = comps[comps.length - 1];
+      if (c && mins(b.Inici) < c.fi) { c.b.push(b); c.fi = Math.max(c.fi, mins(b.Final)); }
+      else comps.push({ b: [b], fi: mins(b.Final) });
+    });
+    comps.forEach(function (c) {
+      if (!c.b.some(function (b) { return materia(b.Grup); })) return;
+      var ini = c.b.map(function (b) { return hhmm_(b.Inici); }).sort()[0], i0 = SES.indexOf(ini);
+      var p = k.split('|'), nom = p[0] + ' ' + DC[p[1]] + ' ' + ini;
+      c.b.forEach(function (b) {
+        var d = i0 >= 0 && SES.indexOf(hhmm_(b.Inici)) >= 0 ? SES.indexOf(hhmm_(b.Inici)) - i0 : 0;
+        out[String(b.ID)] = nom + (d > 0 ? ' +' + d : '');
+      });
+    });
   });
   return out;
 }

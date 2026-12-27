@@ -158,6 +158,10 @@
     E.desfer.length = copia;                         // una sola passa per desfer
   }
 
+  function compacta() {
+    try { var v = localStorage.getItem('gho_editor_compacta'); if (v != null) return v === '1'; } catch (e) { /* res */ }
+    return E.compactaMem !== false;                       // per defecte, compacta
+  }
   /* ================= Graelles horàries ================= */
   var CACHE_G = null;
   function graelles() {
@@ -559,6 +563,12 @@
       prepSessions(),
       boto('⚙️ Genera horari', 'boto-petit', function () { dialegMotor(D.grups); }, 'Calcula amb el motor una proposta d\'horari per als grups del departament (es carrega com a esborrany: la revises i la desas o la descartes)'),
       boto('🂠 Profes en ventall', 'boto-secundari boto-petit', function () { obreMolts(qD, 'ventall'); }, 'Obre el professorat (o col·loca el que ja és obert) un sobre l\'altre, en ventall: cada finestra un 25 % a la dreta i un 5 % avall'),
+      boto(compacta() ? '⇕ Vista completa' : '⇕ Compacta', 'boto-secundari boto-petit' + (compacta() ? ' actiu' : ''), function () {
+        var nova = !compacta();
+        try { localStorage.setItem('gho_editor_compacta', nova ? '1' : '0'); } catch (e) { E.compactaMem = nova; }
+        (E.fin || []).forEach(function (f) { if (!f.min) f.auto = true; });   // les finestres s'ajusten a la nova mida
+        desaFinestres(); repinta();
+      }, compacta() ? 'Torna a veure tot el dia (el professorat, de 8:00 a 21:00)' : 'Mostra només les hores on hi ha alguna classe o sessió (les finestres ocupen menys)'),
       boto('▦ Ordena', 'boto-secundari boto-petit', function () { ordenaFinestres(); }, 'Col·loca les finestres: a dalt els grups de matí, a sota els de tarda (dels més joves als més grans, 1r abans que 2n) i després el professorat')
     ]);
     return el('div', { class: 'ed-pastilles' }, [
@@ -689,10 +699,17 @@
     if (f.tipus === 'Grup' && grupInfo(f.element).Torn) { if (/tarda/i.test(grupInfo(f.element).Torn)) tarda = true; else mati = true; }
     meus.forEach(function (b) { var i = minuts(b.Inici); if (i == null) return; if (i >= 15 * 60) tarda = true; else mati = true; });
     files('Altres sessions').map(efS).forEach(function (s) { var i = minuts(s.Inici); if (i == null || !sessioDe(s, sel)) return; if (i >= 15 * 60) tarda = true; else mati = true; });
-    if (f.tipus === 'Docent') mati = tarda = true;            // el professorat: sempre de 8:00 a 21:00
+    // Vista compacta: només de la primera a l'última hora ocupada (i només els torns on hi ha alguna cosa)
+    var rang = null;
+    if (compacta()) {
+      var ini = Infinity, fi = -Infinity;
+      ambHora.forEach(function (b) { ini = Math.min(ini, minuts(b.Inici)); fi = Math.max(fi, minuts(b.Final)); });
+      files('Altres sessions').map(efS).forEach(function (s) { var i = minuts(s.Inici), z = minuts(s.Final); if (i == null || z == null || !sessioDe(s, sel) || (E.ses[s.ID] || {}).esborra) return; ini = Math.min(ini, i); fi = Math.max(fi, z); });
+      if (ini < fi) rang = { min: ini, max: fi };
+    } else if (f.tipus === 'Docent') mati = tarda = true;     // el professorat: sempre de 8:00 a 21:00
     var xs = (mati || !tarda ? M : []).concat(tarda || !mati ? ['tarda'] : []);
     var pxAbans = PX; PX = PX_FIN; E.pintantFin = clauQ(q);
-    var gr = graella(sel, ambHora, M, xs), sf = safataNode(safata, sel, true);
+    var gr = graella(sel, ambHora, M, xs, rang), sf = safataNode(safata, sel, true);
     PX = pxAbans; E.pintantFin = null;
     var cosF = el('div', { class: 'ed-fin-cos ed-mini' }, [gr, sf]);
     cosF.style.zoom = f.zoom || 1;
@@ -938,13 +955,14 @@
     return barra;
   }
 
-  function graella(sel, ambHora, M, nomesXarxes) {
+  function graella(sel, ambHora, M, nomesXarxes, rang) {
     var G = graelles(), xarxes = nomesXarxes || M.concat(['tarda']);
     if (sel && sel.tipus === 'edita-grup' && tardaH(sel.grup)) G = Object.assign({}, G, { tarda: G.tardaH });
     var min = Infinity, max = -Infinity;
     xarxes.forEach(function (x) { G[x].forEach(function (f) { min = Math.min(min, f.ini); max = Math.max(max, f.fi); }); });
     ambHora.forEach(function (b) { min = Math.min(min, minuts(b.Inici)); max = Math.max(max, minuts(b.Final)); });
     min = Math.floor(min / 60) * 60; max = Math.ceil(max / 60) * 60;
+    if (rang && rang.max > rang.min) { min = Math.max(min, Math.floor(rang.min / 60) * 60); max = Math.min(max, Math.ceil(rang.max / 60) * 60); }
     var alt = (max - min) * PX, partit = M.length > 1;
     function horitzontal(x) { return x === 'tarda' || !partit ? [0, 100] : x === 'fp' ? [0, 50] : [50, 50]; }
 
@@ -969,6 +987,7 @@
       xarxes.forEach(function (x) {
         var h = horitzontal(x);
         G[x].forEach(function (f, k) {
+          if (f.ini < min || f.fi > max) return;                // vista compacta: franges fora de l'estona ocupada
           var c = el('div', { class: 'ed-cel', 'data-dia': dia, 'data-xarxa': x, 'data-k': String(k), title: dia + ' ' + hora(f.ini) + '–' + hora(f.fi) });
           // Mateixa geometria que els blocs (caixaBloc): el marc de color queda just al voltant del bloc
           c.style.top = (f.ini - min) * PX + 1 + 'px'; c.style.height = (f.fi - f.ini) * PX - 3 + 'px';
@@ -1830,6 +1849,25 @@
       carregaProposta(r.resultat || {}, grups, r);
     }).catch(function (e) { clearInterval(rellotge); A.carregant(false); if (!A.errorSessio(e)) A.toast(e.message, 'error'); });
   }
+  /** Blocs que el motor ha deixat a la safata, agrupats pel motiu (excés de dades, impossible o falta de temps). */
+  function llistaNoColocats(l) {
+    var grups = {}, ordre = [];
+    l.forEach(function (x) {
+      var m = String(x.motiu || ''), clau = m.replace(/^[^:]*·[^:]*:\s*/, '');      // «2BAT-CT · ECOBAT: motiu» → motiu
+      if (!grups[clau]) { grups[clau] = { tipus: x.tipus || '', ids: [] }; ordre.push(clau); }
+      grups[clau].ids.push(x.id + (m !== clau ? ' (' + m.split(':')[0] + ')' : ''));
+    });
+    var titol = { 'excés': '📊 Hi ha més hores que lloc', impossible: '⛔ Les regles no es poden complir totes', temps: '⏱ No hi ha hagut prou temps' };
+    var ord = { 'excés': 0, impossible: 1, temps: 2, '': 3 };
+    var o = function (k) { var t = grups[k].tipus; return t in ord ? ord[t] : 3; };
+    ordre.sort(function (a, b) { return o(a) - o(b); });
+    return el('div', { class: 'avis avis-alerta ed-nocol' }, [el('strong', { text: l.length + (l.length === 1 ? ' bloc s\'ha quedat' : ' blocs s\'han quedat') + ' a la safata:' })].concat(ordre.map(function (k) {
+      var g = grups[k];
+      return el('details', {}, [el('summary', { text: (titol[g.tipus] ? titol[g.tipus] + ' — ' : '') + k + ' (' + g.ids.length + ')' }),
+        el('p', { class: 'suau', text: g.ids.join(', ') })]);
+    })).concat([el('p', { class: 'ajuda', text: 'Clica cada línia per veure els blocs. «Més hores que lloc» s\'ha de corregir a les dades (un grup, docent o aula amb més hores que franges); «prou temps» se sol resoldre calculant per parts o amb més temps.' })]));
+  }
+
   function carregaProposta(res, grups, r) {
     var pos = res.posicions || {}, ids = Object.keys(pos), posS = res.posicionsSessions || {};
     if (!ids.length && !Object.keys(posS).length) {
@@ -1870,7 +1908,7 @@
       el('p', {}, [el('strong', { text: n + (n === 1 ? ' bloc canvia' : ' blocs canvien') + ' de lloc' + (nS ? ' · ' + nS + ' sessions col·locades o mogudes' : '') + (nSaf ? ' · ' + nSaf + ' blocs o sessions tornen a la safata' : '') }), ' · ' + (res.optim ? 'solució òptima' : 'bona solució') + ' en ' + (res.temps || '?') + ' s']),
       el('p', { text: 'Regles obligatòries incomplertes: ara ' + suma(res.ara) + ' → amb la proposta ' + suma(res.nou) })
     ];
-    if ((res.noColocats || []).length) cos.push(el('p', { class: 'avis avis-alerta', text: 'No s\'han pogut col·locar: ' + res.noColocats.map(function (x) { return x.id + ' (' + x.motiu + ')'; }).join('; ') }));
+    if ((res.noColocats || []).length) cos.push(llistaNoColocats(res.noColocats));
     if ((res.sessionsNoColocades || []).length) cos.push(el('p', { class: 'avis avis-alerta', text: 'Sessions que es queden a la safata: ' + res.sessionsNoColocades.slice(0, 8).map(function (x) { return x.motiu; }).join('; ') + (res.sessionsNoColocades.length > 8 ? '…' : '') }));
     if ((res.avisos || []).length) cos.push(el('p', { class: 'ajuda', text: 'Avisos: ' + res.avisos.slice(0, 6).join(' · ') }));
     cos.push(el('p', { class: 'ajuda', text: 'La proposta és a l\'editor com a canvis sense desar. Revisa-la a les finestres; si t\'agrada, clica «💾 Desa els canvis» (es desa com a versió «' + E.nomVersio + '»). Si no, «Descarta la proposta».' + (r && r.limit ? ' Usos d\'avui: ' + r.usos + '/' + r.limit + '.' : '') }));
