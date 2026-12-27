@@ -1702,6 +1702,7 @@
         espais: tria('Espais', ['ID', 'Tipus', 'També és']),
         moduls: tria('Mòduls', ['Cicle', 'Mòdul', 'Nom']),
         grupsInfo: tria('Grups', ['ID', 'Torn', 'Cicle', 'Per reptes']),
+        professorat: tria('Professorat', ['Acrònim', 'Jornada']),          // només la jornada (regla de dies al centre)
         disponibilitat: tria('Disponibilitat', ['Tipus', 'Element', 'Dia', 'Inici', 'Final', 'Nivell', 'Validació']),
         opcions: { segons: segons, canviMinim: canviMinim, ambSafata: true }
       };

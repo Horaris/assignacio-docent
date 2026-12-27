@@ -14,7 +14,7 @@ from flask import Flask, jsonify, request
 
 import motor
 
-VERSIO = '2026-12-27c'
+VERSIO = '2026-12-27d'
 app = Flask(__name__)
 
 
