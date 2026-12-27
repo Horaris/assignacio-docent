@@ -635,6 +635,7 @@
           A.api('copiaAssignacio', { departament: dep }).then(function (r) {
             A.carregant(false); posaBlocs(r.pestanya);
             A.toast(r.copiats + ' blocs copiats del curs ' + r.origen + (r.senseDocent ? ' · ' + r.senseDocent + ' sense docent (no continuen)' : '') + (r.aulesTretes ? ' · ' + r.aulesTretes + ' aules que ja no existeixen' : ''), 'ok');
+            if (r.errors && r.errors.length) A.toast(r.errors.length + ' blocs no s\'han pogut copiar (validacions del full): ' + r.errors.slice(0, 3).join(' · '), 'error');
             pinta();
           }).catch(function (e) { A.carregant(false); if (!A.errorSessio(e)) A.toast(e.message, 'error'); });
         });

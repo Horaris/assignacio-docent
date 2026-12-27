@@ -455,11 +455,17 @@ function copiaAssignacio_(u, p) {
   llegirPestanya_('Espais').files.forEach(function (f) { if (f.Actiu !== false) espais[String(f.ID)] = true; });
   var vells = llegirDeCurs_(origen, 'Blocs').filter(function (b) { return b.Actiu !== false && mpg[b.Grup + '|' + b['Mòdul']] === dep; });
   if (!vells.length) throw errorPublic_('Al curs ' + origen.Curs + ' no hi ha cap bloc del departament ' + dep + ' que encaixi amb els grups i mòduls d\'aquest curs.', 'valor');
-  var n = 0, sense = 0, aulesFora = 0, id0;
+  var n = 0, sense = 0, aulesFora = 0, id0, errors = [];
   var lock = LockService.getDocumentLock();
   lock.waitLock(30000);
   try {
-    sh = full_('Blocs'); valors = sh.getDataRange().getValues(); cap = capcalera_(valors);
+    sh = full_('Blocs');
+    // El full del curs nou pot ser d'abans d'algunes columnes i valors (p. ex. «Quadrimestral»): s'hi afegeixen
+    asseguraLlista_('Modalitat');
+    var usades = {};
+    vells.forEach(function (b) { ['Número', 'Desdoblament quadrimestral', 'Va després de', 'Quadrimestre'].forEach(function (k) { if (b[k] !== undefined && b[k] !== '' && b[k] !== null) usades[k] = true; }); });
+    Object.keys(usades).forEach(function (k) { asseguraColumna_(sh, k, k === 'Número' ? 'General' : '@'); });
+    valors = sh.getDataRange().getValues(); cap = capcalera_(valors);
     var iId = cap.indexOf('ID'), existents = {}, jaHiHa = false;
     for (var i = 1; i < valors.length; i++) {
       existents[String(valors[i][iId])] = true;
@@ -482,16 +488,25 @@ function copiaAssignacio_(u, p) {
         nou[k] = ok.join('; ');
       });
       nou['Darrera modificació'] = ara; nou['Modificat per'] = u.real || u.email; nou['Versió'] = 1;
-      files.push(cap.map(function (c) { return c in nou ? nou[c] : ''; }));
-      n++;
+      // Tipus nets (les validacions del full són estrictes): números com a números i caselles com a booleans
+      var d = Number(String(nou.Durada == null ? '' : nou.Durada).replace(',', '.'));
+      nou.Durada = d > 0 ? d : 1;
+      ['Actiu', 'Fix', 'Franja compartida'].forEach(function (k) { if (k in nou) nou[k] = nou[k] === true || String(nou[k]).toLowerCase() === 'true'; });
+      if ('Número' in nou && nou['Número'] !== '') { var nn = Number(nou['Número']); nou['Número'] = nn >= 0 ? nn : ''; }
+      files.push({ id: id, fila: cap.map(function (c) { return c in nou ? nou[c] : ''; }) });
     });
     var primera = sh.getLastRow() + 1;
     ['Dia', 'Inici', 'Final', 'Espais 1', 'Espais 2'].forEach(function (k) { var j = cap.indexOf(k); if (j >= 0) sh.getRange(primera, j + 1, files.length, 1).setNumberFormat('@'); });
-    sh.getRange(primera, 1, files.length, cap.length).setValues(files);
+    // Fila a fila: si una no passa les validacions del full, es deixa buida i s'explica (les altres es copien igual)
+    var r0 = primera;
+    files.forEach(function (f) {
+      try { sh.getRange(r0, 1, 1, cap.length).setValues([f.fila]); n++; if (!id0) id0 = f.id; r0++; }
+      catch (e) { sh.getRange(r0, 1, 1, cap.length).clearContent(); errors.push(f.id + ': ' + e.message); }
+    });
     SpreadsheetApp.flush();
   } finally { lock.releaseLock(); }
-  registrar_(u, 'Assignació copiada del curs ' + origen.Curs, 'Blocs', dep, '', n + ' blocs (des de ' + id0 + ')' + (sense ? ' · ' + sense + ' docents que no continuen, sense docent' : ''));
-  return { copiats: n, senseDocent: sense, aulesTretes: aulesFora, origen: origen.Curs, pestanya: dadesPestanya_(u, 'Blocs', false) };
+  registrar_(u, 'Assignació copiada del curs ' + origen.Curs, 'Blocs', dep, '', n + ' blocs (des de ' + id0 + ')' + (sense ? ' · ' + sense + ' docents que no continuen, sense docent' : '') + (errors.length ? ' · ' + errors.length + ' no copiats: ' + errors.slice(0, 5).join(' | ') : ''));
+  return { copiats: n, senseDocent: sense, aulesTretes: aulesFora, origen: origen.Curs, errors: errors, pestanya: dadesPestanya_(u, 'Blocs', false) };
 }
 
 /** Proves: esborra tots els blocs d'un departament del curs actual (només administrador, curs en preparació). params: { departament } */
