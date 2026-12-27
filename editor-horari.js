@@ -212,6 +212,8 @@
   }
 
   /* ================= Conflictes ================= */
+  /** Espais on hi caben dos grups alhora (igual que al motor). */
+  var CAPACITAT_AULA = { A100: { grups: 2 }, B200: { grups: 2, noDos1r: true } };
   function grupInfo(id) { return files('Grups').filter(function (x) { return String(x.ID) === String(id); })[0] || {}; }
   /** Grups que comparteixen alumnat amb un grup (grup-classe i optatives del mateix curs d'ESO/Batxillerat). */
   function grupsAlumnes(g) {
@@ -232,6 +234,7 @@
   function conflictes(b, pos) {
     var res = [], docB = docents(b), aulesB = espaisDe(b), gs = grupsAlumnes(b.Grup);
     var bOptativa = String(b.Grup).indexOf('-') < 0 && esESOBat(b.Grup);
+    var ocupaAula = {};
     blocs().forEach(function (o) {
       if (String(o.ID) === String(b.ID) || !teHora(o) || o.Dia !== pos.Dia || !solapa(o, pos.ini, pos.fi)) return;
       var compartida = b['Franja compartida'] === true && o['Franja compartida'] === true;
@@ -250,7 +253,19 @@
       if (!paq && gs.indexOf(String(o.Grup)) >= 0 && !(bOptativa && oOptativa && String(o.Grup) !== String(b.Grup)))
         res.push({ tipus: 'grup', gravetat: 'alta', bloc: o, text: 'L\'alumnat de ' + b.Grup + ' ja té ' + descBloc(o) });
       var aulesComuns = espaisDe(o).filter(function (e) { return aulesB.indexOf(e) >= 0; });
+      // Espais on hi caben dos grups (gimnàs A100; laboratori B200, mai dos grups de 1r): es compten a part
+      aulesComuns = aulesComuns.filter(function (e) {
+        if (!CAPACITAT_AULA[e]) return true;
+        (ocupaAula[e] = ocupaAula[e] || []).push(o);
+        return false;
+      });
       if (aulesComuns.length) res.push({ tipus: 'aula', gravetat: 'alta', bloc: o, aules: aulesComuns, text: 'L\'aula ' + aulesComuns.join(', ') + ' està ocupada per ' + descBloc(o) });
+    });
+    Object.keys(ocupaAula).forEach(function (e) {
+      var l = ocupaAula[e], cap = CAPACITAT_AULA[e], primer = function (x) { return /^1/.test(String(x.Grup)); };
+      var dos1r = cap.noDos1r && primer(b) && l.some(primer);
+      if (l.length + 1 > cap.grups || dos1r)
+        res.push({ tipus: 'aula', gravetat: 'alta', bloc: l[0], aules: [e], text: 'L\'aula ' + e + (dos1r ? ' no pot tenir dos grups de 1r alhora' : ' ja té ' + l.length + ' grups') + ': ' + l.map(descBloc).join(', ') });
     });
     files('Altres sessions').forEach(function (s) {
       if (s.Dia !== pos.Dia || !solapa(s, pos.ini, pos.fi)) return;
