@@ -586,6 +586,13 @@ function preparaSessionsCursNou_(u, p) {
   var docents = {};
   llegirPestanya_('Professorat').files.forEach(function (f) { if (f.Actiu !== false && f['Acrònim'] && f['Continuïtat'] !== 'No continua') docents[String(f['Acrònim'])] = true; });
   var vells = llegirDeCurs_(origen, 'Altres sessions').filter(function (s) { return s.Actiu !== false; });
+  // Si el curs nou no té franges pròpies d'ESO/BAT (des del 2027-28), no hi ha pla lector i les guàrdies de pati van a la safata
+  var ambESO = llegirPestanya_('Franges horàries').files.some(function (f) {
+    if (f.Actiu === false) return false;
+    var i = hhmm_(f.Inici), fi = hhmm_(f.Final); if (!i || !fi) return false;
+    var mi = +i.slice(0, 2) * 60 + +i.slice(3), mf = +fi.slice(0, 2) * 60 + +fi.slice(3);
+    return mi < 900 && mf - mi >= 50 && (mi % 30 || mf % 30);
+  });
   var tipusDeCodi = {};
   vells.forEach(function (s) { if (s.Codi && s.Tipus) tipusDeCodi[String(s.Codi)] = s.Tipus; });
   var nous = [], perCarrec = {}, n = { dedicacions: 0, dedicacionsCopiades: 0, reunions: 0, ambHora: 0, safata: 0, fora: 0 };
@@ -608,7 +615,8 @@ function preparaSessionsCursNou_(u, p) {
     if (tipus === 'Càrrec o dedicació' || /^(D|X|CR|GM)-/i.test(codi)) n.dedicacionsCopiades++;
     if (s.Docent && !docents[String(s.Docent)]) { n.fora++; return; }
     // Amb hora: reunions, pla lector i guàrdies de pati / de pla lector (lligades a una franja fixa)
-    var ambHora = tipus === 'Reunió' || tipus === 'Pla lector' || /^G-(P\d|LEC)/i.test(codi);
+    if (!ambESO && (tipus === 'Pla lector' || /^G-LEC/i.test(codi))) { n.senseLector = (n.senseLector || 0) + 1; return; }
+    var ambHora = tipus === 'Reunió' || (ambESO && (tipus === 'Pla lector' || /^G-(P\d|LEC)/i.test(codi)));
     nous.push({ Tipus: tipus, Codi: codi, Nom: s.Nom || '', Docent: s.Docent || '', Espai: s.Espai || '', Grup: s.Grup || '',
       Dia: ambHora ? s.Dia : '', Inici: ambHora ? s.Inici : '', Final: ambHora ? s.Final : '' });
     if (ambHora) { n.ambHora++; if (tipus === 'Reunió') n.reunions++; } else n.safata++;

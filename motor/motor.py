@@ -201,7 +201,7 @@ class Problema:
         grups, avisos = collections.OrderedDict(), []
         for s in self.ses_safata:
             p, codi, tipus, g = str(s.get('Docent') or ''), str(s.get('Codi') or ''), str(s.get('Tipus') or ''), str(s.get('Grup') or '')
-            if not p or p not in docs_motor or codi.upper().startswith(SES_NO_MOTOR):
+            if not p or p not in docs_motor or codi.upper().startswith(self.ses_no_motor()):
                 continue
             if (nomes and tipus not in nomes) or (excepte and tipus in excepte):
                 continue
@@ -224,9 +224,13 @@ class Problema:
                 grups[k].setdefault('ara', set()).add(s['_ara'])
         return list(grups.values())
 
+    def ses_no_motor(self):
+        # Sense franges pròpies d'ESO (des del 2027-28) les guàrdies d'ESO/BAT van a les mateixes franges i el motor les col·loca
+        return SES_NO_MOTOR if self.opc.get('frangesESO', True) else tuple(x for x in SES_NO_MOTOR if x not in ('G-ESO', 'GF-ESO'))
+
     def ses_movible(self, s, abast):
         codi, tipus = str(s.get('Codi') or ''), str(s.get('Tipus') or '')
-        if cert(s.get('Fix')) or tipus not in ('Guàrdia', 'Tutoria', 'Càrrec o dedicació') or codi.upper().startswith(SES_NO_MOTOR):
+        if cert(s.get('Fix')) or tipus not in ('Guàrdia', 'Tutoria', 'Càrrec o dedicació') or codi.upper().startswith(self.ses_no_motor()):
             return False
         if str(s.get('Docent') or '') not in abast:
             return False

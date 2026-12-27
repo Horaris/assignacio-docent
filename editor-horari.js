@@ -641,7 +641,10 @@
     return b;
   }
   /** Només les sessions que el generador pot moure (dedicacions, guàrdies d'FP, tutories) porten candau. */
-  function sesFixable(x) { return ['Guàrdia', 'Tutoria', 'Càrrec o dedicació'].indexOf(String(x.Tipus || '')) >= 0 && !/^(G-ESO|GF-ESO|G-LEC|G-P|PL-)/i.test(String(x.Codi || '')); }
+  function sesFixable(x) {
+    var no = graelles().eso.length ? /^(G-ESO|GF-ESO|G-LEC|G-P|PL-)/i : /^(G-LEC|G-P|PL-)/i;     // sense franges d'ESO, les guàrdies d'ESO/BAT també les mou el motor
+    return ['Guàrdia', 'Tutoria', 'Càrrec o dedicació'].indexOf(String(x.Tipus || '')) >= 0 && !no.test(String(x.Codi || ''));
+  }
   function netejaFix(id) {
     var o = original(id), c = E.esborrany[id];
     if (o && c && 'Fix' in c && esFix(o) === (c.Fix === true)) { delete c.Fix; if (!Object.keys(c).length) delete E.esborrany[id]; }
@@ -1795,7 +1798,7 @@
         grupsInfo: tria('Grups', ['ID', 'Torn', 'Cicle', 'Per reptes']),
         professorat: tria('Professorat', ['Acrònim', 'Jornada']),          // només la jornada (regla de dies al centre)
         disponibilitat: tria('Disponibilitat', ['Tipus', 'Element', 'Dia', 'Inici', 'Final', 'Nivell', 'Validació']),
-        opcions: { segons: segons, canviMinim: canviMinim, ambSafata: true }
+        opcions: { segons: segons, canviMinim: canviMinim, ambSafata: true, frangesESO: graelles().eso.length > 0 }
       };
       avis(); rellotge = setInterval(avis, 1000);
       return fetch(perm.url + '/resol', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Permis-Motor': perm.permis }, body: JSON.stringify(dades) })
