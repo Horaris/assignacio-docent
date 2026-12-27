@@ -1579,34 +1579,75 @@
    * El servidor (Apps Script) crida el motor i torna una proposta; aquí es carrega com a esborrany. */
   function dialegMotor(grupsDep) {
     if (nCanvis()) { A.toast('Desa o descarta primer els canvis pendents.', 'error'); return; }
-    var fp = grupsDep.filter(function (g) { return !/ESO|BAT/i.test(String(g)); });   // el motor treballa amb les franges d'FP (matí i tarda)
-    if (!fp.length) { A.toast('Aquest departament no té grups d\'FP per calcular.', 'error'); return; }
-    var caselles = fp.map(function (g) {
-      var c = el('input', { type: 'checkbox', value: g }); c.checked = true;
-      var col = A.color(g);
-      return el('label', { class: 'ed-motor-grup' }, [c, el('span', { class: 'ed-fitxa-grup', text: g, style: 'background:' + col.fons + ';border-color:' + col.vora + ';color:' + col.text })]);
-    });
-    var segons = el('select', {}, [['20', 'Ràpid (20 s)'], ['30', 'Normal (30 s)'], ['45', 'A fons (45 s)']].map(function (o) { return el('option', { value: o[0], text: o[1] }); }));
-    segons.value = '30';
+    var rols = (A.estat.perfil && A.estat.perfil.rols) || [], direccio = rols.indexOf('Administrador') >= 0 || rols.indexOf('Equip directiu') >= 0;
+    // El motor treballa amb les franges d'FP (matí i tarda); els grups per reptes (p. ex. CEFA) no els pot fer
+    var ambReptes = {}; blocs().forEach(function (b) { if (String(b['Mòdul']) === 'REPTES') ambReptes[String(b.Grup)] = true; });
+    var potMotor = function (g) { var gi = grupInfo(g); return !/ESO|BAT/i.test(String(g)) && gi.Actiu !== false && gi['Per reptes'] !== true && !ambReptes[g]; };
+    var totaFP = files('Grups').map(function (g) { return String(g.ID); }).filter(potMotor).sort();
+    var deDep = grupsDep.filter(potMotor);
+    var abast = el('select', {}, [el('option', { value: 'dep', text: 'Grups del departament' })].concat(direccio ? [el('option', { value: 'fp', text: 'Tota l\'FP (' + totaFP.length + ' grups)' })] : []));
+    var caixa = el('div', { class: 'ed-motor-grups' });
+    var pintaCaselles = function () {
+      caixa.innerHTML = '';
+      var l = abast.value === 'fp' ? totaFP : deDep;
+      if (!l.length) caixa.appendChild(el('p', { class: 'ajuda', text: 'No hi ha grups d\'FP per calcular.' }));
+      l.forEach(function (g) {
+        var c = el('input', { type: 'checkbox', value: g }); c.checked = true;
+        var col = A.color(g);
+        caixa.appendChild(el('label', { class: 'ed-motor-grup' }, [c, el('span', { class: 'ed-fitxa-grup', text: g, style: 'background:' + col.fons + ';border-color:' + col.vora + ';color:' + col.text })]));
+      });
+      segons.value = abast.value === 'fp' ? '240' : '30';
+    };
+    var segons = el('select', {}, [['20', 'Ràpid (20 s)'], ['30', 'Normal (30 s)'], ['60', 'A fons (1 min)'], ['120', 'Molt a fons (2 min)'], ['240', 'Màxim (4 min)']].map(function (o) { return el('option', { value: o[0], text: o[1] }); }));
     var minim = el('input', { type: 'checkbox' }); minim.checked = true;
+    abast.addEventListener('change', pintaCaselles);
+    pintaCaselles();
     obreModal('⚙️ Genera horari amb el motor', [
-      el('p', { class: 'ajuda', text: 'El motor busca un horari que compleixi totes les regles obligatòries i, tant com pugui, les preferències (desiderates, horari compacte, primeres hores…). No es desa res: la proposta es carrega a l\'editor perquè la revisis.' }),
-      el('div', { class: 'ed-motor-grups' }, caselles),
-      el('label', { class: 'ed-motor-op' }, [minim, ' Canviar el mínim possible respecte de l\'horari actual']),
-      el('label', { class: 'ed-motor-op' }, ['Temps de càlcul: ', segons])
-    ], [
+      el('p', { class: 'ajuda', text: 'El motor busca un horari que compleixi totes les regles obligatòries i, tant com pugui, les preferències (desiderates, horari compacte, primeres hores…). No es desa res: la proposta es carrega a l\'editor perquè la revisis. Els grups per reptes (CEFA) i els d\'ESO i Batxillerat no hi surten.' }),
+      direccio ? el('label', { class: 'ed-motor-op' }, ['Quins grups: ', abast]) : null,
+      caixa,
+      el('label', { class: 'ed-motor-op' }, [minim, ' Canviar el mínim possible respecte de l\'horari actual (si ja en té)']),
+      el('label', { class: 'ed-motor-op' }, ['Temps màxim de càlcul: ', segons])
+    ].filter(Boolean), [
       boto('Calcula', 'boto', function () {
-        var grups = caselles.map(function (l) { return l.querySelector('input'); }).filter(function (c) { return c.checked; }).map(function (c) { return c.value; });
+        var grups = Array.prototype.map.call(caixa.querySelectorAll('input:checked'), function (c) { return c.value; });
         if (!grups.length) { A.toast('Tria almenys un grup.', 'error'); return; }
         tancaModal();
-        A.carregant(true, 'El motor està calculant l\'horari (fins a ' + segons.value + ' s)…');
-        A.apiDirecta('generaHorari', { grups: grups, segons: Number(segons.value), canviMinim: minim.checked }).then(function (r) {
-          A.carregant(false);
-          carregaProposta(r && r.resultat || {}, grups, r);
-        }).catch(function (e) { A.carregant(false); if (!A.errorSessio(e)) A.toast(e.message, 'error'); });
+        executaMotor(grups, Number(segons.value), minim.checked);
       }),
       boto('Cancel·la', 'boto-secundari', function () { tancaModal(); })
     ]);
+  }
+  /** Demana un permís a l'Apps Script i crida directament el motor (Cloud Run) amb les dades que ja té la pantalla. */
+  function executaMotor(grups, segons, canviMinim) {
+    var tria = function (nom, cols, filtre) {
+      return files(nom).filter(filtre || function () { return true; }).map(function (f) { var o = {}; cols.forEach(function (c) { o[c] = f[c] == null ? '' : f[c]; }); return o; });
+    };
+    var t0 = Date.now(), rellotge = null;
+    var avis = function () { A.carregant(true, 'El motor està calculant l\'horari de ' + grups.length + (grups.length === 1 ? ' grup' : ' grups') + '… ' + Math.round((Date.now() - t0) / 1000) + ' s de ' + segons + ' s'); };
+    A.carregant(true, 'Demanant permís per fer servir el motor…');
+    A.apiDirecta('permisMotor', { grups: grups }).then(function (perm) {
+      var dades = {
+        grups: grups,
+        blocs: tria('Blocs', ['ID', 'Actiu', 'Grup', 'Mòdul', 'Durada', 'Modalitat', 'Docent 1', 'Docent 2', 'Espais 1', 'Espais 2', 'Dia', 'Inici', 'Final', 'Fix', 'Franja compartida']),
+        sessions: tria('Altres sessions', ['ID', 'Actiu', 'Tipus', 'Docent', 'Grup', 'Espai', 'Dia', 'Inici', 'Final']),
+        espais: tria('Espais', ['ID', 'Tipus', 'També és']),
+        moduls: tria('Mòduls', ['Cicle', 'Mòdul', 'Nom']),
+        grupsInfo: tria('Grups', ['ID', 'Torn', 'Cicle', 'Per reptes']),
+        disponibilitat: tria('Disponibilitat', ['Tipus', 'Element', 'Dia', 'Inici', 'Final', 'Nivell', 'Validació']),
+        opcions: { segons: segons, canviMinim: canviMinim, ambSafata: true }
+      };
+      avis(); rellotge = setInterval(avis, 1000);
+      return fetch(perm.url + '/resol', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Permis-Motor': perm.permis }, body: JSON.stringify(dades) })
+        .then(function (resp) { return resp.json().catch(function () { return { ok: false, error: 'resposta no vàlida (' + resp.status + ')' }; }); })
+        .then(function (j) {
+          if (!j || !j.ok) throw new Error('El motor ha respost amb un error: ' + (j && j.error || '?'));
+          return { resultat: j.resultat, usos: perm.usos, limit: perm.limit };
+        }, function (e) { throw new Error('No s\'ha pogut connectar amb el motor (' + (e && e.message || e) + '). Si el motor és nou, cal tornar-lo a publicar amb la versió que accepta permisos.'); });
+    }).then(function (r) {
+      clearInterval(rellotge); A.carregant(false);
+      carregaProposta(r.resultat || {}, grups, r);
+    }).catch(function (e) { clearInterval(rellotge); A.carregant(false); if (!A.errorSessio(e)) A.toast(e.message, 'error'); });
   }
   function carregaProposta(res, grups, r) {
     var pos = res.posicions || {}, ids = Object.keys(pos);

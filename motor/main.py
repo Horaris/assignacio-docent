@@ -1,20 +1,64 @@
-"""Servei web del motor d'horaris (Cloud Run). Només respon a qui té la clau (l'Apps Script del full mestre)."""
+"""Servei web del motor d'horaris (Cloud Run).
+Només respon a qui té la clau (l'Apps Script del full mestre) o un permís signat amb la clau que l'Apps Script dona
+a una persona autoritzada (caduca al cap de 10 minuts). Amb el permís, el navegador pot cridar directament el motor
+i el càlcul pot durar fins a 5 minuts (l'Apps Script no hauria d'esperar tant)."""
+import base64
+import hashlib
 import hmac
+import json
 import os
+import time
 import traceback
 
 from flask import Flask, jsonify, request
 
 import motor
 
-VERSIO = '2026-12-24a'
+VERSIO = '2026-12-27a'
 app = Flask(__name__)
+
+
+ORIGENS = [o.strip() for o in os.environ.get('ORIGENS', 'https://horaris.github.io').split(',') if o.strip()]
+
+
+def permis_valid(clau, token):
+    """Permís «dades.signatura»: dades = base64url(JSON amb exp), signatura = HMAC-SHA256(dades, clau) en hex."""
+    try:
+        dades, sig = token.split('.', 1)
+        bona = hmac.new(clau.encode(), dades.encode(), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(bona, sig):
+            return False
+        cos = json.loads(base64.urlsafe_b64decode(dades + '=' * (-len(dades) % 4)).decode())
+        return float(cos.get('exp', 0)) > time.time()
+    except Exception:
+        return False
 
 
 def autoritzat():
     clau = os.environ.get('CLAU', '')
+    if not clau:
+        return False
     donada = request.headers.get('X-Clau-Motor', '')
-    return bool(clau) and hmac.compare_digest(clau, donada)
+    if donada and hmac.compare_digest(clau, donada):
+        return True
+    return permis_valid(clau, request.headers.get('X-Permis-Motor', ''))
+
+
+@app.after_request
+def cors(resp):
+    origen = request.headers.get('Origin', '')
+    if origen in ORIGENS:
+        resp.headers['Access-Control-Allow-Origin'] = origen
+        resp.headers['Vary'] = 'Origin'
+        resp.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS'
+        resp.headers['Access-Control-Allow-Headers'] = 'Content-Type, X-Permis-Motor'
+        resp.headers['Access-Control-Max-Age'] = '600'
+    return resp
+
+
+@app.route('/resol', methods=['OPTIONS'])
+def preflight():
+    return ('', 204)
 
 
 @app.get('/')

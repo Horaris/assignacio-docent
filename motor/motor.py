@@ -53,10 +53,12 @@ def solapa(a, b, c, d):
 
 class Problema:
     def __init__(self, d):
-        self.grups = list(d['grups'])
+        info = {str(g['ID']): g for g in d.get('grupsInfo', [])}
+        # Els grups per reptes (p. ex. CEFA: mòduls i reptes alhora) no els pot fer el motor: es deixen com estan
+        reptes = {str(b.get('Grup')) for b in d.get('blocs', []) if str(b.get('Mòdul')) == 'REPTES'}
+        self.grups = [g for g in d['grups'] if not cert((info.get(g) or {}).get('Per reptes', False)) and g not in reptes]
         self.opc = d.get('opcions') or {}
         self.pesos = dict(PESOS, **(self.opc.get('pesos') or {}))
-        info = {str(g['ID']): g for g in d.get('grupsInfo', [])}
         self.torn = {g: ('Tarda' if 'tarda' in str((info.get(g) or {}).get('Torn', '')).lower() else 'Matí') for g in self.grups}
         self.cicle = {g: str((info.get(g) or {}).get('Cicle', '')) for g in self.grups}
         self.curs = lambda g: 1 if str(g).startswith('1') else 2

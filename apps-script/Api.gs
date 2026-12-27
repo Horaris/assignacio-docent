@@ -643,6 +643,19 @@ var ACCIONS = {
    * params: { grups: [...], segons, canviMinim }
    * Propietats de l'script: MOTOR_URL i MOTOR_CLAU. Límit: 20 càlculs al dia per persona (direcció, sense límit).
    */
+  /**
+   * Permís per cridar el motor directament des del navegador (càlculs llargs, fins a 5 minuts): l'Apps Script comprova
+   * qui és, quins grups i el límit diari, i torna un permís signat amb la clau (la clau no surt mai del servidor).
+   * params: { grups: [...] }
+   */
+  permisMotor: function (u, p) {
+    var c = comprovaMotor_(u, p.grups);
+    var cos = Utilities.base64EncodeWebSafe(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 600, u: String(u.real || u.email), n: Utilities.getUuid().slice(0, 8) })).replace(/=+$/, '');
+    var sig = Utilities.computeHmacSha256Signature(cos, c.clau).map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');
+    registrar_(u, 'Motor d\'horaris: permís de càlcul', 'Blocs', c.grups.join(', '), '', c.grups.length + ' grups', '');
+    return { url: c.url.replace(/\/+$/, ''), permis: cos + '.' + sig, usos: c.usos, limit: c.limit };
+  },
+
   generaHorari: function (u, p) {
     if (u.sucre) throw errorPublic_('L\'administrador de sucre no pot fer servir el motor.', 'permis');
     if (!potHoraris_(u)) throw errorPublic_('No tens permís per editar horaris.', 'permis');
@@ -1458,7 +1471,7 @@ function mouADotacions_(u, acr, sit, registres) {
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
 /** Versió del codi del servidor: l'app l'ensenya per saber si l'Apps Script publicat és l'últim. */
-var VERSIO_API = '2026-12-27a';
+var VERSIO_API = '2026-12-27b';
 
 var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-', 'Dotacions': 'DOT-' };
 
@@ -2410,6 +2423,27 @@ function filesVersions_() {
     out[idx[id]].items = out[idx[id]].items.concat(items);
   });
   return out;
+}
+
+/** Comprovacions comunes del motor: permís, grups (els caps, només els seus; màxim 12, direcció 60), configuració i límit diari. */
+function comprovaMotor_(u, grupsP) {
+  if (u.sucre) throw errorPublic_('L\'administrador de sucre no pot fer servir el motor.', 'permis');
+  if (!potHoraris_(u)) throw errorPublic_('No tens permís per editar horaris.', 'permis');
+  var direccio = te_(u, 'Administrador') || te_(u, 'Equip directiu');
+  var grups = (grupsP || []).map(net).filter(Boolean);
+  if (!grups.length) throw errorPublic_('Tria almenys un grup.', 'valor');
+  if (grups.length > (direccio ? 60 : 12)) throw errorPublic_('Com a màxim ' + (direccio ? 60 : 12) + ' grups alhora.', 'valor');
+  var lim = limitHoraris_(u);
+  if (lim) grups.forEach(function (g) { lim.grup(g); });
+  var props = PropertiesService.getScriptProperties();
+  var url = net(props.getProperty('MOTOR_URL')), clau = net(props.getProperty('MOTOR_CLAU'));
+  if (!url || !clau) throw errorPublic_('El motor encara no està configurat (falten MOTOR_URL i MOTOR_CLAU a les propietats de l\'script).', 'config');
+  var avui = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyyMMdd');
+  var clauUs = 'motor|' + avui + '|' + String(u.real || u.email).toLowerCase(), usos = Number(props.getProperty(clauUs) || 0);
+  if (!direccio && usos >= 20) throw errorPublic_('Avui ja has fet servir el motor 20 vegades. Torna-hi demà.', 'limit');
+  props.getKeys().forEach(function (k) { if (/^motor\|/.test(k) && k.split('|')[1] !== avui) props.deleteProperty(k); });
+  props.setProperty(clauUs, String(usos + 1));
+  return { grups: grups, url: url, clau: clau, usos: usos + 1, limit: direccio ? null : 20 };
 }
 
 function registrar_(u, accio, pestanya, idFila, abans, despres, desfer) {
