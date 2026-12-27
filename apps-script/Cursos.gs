@@ -167,6 +167,7 @@ function nouCurs_(u, p) {
     fitxer = DriveApp.getFileById(origen.Full).makeCopy('Gestió horaris ' + nom, carpeta);
     var ss = SpreadsheetApp.openById(fitxer.getId());
     preparaFullCursNou_(ss, nom);
+    copiaProteccions_(SpreadsheetApp.openById(origen.Full), ss);   // la còpia només deixa editar el propietari
 
     var sh = mestre_().getSheetByName('Cursos'), v = sh.getDataRange().getValues(), cap = capcalera_(v), existents = {};
     for (var i = 1; i < v.length; i++) existents[String(v[i][0])] = true;
@@ -181,6 +182,40 @@ function nouCurs_(u, p) {
   MESTRE_ = undefined;
   CURS_._tots = llegirCursos_();
   return infoCursos_(u);
+}
+
+/**
+ * En copiar un full, les pestanyes protegides només les pot editar el propietari: s'hi tornen a posar els mateixos
+ * editors que tenen al full d'origen (administradors de l'app), pestanya per pestanya. Torna quants s'han posat.
+ */
+function copiaProteccions_(origen, desti) {
+  var editors = {}, n = 0;
+  origen.getProtections(SpreadsheetApp.ProtectionType.SHEET).forEach(function (p) {
+    var sh = p.getRange().getSheet().getName();
+    editors[sh] = p.getEditors().map(function (x) { return x.getEmail(); }).filter(Boolean);
+  });
+  desti.getProtections(SpreadsheetApp.ProtectionType.SHEET).forEach(function (p) {
+    var e = editors[p.getRange().getSheet().getName()];
+    if (!e || !e.length) return;
+    try { p.addEditors(e); n += e.length; } catch (err) { Logger.log('No s\'han pogut afegir editors a ' + p.getRange().getSheet().getName() + ': ' + err); }
+  });
+  return n;
+}
+
+/**
+ * MANTENIMENT (l'executa el propietari dels fulls des de l'editor d'Apps Script: tria la funció i «Executar»).
+ * Arregla els cursos creats abans d'aquesta versió: a cada full de curs hi posa els editors de les pestanyes protegides
+ * del curs per defecte. Sense això, en un curs nou surt «Estás intentando editar una celda o un objeto protegidos».
+ */
+function reparaProteccionsCursos() {
+  var cursos = llegirCursos_(), base = cursos.filter(function (c) { return c['Per defecte']; })[0] || cursos[cursos.length - 1];
+  if (!base) { Logger.log('No hi ha cursos.'); return; }
+  var origen = SpreadsheetApp.openById(base.Full);
+  cursos.forEach(function (c) {
+    if (c.ID === base.ID) return;
+    var n = copiaProteccions_(origen, SpreadsheetApp.openById(c.Full));
+    Logger.log('Curs ' + c.Curs + ': ' + n + ' permisos d\'edició afegits (copiats del curs ' + base.Curs + ').');
+  });
 }
 
 /** Deixa el full copiat a punt per al curs nou. */
