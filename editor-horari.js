@@ -151,23 +151,90 @@
     });
     if (Object.keys(nou).length) E.esborrany[id] = nou; else delete E.esborrany[id];
   }
-  /** 🧹 Treu a la safata tots els blocs i sessions del departament triat (no les reunions). Pregunta pels fixats (🔒). */
+  /** Nivell d'un grup: CB, CM, CS, PFI, IFE, CE, ESO, BAT, ASREA o Altres. */
+  var NIVELLS = [['CB', 'Cicles bàsics'], ['CM', 'Cicles mitjans'], ['CS', 'Cicles superiors'], ['PFI', 'PFI'], ['IFE', 'IFE'], ['CE', 'Cursos d\'especialització'],
+    ['ESO', 'ESO'], ['BAT', 'Batxillerat'], ['ASREA', 'ASREA'], ['Altres', 'Altres']];
+  function nivellGrup(g) {
+    g = String(g || ''); var c = String(grupInfo(g).Cicle || '').toUpperCase();
+    if (/^\dESO/i.test(g)) return 'ESO';
+    if (/^\dBAT/i.test(g)) return 'BAT';
+    if (/ASREA/i.test(g) || /^ASRE/.test(c)) return 'ASREA';
+    var k = c || g.replace(/^\d+/, '').toUpperCase();
+    if (/^PFI/.test(k)) return 'PFI';
+    if (/^IFE/.test(k)) return 'IFE';
+    if (/^CB/.test(k)) return 'CB';
+    if (/^CM/.test(k)) return 'CM';
+    if (/^CS/.test(k)) return 'CS';
+    if (/^CE/.test(k)) return 'CE';
+    return 'Altres';
+  }
+  /** 🧹 Treu a la safata tots els blocs i sessions del departament triat (no les reunions). Pregunta pels fixats (🔒).
+   *  L'administrador també pot triar nivells sencers (CB, CM, CS, PFI, IFE, CE, ESO, Batxillerat…) de tot el centre. */
   function buidaHorari() {
     var dep = E.dep; if (!dep) return;
-    var l = limits(), D = delDepartament(dep), docs = {}, grups = {};
+    var rols = (A.estat.perfil && A.estat.perfil.rols) || [];
+    var nomDep = (departaments().filter(function (d) { return d.id === dep; })[0] || { nom: dep }).nom;
+    if (rols.indexOf('Administrador') < 0) return confirmaBuida(objectiusDep(dep), nomDep);
+    // Administrador: el departament o nivells sencers
+    var compte = {};
+    blocs().forEach(function (b) { if (teHora(b)) { var n = nivellGrup(b.Grup); compte[n] = (compte[n] || 0) + 1; } });
+    var rDep = el('input', { type: 'radio', name: 'ed-buida-abast', value: 'dep' }), rNiv = el('input', { type: 'radio', name: 'ed-buida-abast', value: 'niv' });
+    rDep.checked = true;
+    var caselles = NIVELLS.filter(function (n) { return compte[n[0]]; }).map(function (n) {
+      var c = el('input', { type: 'checkbox', value: n[0] });
+      c.addEventListener('change', function () { rNiv.checked = true; });
+      return el('label', { class: 'ed-motor-grup' }, [c, ' ' + n[1] + ' (' + compte[n[0]] + ' blocs)']);
+    });
+    var totes = boto('Marca-ho tot', 'boto-secundari boto-petit', function () { caselles.forEach(function (l) { l.querySelector('input').checked = true; }); rNiv.checked = true; });
+    var profes = el('input', { type: 'checkbox' }); profes.checked = true;
+    obreModal('🧹 Treure-ho tot de l\'horari', [
+      el('label', { class: 'ed-motor-op' }, [rDep, ' Només ' + nomDep]),
+      el('label', { class: 'ed-motor-op' }, [rNiv, ' Nivells sencers de tot el centre (tots els departaments):']),
+      el('div', { class: 'ed-motor-grups' }, caselles.concat([totes])),
+      el('label', { class: 'ed-motor-op' }, [profes, ' Amb els nivells, treu també les dedicacions, guàrdies i tutories del professorat que hi fa classe (les reunions mai)'])
+    ], [
+      boto('Continua', 'boto', function () {
+        if (rDep.checked) return confirmaBuida(objectiusDep(dep), nomDep);
+        var tria = caselles.map(function (l) { return l.querySelector('input'); }).filter(function (c) { return c.checked; }).map(function (c) { return c.value; });
+        if (!tria.length) { A.toast('Marca almenys un nivell.', 'error'); return; }
+        var noms = NIVELLS.filter(function (n) { return tria.indexOf(n[0]) >= 0; }).map(function (n) { return n[1]; }).join(', ');
+        confirmaBuida(objectiusNivells(tria, profes.checked), noms);
+      }),
+      boto('Cancel·la', 'boto-secundari', function () { tancaModal(); repinta(); })
+    ]);
+  }
+  function objectiusDep(dep) {
+    var D = delDepartament(dep), docs = {}, grups = {};
     D.docs.forEach(function (a) { docs[a] = true; }); D.grups.forEach(function (g) { grups[g] = true; });
     var depDe = {}; files('Mòduls per grup').forEach(function (f) { depDe[f.Grup + '|' + f['Mòdul']] = String(f.Departament || ''); });
-    var bl = blocs().filter(function (b) { return teHora(b) && depDe[b.Grup + '|' + b['Mòdul']] === dep && delMeu(original(b.ID) || b); });
-    var ss = files('Altres sessions').map(efS).filter(function (x) {
-      return x.Tipus !== 'Reunió' && !(E.ses[x.ID] || {}).esborra && teHora(x) && sessioMeva(sessioOriginal(x.ID) || x)
-        && (x.Docent ? docs[String(x.Docent)] : grups[String(x.Grup)]);
-    });
-    var nomDep = (departaments().filter(function (d) { return d.id === dep; })[0] || { nom: dep }).nom;
-    if (!bl.length && !ss.length) { A.toast('No hi ha res col·locat a l\'horari de ' + nomDep + ' (les reunions no compten).'); return; }
+    return {
+      bl: blocs().filter(function (b) { return teHora(b) && depDe[b.Grup + '|' + b['Mòdul']] === dep && delMeu(original(b.ID) || b); }),
+      ss: files('Altres sessions').map(efS).filter(function (x) {
+        return x.Tipus !== 'Reunió' && !(E.ses[x.ID] || {}).esborra && teHora(x) && sessioMeva(sessioOriginal(x.ID) || x)
+          && (x.Docent ? docs[String(x.Docent)] : grups[String(x.Grup)]);
+      })
+    };
+  }
+  function objectiusNivells(nivells, ambProfes) {
+    var bl = blocs().filter(function (b) { return teHora(b) && nivells.indexOf(nivellGrup(b.Grup)) >= 0 && delMeu(original(b.ID) || b); });
+    var grups = {}, docs = {};
+    files('Grups').forEach(function (g) { if (nivells.indexOf(nivellGrup(g.ID)) >= 0) grups[String(g.ID)] = true; });
+    if (ambProfes) bl.forEach(function (b) { docents(b).forEach(function (a) { docs[a] = true; }); });
+    return {
+      bl: bl,
+      ss: files('Altres sessions').map(efS).filter(function (x) {
+        return x.Tipus !== 'Reunió' && !(E.ses[x.ID] || {}).esborra && teHora(x) && sessioMeva(sessioOriginal(x.ID) || x)
+          && (x.Docent ? !!docs[String(x.Docent)] : !!grups[String(x.Grup)]);
+      })
+    };
+  }
+  function confirmaBuida(obj, nom) {
+    var bl = obj.bl, ss = obj.ss;
+    if (!bl.length && !ss.length) { tancaModal(); A.toast('No hi ha res col·locat a l\'horari de ' + nom + ' (les reunions no compten).'); repinta(); return; }
     var fB = bl.filter(esFix).length, fS = ss.filter(esFix).length;
     var fes = function (ambFixats) {
       tancaModal();
-      var d0 = instantania(); d0.desc = 'Treure-ho tot (' + nomDep + ')'; E.desfer.push(d0);
+      var d0 = instantania(); d0.desc = 'Treure-ho tot (' + nom + ')'; E.desfer.push(d0);
       var nb = 0, ns = 0;
       bl.forEach(function (b) {
         if (esFix(b) && !ambFixats) return;
@@ -187,7 +254,7 @@
       A.toast('🧹 ' + nb + ' blocs i ' + ns + ' sessions a la safata. No s\'ha desat res: «↺ Desfés» ho torna a posar com estava.', 'ok');
       repinta();
     };
-    var cos = [el('p', { text: 'Es trauran a la safata ' + bl.length + ' blocs i ' + ss.length + ' sessions (dedicacions, guàrdies, tutories…) de ' + nomDep + '. Les reunions es queden on són. No es desa res fins que cliquis «💾 Desa els canvis».' })];
+    var cos = [el('p', { text: 'Es trauran a la safata ' + bl.length + ' blocs i ' + ss.length + ' sessions (dedicacions, guàrdies, tutories…) de ' + nom + '. Les reunions es queden on són. No es desa res fins que cliquis «💾 Desa els canvis».' })];
     if (fB + fS) {
       cos.push(el('p', {}, [el('strong', { text: 'N\'hi ha ' + (fB + fS) + ' amb el cadenat 🔒' }), ' (' + fB + ' blocs i ' + fS + ' sessions). Els vols treure també?']));
       obreModal('🧹 Treure-ho tot de l\'horari', cos, [
