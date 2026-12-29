@@ -1759,3 +1759,7 @@ span.curs-select { display: inline-block; cursor: default; }
 .ed-candau-tria { cursor: pointer; opacity: .55; }
 .ed-candau-tria.triat { opacity: 1; outline: 2px solid #c62828; outline-offset: 1px; font-weight: 700; }
 .ed-candau-tria.triat::before { content: '🔒 '; }
+/* Safata: les hores a dalt a l'esquerra (el candau va a la dreta) */
+.ed-bloc-safata .ed-bloc-durada { left: 5px; right: auto; }
+.ed-bloc-safata .ed-h-ini ~ .ed-bloc-durada { left: 52px; }
+.ed-mini .ed-bloc-safata .ed-bloc-durada { left: 5px; }

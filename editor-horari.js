@@ -1730,7 +1730,12 @@
           aulesS ? el('span', { class: 'ed-bloc-aula', text: '🚪 ' + aulesS }) : null])]);
       it.style.background = c.fons; it.style.borderColor = c.vora; it.style.color = c.text;
       it.style.height = Math.max(58, Math.min(160, durS * 55 * PX)) + 'px';
-      it.addEventListener('dragstart', function (ev) { iniciaArrossegament(sb.ID, ev); });
+      // Candau (a dalt a la dreta): amb 🔒 el bloc es queda a la safata i el generador no el col·loca
+      var fixSb = esFix(sb);
+      if (fixSb) { it.classList.add('fix'); it.setAttribute('draggable', 'false'); }
+      if (delMeu(original(sb.ID) || sb)) it.appendChild(candau(fixSb, true, function () { aplica(sb.ID, { Fix: !fixSb }, (fixSb ? 'Desfixar ' : 'Fixar ') + sb['Mòdul']); repinta(); }));
+      else if (fixSb) it.appendChild(candau(true, false));
+      it.addEventListener('dragstart', function (ev) { if (esFix(sb)) { ev.preventDefault(); A.toast('🔒 Aquest bloc està fixat a la safata: treu-li el cadenat per col·locar-lo.', 'error'); return; } iniciaArrossegament(sb.ID, ev); });
       it.addEventListener('dragend', acabaArrossegament);
       var fkS = E.pintantFin || null;
       it.addEventListener('click', function (ev) { ev.stopPropagation(); });
@@ -1752,7 +1757,11 @@
           x.Espai ? el('span', { class: 'ed-bloc-aula', text: '🚪 ' + x.Espai }) : null])]);
       it.style.background = c.fons; it.style.borderColor = c.vora; it.style.color = c.text;
       it.style.height = '58px';
-      it.addEventListener('dragstart', function (ev) { iniciaArrossegamentSessio(x.ID, ev); });
+      var fixX = esFix(x);
+      if (fixX) { it.classList.add('fix'); it.setAttribute('draggable', 'false'); }
+      if (sessioMeva(sessioOriginal(x.ID) || x) && sesFixable(x)) it.appendChild(candau(fixX, true, function () { aplicaSessio(x.ID, { Fix: !fixX }, (fixX ? 'Desfixar ' : 'Fixar ') + (x.Codi || 'la tutoria')); repinta(); }));
+      else if (fixX) it.appendChild(candau(true, false));
+      it.addEventListener('dragstart', function (ev) { if (esFix(x)) { ev.preventDefault(); A.toast('🔒 Aquesta tutoria està fixada a la safata: treu-li el cadenat per col·locar-la.', 'error'); return; } iniciaArrossegamentSessio(x.ID, ev); });
       it.addEventListener('dragend', acabaArrossegament);
       it.addEventListener('click', function (ev) { ev.stopPropagation(); });
       it.addEventListener('dblclick', function (ev) { ev.stopPropagation(); ev.preventDefault(); var t = E.selS !== x.ID; E.selS = t ? x.ID : null; E.selSSafata = t; E.sel = null; repinta(); });
