@@ -1730,3 +1730,6 @@ body.amb-calaix .ed-barra { top: var(--alt-barra, 68px); }
 .ed-despl.amb-pendent { border-color: #e0a100; }
 .ed-pas-accions { grid-auto-flow: row; }
 .ed-pas-cerca { width: 170px; }
+.ed-barra-mig { display: flex; flex: 1; justify-content: center; }
+.ed-boto-genera, .ed-boto-genera:hover { background: #f59e0b; border-color: #d97706; color: #3b2300; font-weight: 700; }
+.ed-boto-genera:hover { background: #ea8c00; }

@@ -1425,7 +1425,7 @@
     var bRefes = boto('Refés ↻', 'boto-secundari boto-petit', refes, potRefer ? 'Refés: ' + (E.refer[E.refer.length - 1].desc || 'el que has desfet') : 'Res a refer');
     bRefes.disabled = !potRefer;
     var grupsDep = E.dep ? delDepartament(E.dep).grups : [];
-    var bGenera = boto('⚙️ Genera horari', 'boto-petit', function () { dialegMotor(grupsDep); }, 'Calcula amb el motor una proposta d\'horari (es carrega com a esborrany: la revises i la desas o la descartes)');
+    var bGenera = boto('⚙️ Genera horari', 'boto-petit ed-boto-genera', function () { dialegMotor(grupsDep); }, 'Calcula amb el motor una proposta d\'horari (es carrega com a esborrany: la revises i la desas o la descartes)');
     var bDescarta = boto('✕ Descarta', 'boto-secundari boto-petit', function () {
       if (!n || !window.confirm('Vols descartar els ' + n + ' canvis sense desar?')) return;
       E.esborrany = {}; E.ses = {}; E.dis = {}; E.desfer = []; E.refer = []; E.selS = null; repinta();
@@ -1436,7 +1436,8 @@
     var bVersions = boto('🕘 Versions', 'boto-secundari boto-petit', dialegVersions, 'Llista de versions desades: torna a qualsevol d\'elles o canvia\'n el nom');
     bVersions.disabled = !E.dep;
     var estat = el('div', { class: 'ed-estat' + (n ? ' pendents' : '') }, [
-      el('div', { class: 'ed-barra-esq' }, [bDesfes, bRefes, bGenera, el('span', { class: 'ed-info-lloc' })]),
+      el('div', { class: 'ed-barra-esq' }, [bDesfes, bRefes, el('span', { class: 'ed-info-lloc' })]),
+      el('div', { class: 'ed-barra-mig' }, [bGenera]),
       el('div', { class: 'ed-barra-dre' }, [bDescarta, bDesa, bVersions, bombolla(n)])]);
     dreta.appendChild(estat);
 
