@@ -166,8 +166,8 @@ class Problema:
                     self.fix_mod[g].append((dia, ini, fi, str(b.get('Mòdul', ''))))
                     self._ocupa(dia, ini, fi, g, docs, esps, propi=True)
                     continue
-                if not col and not self.opc.get('ambSafata', True):
-                    continue
+                if not col and (cert(b.get('Fix')) or not self.opc.get('ambSafata', True)):
+                    continue                                   # a la safata amb 🔒: el motor no el col·loca
                 L = len(ss) if col else max(1, int(round(float(str(b.get('Durada') or 1).replace(',', '.')))))
                 practica = any(t[0] != 'Aula de teoria' and ('Laboratori' in t or 'Taller' in t) for t in (self.tipus_esp.get(e, ['']) for e in esps))
                 self.mou.append(dict(id=b['ID'], grup=g, modul=str(b.get('Mòdul', '')), L=L, docents=docs, espais=esps,
@@ -181,7 +181,8 @@ class Problema:
             if not cert(s.get('Actiu', True)):
                 continue
             if s.get('Dia') not in DIES and s.get('Tipus') != 'Reunió':
-                self.ses_safata.append(s)
+                if not cert(s.get('Fix')):             # a la safata amb 🔒: s'hi queda
+                    self.ses_safata.append(s)
                 continue
             # Sessions ja posades però sense 🔒: el motor les pot tornar a col·locar (com les de la safata)
             if self.ses_movible(s, abast):

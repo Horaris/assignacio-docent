@@ -1750,3 +1750,12 @@ body.amb-calaix .ed-barra { top: var(--alt-barra, 68px); }
 span.curs-select { display: inline-block; cursor: default; }
 .banda-curs { display: none !important; }
 @media (max-width: 1400px) { .logo-gho { display: none; } }
+/* Ordena + candaus: entre els dos, la mida d'un botó */
+.ed-pas-parella { display: flex; gap: 4px; }
+.ed-pas-parella > button:first-child { flex: 1; min-width: 0; }
+.ed-boto-candaus { flex: 0 0 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.ed-candau-fila { display: flex; align-items: center; gap: 6px; margin: 8px 0 4px; }
+.ed-candau-pastilles { display: flex; flex-wrap: wrap; gap: 5px; }
+.ed-candau-tria { cursor: pointer; opacity: .55; }
+.ed-candau-tria.triat { opacity: 1; outline: 2px solid #c62828; outline-offset: 1px; font-weight: 700; }
+.ed-candau-tria.triat::before { content: '🔒 '; }

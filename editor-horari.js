@@ -682,7 +682,10 @@
       boto('👤 Obre tots els profes', 'boto-secundari boto-petit', function () { obreMolts(qD); }, 'Obre les finestres de tot el professorat del departament, ordenades'),
       prepSessions(),
       boto('🂠 Profes en ventall', 'boto-secundari boto-petit', function () { obreMolts(qD, 'ventall'); }, 'Obre el professorat (o col·loca el que ja és obert) un sobre l\'altre, en ventall: cada finestra un 25 % a la dreta i un 5 % avall'),
-      boto('▦ Ordena', 'boto-secundari boto-petit', function () { ordenaFinestres(); }, 'Col·loca les finestres: primer els grups de matí i després els de tarda, seguits (dels més joves als més grans, cicle per cicle: 1r i 2n), i a sota el professorat')
+      el('span', { class: 'ed-pas-parella' }, [
+        boto('▦ Ordena', 'boto-secundari boto-petit', function () { ordenaFinestres(); }, 'Col·loca les finestres: primer els grups de matí i després els de tarda, seguits (dels més joves als més grans, cicle per cicle: 1r i 2n), i a sota el professorat'),
+        (function () { var b = boto('', 'boto-secundari boto-petit ed-boto-candaus', function () { dialegCandaus(D); }, 'Posa o treu el cadenat 🔒 a tot el que és de grups o persones que triïs (el que hi ha posat no es mourà; el que és a la safata s\'hi quedarà)'); b.innerHTML = SVG_CANDAU_TANCAT.replace(/width="12" height="12"/, 'width="14" height="14"'); return b; })()
+      ])
     ]);
     var caixa = el('div', { class: 'ed-pastilles' }, [
       el('div', { class: 'ed-pas-files' }, [
@@ -768,6 +771,62 @@
     E.fin.forEach(function (f, i) { f.z = i + 1; });
     E.scrollZona = 0;
     desaFinestres(); repinta();
+  }
+
+  /** 🔒 Candaus per grups o persones: tot el que hi tenen (posat o a la safata) queda fixat. */
+  function dialegCandaus(D) {
+    var triats = {};
+    var pastilla = function (clau, text, color) {
+      var p = el('button', { type: 'button', class: 'ed-pas ed-candau-tria', text: text, style: color ? 'background:' + color.fons + ';color:' + color.text + ';border-color:' + color.vora : '' });
+      p.addEventListener('click', function () { if (triats[clau]) delete triats[clau]; else triats[clau] = true; p.classList.toggle('triat', !!triats[clau]); resum(); });
+      p.setAttribute('data-clau', clau);
+      return p;
+    };
+    var pG = D.grups.map(function (g) { return pastilla('G|' + g, g, A.color(g)); });
+    var pD = D.docs.map(function (a) { return pastilla('D|' + a, a); });
+    var marca = function (llista, v) { llista.forEach(function (p) { var k = p.getAttribute('data-clau'); if (v) triats[k] = true; else delete triats[k]; p.classList.toggle('triat', v); }); resum(); };
+    var info = el('p', { class: 'suau' });
+    function objectiu() {
+      var g = {}, d = {};
+      Object.keys(triats).forEach(function (k) { var x = k.split('|'); (x[0] === 'G' ? g : d)[x[1]] = true; });
+      return {
+        bl: blocs().filter(function (b) { return b.Actiu !== false && delMeu(original(b.ID) || b) && (g[String(b.Grup)] || docents(b).some(function (a) { return d[a]; })); }),
+        ss: files('Altres sessions').map(efS).filter(function (x) {
+          return x.Actiu !== false && !(E.ses[x.ID] || {}).esborra && sessioMeva(sessioOriginal(x.ID) || x) && sesFixable(x) && (d[String(x.Docent || '')] || g[String(x.Grup || '')]);
+        })
+      };
+    }
+    function resum() {
+      var o = objectiu(), posats = o.bl.filter(teHora).length + o.ss.filter(teHora).length, total = o.bl.length + o.ss.length;
+      info.textContent = Object.keys(triats).length ? total + ' blocs i sessions (' + posats + ' posats a l\'horari i ' + (total - posats) + ' a la safata) · ' + (o.bl.filter(esFix).length + o.ss.filter(esFix).length) + ' ja porten 🔒' : 'Clica els grups o les persones.';
+    }
+    function executa(fixa) {
+      var o = objectiu();
+      if (!o.bl.length && !o.ss.length) { A.toast('No hi ha res a fixar: tria algun grup o alguna persona.', 'error'); return; }
+      tancaModal();
+      var d0 = instantania(); d0.desc = (fixa ? 'Posar' : 'Treure') + ' candaus'; E.desfer.push(d0); E.refer = [];
+      o.bl.forEach(function (x) { if (esFix(x) !== fixa) { E.esborrany[x.ID] = Object.assign({}, E.esborrany[x.ID] || {}, { Fix: fixa }); netejaFix(x.ID); } });
+      o.ss.forEach(function (x) {
+        if (esFix(x) === fixa) return;
+        E.ses[x.ID] = Object.assign({}, E.ses[x.ID] || {}, { Fix: fixa });
+        var so = sessioOriginal(x.ID); if (so && esFix(so) === fixa) { delete E.ses[x.ID].Fix; if (!Object.keys(E.ses[x.ID]).length) delete E.ses[x.ID]; }
+      });
+      A.toast(fixa ? '🔒 Fixat: el que hi ha posat no es mourà i el que és a la safata s\'hi quedarà. Recorda desar.' : '🔓 Candaus trets: el generador ja ho pot moure. Recorda desar.', 'ok');
+      repinta();
+    }
+    obreModal('🔒 Candaus per grups o persones', [
+      el('p', { class: 'ajuda', text: 'Clica els grups o les persones (s\'enfosqueixen). Amb «Executa», tot el que tenen queda amb el cadenat: el que hi ha posat no es mourà de lloc, i el que és a la safata s\'hi quedarà (el generador no el col·locarà). Les reunions sempre porten cadenat.' }),
+      el('div', { class: 'ed-candau-fila' }, [el('strong', { text: 'Grups ' }), boto('Tots', 'boto-secundari boto-petit', function () { marca(pG, true); }), boto('Cap', 'boto-secundari boto-petit', function () { marca(pG, false); })]),
+      el('div', { class: 'ed-candau-pastilles' }, pG),
+      el('div', { class: 'ed-candau-fila' }, [el('strong', { text: 'Professorat ' }), boto('Tots', 'boto-secundari boto-petit', function () { marca(pD, true); }), boto('Cap', 'boto-secundari boto-petit', function () { marca(pD, false); })]),
+      el('div', { class: 'ed-candau-pastilles' }, pD),
+      info
+    ], [
+      boto('🔒 Executa', 'boto', function () { executa(true); }),
+      boto('🔓 Treu els candaus', 'boto-secundari', function () { executa(false); }),
+      boto('Cancel·la', 'boto-secundari', function () { tancaModal(); repinta(); })
+    ]);
+    resum();
   }
 
   /** Una finestra flotant amb l'horari (editable) d'un docent, grup o aula, i la seva safata. */
