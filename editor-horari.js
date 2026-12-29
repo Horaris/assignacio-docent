@@ -151,6 +151,55 @@
     });
     if (Object.keys(nou).length) E.esborrany[id] = nou; else delete E.esborrany[id];
   }
+  /** 🧹 Treu a la safata tots els blocs i sessions del departament triat (no les reunions). Pregunta pels fixats (🔒). */
+  function buidaHorari() {
+    var dep = E.dep; if (!dep) return;
+    var l = limits(), D = delDepartament(dep), docs = {}, grups = {};
+    D.docs.forEach(function (a) { docs[a] = true; }); D.grups.forEach(function (g) { grups[g] = true; });
+    var depDe = {}; files('Mòduls per grup').forEach(function (f) { depDe[f.Grup + '|' + f['Mòdul']] = String(f.Departament || ''); });
+    var bl = blocs().filter(function (b) { return teHora(b) && depDe[b.Grup + '|' + b['Mòdul']] === dep && delMeu(original(b.ID) || b); });
+    var ss = files('Altres sessions').map(efS).filter(function (x) {
+      return x.Tipus !== 'Reunió' && !(E.ses[x.ID] || {}).esborra && teHora(x) && sessioMeva(sessioOriginal(x.ID) || x)
+        && (x.Docent ? docs[String(x.Docent)] : grups[String(x.Grup)]);
+    });
+    var nomDep = (departaments().filter(function (d) { return d.id === dep; })[0] || { nom: dep }).nom;
+    if (!bl.length && !ss.length) { A.toast('No hi ha res col·locat a l\'horari de ' + nomDep + ' (les reunions no compten).'); return; }
+    var fB = bl.filter(esFix).length, fS = ss.filter(esFix).length;
+    var fes = function (ambFixats) {
+      tancaModal();
+      var d0 = instantania(); d0.desc = 'Treure-ho tot (' + nomDep + ')'; E.desfer.push(d0);
+      var nb = 0, ns = 0;
+      bl.forEach(function (b) {
+        if (esFix(b) && !ambFixats) return;
+        var o = original(b.ID), c = Object.assign({}, E.esborrany[b.ID] || {}, { Dia: '', Inici: '', Final: '' });
+        if (esFix(b)) c.Fix = false;
+        if (o && !esFix(o)) delete c.Fix;
+        E.esborrany[b.ID] = c; nb++;
+      });
+      ss.forEach(function (x) {
+        if (esFix(x) && !ambFixats) return;
+        var o = sessioOriginal(x.ID), c = Object.assign({}, E.ses[x.ID] || {}, { Dia: '', Inici: '', Final: '' });
+        if (esFix(x)) c.Fix = false;
+        if (o && !esFix(o)) delete c.Fix;
+        E.ses[x.ID] = c; ns++;
+      });
+      E.refer = [];
+      A.toast('🧹 ' + nb + ' blocs i ' + ns + ' sessions a la safata. No s\'ha desat res: «↺ Desfés» ho torna a posar com estava.', 'ok');
+      repinta();
+    };
+    var cos = [el('p', { text: 'Es trauran a la safata ' + bl.length + ' blocs i ' + ss.length + ' sessions (dedicacions, guàrdies, tutories…) de ' + nomDep + '. Les reunions es queden on són. No es desa res fins que cliquis «💾 Desa els canvis».' })];
+    if (fB + fS) {
+      cos.push(el('p', {}, [el('strong', { text: 'N\'hi ha ' + (fB + fS) + ' amb el cadenat 🔒' }), ' (' + fB + ' blocs i ' + fS + ' sessions). Els vols treure també?']));
+      obreModal('🧹 Treure-ho tot de l\'horari', cos, [
+        opcio('Sí, treu-ho tot', 'També els que porten 🔒 (es desfixen)', 'risc', function () { fes(true); }),
+        opcio('No, deixa els que porten 🔒', 'Treu la resta i deixa els fixats al seu lloc', '', function () { fes(false); }),
+        opcio('Cancel·la', '', 'neutra', function () { repinta(); })]);
+    } else {
+      obreModal('🧹 Treure-ho tot de l\'horari', cos, [
+        opcio('Treu-ho tot', '', 'risc', function () { fes(true); }),
+        opcio('Cancel·la', '', 'neutra', function () { repinta(); })]);
+    }
+  }
   function aplicaVarios(llistaCanvis, desc) {
     var d0 = instantania(); d0.desc = desc || ''; E.desfer.push(d0);
     var copia = E.desfer.length;
@@ -1431,6 +1480,8 @@
       E.esborrany = {}; E.ses = {}; E.dis = {}; E.desfer = []; E.refer = []; E.selS = null; repinta();
     }, 'Descarta tots els canvis sense desar');
     bDescarta.disabled = !n;
+    var bBuida = boto('🧹 Treu-ho tot', 'boto-secundari boto-petit', buidaHorari, 'Treu a la safata tots els blocs i sessions del departament (les reunions es queden)');
+    bBuida.disabled = !E.dep;
     var bDesa = boto('💾 Desa els canvis', 'boto-petit', desa);
     bDesa.disabled = !n;
     var bVersions = boto('🕘 Versions', 'boto-secundari boto-petit', dialegVersions, 'Llista de versions desades: torna a qualsevol d\'elles o canvia\'n el nom');
@@ -1438,7 +1489,7 @@
     var estat = el('div', { class: 'ed-estat' + (n ? ' pendents' : '') }, [
       el('div', { class: 'ed-barra-esq' }, [bDesfes, bRefes, el('span', { class: 'ed-info-lloc' })]),
       el('div', { class: 'ed-barra-mig' }, [bGenera]),
-      el('div', { class: 'ed-barra-dre' }, [bDescarta, bDesa, bVersions, bombolla(n)])]);
+      el('div', { class: 'ed-barra-dre' }, [bDescarta, bBuida, bDesa, bVersions, bombolla(n)])]);
     dreta.appendChild(estat);
 
     // Bloc seleccionat
