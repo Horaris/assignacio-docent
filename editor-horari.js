@@ -160,6 +160,11 @@
 
   /** Vista compacta d'una finestra: per defecte, les del professorat (es canvia amb ⇕ a la capçalera de cada finestra). */
   function compactaFin(f) { return f.compacta != null ? !!f.compacta : true; }
+  /** Nom que es veu a l'horari: les tutories de grup surten com «Tutoria» (les de PFI conserven el seu codi). */
+  function nomSessio(s) {
+    if (s.Tipus === 'Tutoria' && !/PFI/i.test(String(s.Grup || '') + ' ' + String(s.Codi || ''))) return 'Tutoria';
+    return s.Codi || s.Tipus || '';
+  }
   /* ================= Graelles horàries ================= */
   var CACHE_G = null;
   function graelles() {
@@ -1364,7 +1369,7 @@
     var ini = minuts(s.Inici), fi = minuts(s.Final), c = E.ses[s.ID] || {};
     var d = el('div', { class: 'ed-fixa' + (c.esborra ? ' esborrada' : '') + (Object.keys(c).length ? ' modificat' : '') + (E.selS === s.ID ? ' seleccionat' : ''),
       tabindex: '0', title: (s.Codi || '') + ' · ' + (s.Nom || s.Tipus || '') + (s.Docent ? '\nDocent: ' + s.Docent : '') + (s.Grup ? '\nGrup: ' + s.Grup : '') + (s.Espai ? '\nAula: ' + s.Espai : '') + '\nArrossega-la per moure-la, o fes-hi doble clic per marcar-la (esborrar-la, fixar-la o canviar-la d\'hora)' }, [
-      el('span', { class: 'ed-bloc-hora', text: s.Inici }), el('span', { class: 'ed-fixa-codi', text: (c.esborra ? '🗑 ' : '') + (s.Codi || s.Tipus || '') })]);
+      el('span', { class: 'ed-bloc-hora', text: s.Inici }), el('span', { class: 'ed-fixa-codi', text: (c.esborra ? '🗑 ' : '') + nomSessio(s) })]);
     // Qui i on: el docent (o el grup, a la finestra d'un docent) i l'aula
     var aDocent = /^Docent\|/.test(E.pintantFin || '');
     var qui = aDocent ? (s.Grup || '') : (s.Docent || '');
@@ -1545,7 +1550,7 @@
         el('span', { class: 'ed-h-ini', text: 'XX:XXh' }), el('span', { class: 'ed-h-fi', text: 'XX:XXh' }),
         el('span', { class: 'ed-bloc-durada', text: '1 h' }),
         el('div', { class: 'ed-bloc-cos' }, [
-          el('strong', { class: 'ed-bloc-codi', text: x.Codi || 'Tutoria' }),
+          el('strong', { class: 'ed-bloc-codi', text: nomSessio(x) }),
           el('span', { class: 'ed-bloc-sub', text: aDoc ? (x.Grup || '') : (x.Docent || x.Grup || '') }),
           x.Espai ? el('span', { class: 'ed-bloc-aula', text: '🚪 ' + x.Espai }) : null])]);
       it.style.background = c.fons; it.style.borderColor = c.vora; it.style.color = c.text;
