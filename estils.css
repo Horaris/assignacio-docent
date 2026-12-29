@@ -1684,3 +1684,9 @@ body.amb-calaix .ed-barra { top: var(--alt-barra, 68px); }
 /* Diàleg de conflictes: el desplegable de l'aula no surt del marge */
 .ed-accio-amb-camp { grid-template-columns: minmax(0, 1fr) minmax(0, 200px); }
 .ed-accio-amb-camp > select { min-width: 0; max-width: 100%; width: 100%; box-sizing: border-box; }
+/* Barra de la dreta de les finestres: sempre visible i fàcil d'agafar */
+.ed-fin-graella { scrollbar-width: auto; scrollbar-color: #9aa3b2 #eef1f5; }
+.ed-fin-graella::-webkit-scrollbar { width: 12px; }
+.ed-fin-graella::-webkit-scrollbar-track { background: #eef1f5; border-radius: 6px; }
+.ed-fin-graella::-webkit-scrollbar-thumb { background: #9aa3b2; border-radius: 6px; border: 2px solid #eef1f5; }
+.ed-fin-graella::-webkit-scrollbar-thumb:hover { background: #6f7a8c; }

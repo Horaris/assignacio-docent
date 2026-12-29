@@ -159,7 +159,7 @@
   }
 
   /** Vista compacta d'una finestra: per defecte, les del professorat (es canvia amb ⇕ a la capçalera de cada finestra). */
-  function compactaFin(f) { return f.compacta != null ? !!f.compacta : f.tipus === 'Docent'; }
+  function compactaFin(f) { return f.compacta != null ? !!f.compacta : true; }
   /* ================= Graelles horàries ================= */
   var CACHE_G = null;
   function graelles() {
@@ -186,7 +186,8 @@
     return g;
   }
   var GRUPS_TARDA_H = ['PFIH'];
-  var AMPLE_BARRA = 14;                                   // barra de desplaçament vertical de les finestres
+  var AMPLE_BARRA = 14;
+  var SEP_FIN = 22;                                       // separació entre finestres en obrir-les o ordenar-les                                   // barra de desplaçament vertical de les finestres
   function tardaH(grup) { return GRUPS_TARDA_H.indexOf(String(grup)) >= 0; }
   /** Graella d'un bloc per a una xarxa (la tarda del PFI d'hoteleria és diferent). */
   function seqDe(b, xarxa) { var G = graelles(); return xarxa === 'tarda' && b && tardaH(b.Grup) ? G.tardaH : G[xarxa]; }
@@ -410,6 +411,7 @@
     var t = E.espais[E.dep || ''] || {};
     E.fin = (t.fin || []).filter(function (f) { return f && f.tipus && f.element; });
     E.fin.forEach(function (f) { if (!f.v2) { f.v2 = 1; f.zoom = 1; f.auto = true; } });   // finestres d'abans: nova escala
+    E.fin.forEach(function (f) { if (!f.v3) { f.v3 = 1; f.auto = true; } });                 // vista compacta nova: es reajusten un cop
     E.llenc = Math.max(600, t.llenc || 0);
     E.scrollZona = t.scroll || 0;
     E.actiu = t.actiu || null;
@@ -439,7 +441,7 @@
       for (var yy = 10; !lloc && yy < (E.llenc || 600); yy += 20) for (var xx = 10; xx + 440 <= ample; xx += 20) if (lliure(xx, yy)) { lloc = [xx, yy]; break; }
       if (!lloc) lloc = [10 + (n % 6) * 30, 10 + (n % 6) * 30];
       f = { tipus: q.tipus, element: String(q.element), x: lloc[0], y: lloc[1],
-        w: 520, h: 600, zoom: 1, z: zmax + 1, v2: 1, auto: true };
+        w: 520, h: 600, zoom: 1, z: zmax + 1, v2: 1, v3: 1, auto: true };
       E.fin.push(f);
     } else f.z = zmax + 1;
     E.actiu = clauQ(q);
@@ -581,7 +583,7 @@
     var zmax = E.fin.reduce(function (m, x) { return Math.max(m, x.z || 0); }, 0);
     qs.forEach(function (q) {
       if (finestraDe(q)) return;
-      E.fin.push({ tipus: q.tipus, element: String(q.element), x: 10, y: 10, w: 430, h: 400, zoom: 1, z: ++zmax, v2: 1, auto: true });
+      E.fin.push({ tipus: q.tipus, element: String(q.element), x: 10, y: 10, w: 430, h: 400, zoom: 1, z: ++zmax, v2: 1, v3: 1, auto: true });
     });
     E.ordenaDespres = com || true;
     desaFinestres(); repinta();
@@ -631,10 +633,10 @@
       var x = 10, altFila = 0;
       l.forEach(function (f) {
         var h = f.min ? 40 : f.h;
-        if (x > 10 && x + f.w > ample) { y += altFila + 10; x = 10; altFila = 0; }   // no hi cap: fila nova
-        f.x = x; f.y = y; x += f.w + 10; altFila = Math.max(altFila, h);
+        if (x > 10 && x + f.w > ample) { y += altFila + SEP_FIN; x = 10; altFila = 0; }   // no hi cap: fila nova
+        f.x = x; f.y = y; x += f.w + SEP_FIN; altFila = Math.max(altFila, h);
       });
-      y += altFila + 14;
+      y += altFila + SEP_FIN + 4;
     });
     E.fin.forEach(function (f, i) { f.z = i + 1; });
     E.scrollZona = 0;
@@ -707,7 +709,7 @@
       files('Altres sessions').map(efS).forEach(function (s) { var i = minuts(s.Inici), z = minuts(s.Final); if (i == null || z == null || !sessioDe(s, sel) || (E.ses[s.ID] || {}).esborra) return; ini = Math.min(ini, i); fi = Math.max(fi, z); });
       if (ini < fi) rang = { min: Math.floor(ini / 60) * 60, max: Math.ceil(fi / 60) * 60 };
     }
-    if (f.tipus === 'Docent') mati = tarda = true;            // el professorat: sempre de 8:00 a 21:00
+    mati = tarda = true;                                      // es dibuixa sempre tot el dia (8:00–21:00); la vista compacta n'ensenya l'estona ocupada
     var xs = (mati || !tarda ? M : []).concat(tarda || !mati ? ['tarda'] : []);
     var pxAbans = PX; PX = PX_FIN; E.pintantFin = clauQ(q);
     var gr = graella(sel, ambHora, M, xs), sf = safataNode(safata, sel, true);
