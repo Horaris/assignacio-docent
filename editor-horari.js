@@ -886,7 +886,7 @@
       var node = x[2], h3 = node && node.querySelector('h3');
       var text = x[1] || (h3 ? h3.textContent : x[0]);
       var b = el('button', { type: 'button', class: 'ed-despl' + (E.obert === x[0] ? ' obert' : '') + (node ? '' : ' buit') + (x[0] === 'conflictes' && /^⚠/.test(text) ? ' amb-avis' : ''),
-        title: node ? (E.obert === x[0] ? 'Plega' : 'Desplega') : (x[0] === 'bloc' ? 'Clica un bloc de l\'horari per triar-lo' : '') }, [
+        title: node ? (E.obert === x[0] ? 'Plega' : 'Desplega') : (x[0] === 'bloc' ? 'Fes doble clic a un bloc de l\'horari per triar-lo' : '') }, [
         el('span', { text: text }), el('span', { class: 'ed-despl-fletxa', text: E.obert === x[0] ? '▴' : '▾' })]);
       if (!node) b.disabled = true;
       if (x[0] === 'safata') {   // es pot deixar un bloc a sobre del botó per treure'l a la safata, encara que estigui plegada
@@ -971,7 +971,7 @@
       llistaP.forEach(function (p) { var k = p.tipus + '|' + p.element; if (vistos[k]) return; vistos[k] = true; pest.appendChild(pestanya(p, false)); });
       pest.appendChild(el('span', { class: 'ed-nav-info', text: 'del bloc ' + b['Mòdul'] + ' · ' + b.Grup }));
     } else {
-      pest.appendChild(el('span', { class: 'ed-nav-info', text: 'Clica un bloc per veure aquí l\'horari del seu grup, de les seves aules i dels altres docents.' }));
+      pest.appendChild(el('span', { class: 'ed-nav-info', text: 'Fes doble clic a un bloc per veure aquí l\'horari del seu grup, de les seves aules i dels altres docents.' }));
     }
     barra.appendChild(pest);
     return barra;
@@ -1354,14 +1354,16 @@
       .concat(cf.map(function (z) { return GRAVETAT[z.gravetat].icona + ' ' + z.text; })).filter(Boolean).join('\n');
     d.addEventListener('dragstart', function (ev) { iniciaArrossegament(b.ID, ev); });
     d.addEventListener('dragend', acabaArrossegament);
-    d.addEventListener('click', function (ev) { ev.stopPropagation(); E.ressalta = null; E.sel = E.sel === b.ID && E.selFin === fk ? null : b.ID; E.selFin = fk; E.selS = null; repinta(); });
+    // Marcar un bloc: doble clic (un sol clic no fa res; per moure'l, s'arrossega amb el botó esquerre premut)
+    d.addEventListener('click', function (ev) { ev.stopPropagation(); });
+    d.addEventListener('dblclick', function (ev) { ev.stopPropagation(); ev.preventDefault(); E.ressalta = null; E.sel = E.sel === b.ID && E.selFin === fk ? null : b.ID; E.selFin = fk; E.selS = null; repinta(); });
     d.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); E.sel = E.sel === b.ID && E.selFin === fk ? null : b.ID; E.selFin = fk; repinta(); } });
     return d;
   }
   function caixaFixa(s, min, left, w) {
     var ini = minuts(s.Inici), fi = minuts(s.Final), c = E.ses[s.ID] || {};
     var d = el('div', { class: 'ed-fixa' + (c.esborra ? ' esborrada' : '') + (Object.keys(c).length ? ' modificat' : '') + (E.selS === s.ID ? ' seleccionat' : ''),
-      tabindex: '0', title: (s.Codi || '') + ' · ' + (s.Nom || s.Tipus || '') + (s.Docent ? '\nDocent: ' + s.Docent : '') + (s.Grup ? '\nGrup: ' + s.Grup : '') + (s.Espai ? '\nAula: ' + s.Espai : '') + '\nArrossega-la per moure-la, o clica-la per esborrar-la, fixar-la o canviar-la d\'hora' }, [
+      tabindex: '0', title: (s.Codi || '') + ' · ' + (s.Nom || s.Tipus || '') + (s.Docent ? '\nDocent: ' + s.Docent : '') + (s.Grup ? '\nGrup: ' + s.Grup : '') + (s.Espai ? '\nAula: ' + s.Espai : '') + '\nArrossega-la per moure-la, o fes-hi doble clic per marcar-la (esborrar-la, fixar-la o canviar-la d\'hora)' }, [
       el('span', { class: 'ed-bloc-hora', text: s.Inici }), el('span', { class: 'ed-fixa-codi', text: (c.esborra ? '🗑 ' : '') + (s.Codi || s.Tipus || '') })]);
     // Qui i on: el docent (o el grup, a la finestra d'un docent) i l'aula
     var aDocent = /^Docent\|/.test(E.pintantFin || '');
@@ -1380,7 +1382,8 @@
       d.addEventListener('dragstart', function (ev) { iniciaArrossegamentSessio(s.ID, ev); });
       d.addEventListener('dragend', acabaArrossegament);
     }
-    d.addEventListener('click', tria);
+    d.addEventListener('click', function (ev) { ev.stopPropagation(); });
+    d.addEventListener('dblclick', function (ev) { ev.preventDefault(); tria(ev); });
     d.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); tria(ev); } });
     d.style.top = (ini - min) * PX + 1 + 'px'; d.style.height = Math.max((fi - ini) * PX - 3, 12) + 'px';
     d.style.left = 'calc(' + left + '% + 2px)'; d.style.width = 'calc(' + w + '% - 4px)';
@@ -1536,11 +1539,12 @@
       ordreS.sort().forEach(function (k) {
         var l = grupsS[k], x = l[0], t = window.Horari && window.Horari.tipusSessio ? window.Horari.tipusSessio(x) : (x.Tipus || '');
         var chip = el('div', { class: 'ed-ses-safata' + (E.selS === x.ID ? ' seleccionat' : '') + (/Guàrdia/.test(t) ? ' guardia' : /Tutoria/.test(t) ? ' tutoria' : ''), draggable: 'true', tabindex: '0',
-          title: (x.Codi || '') + ' · ' + (x.Nom || t) + (x.Grup ? '\nGrup: ' + x.Grup : '') + (x.Docent ? '\nDocent: ' + x.Docent : '') + '\n' + l.length + (l.length === 1 ? ' sessió' : ' sessions') + ' sense hora. Arrossega-la a l\'horari o clica-la i després clica una franja.' },
+          title: (x.Codi || '') + ' · ' + (x.Nom || t) + (x.Grup ? '\nGrup: ' + x.Grup : '') + (x.Docent ? '\nDocent: ' + x.Docent : '') + '\n' + l.length + (l.length === 1 ? ' sessió' : ' sessions') + ' sense hora. Arrossega-la a l\'horari, o fes-hi doble clic i després clica una franja.' },
           [el('strong', { text: x.Codi || t }), l.length > 1 ? el('span', { class: 'ed-ses-n', text: '×' + l.length }) : null]);
         chip.addEventListener('dragstart', function (ev) { iniciaArrossegamentSessio(x.ID, ev); });
         chip.addEventListener('dragend', acabaArrossegament);
-        chip.addEventListener('click', function (ev) { ev.stopPropagation(); var tria = E.selS !== x.ID; E.selS = tria ? x.ID : null; E.selSSafata = tria; E.sel = null; repinta(); });
+        chip.addEventListener('click', function (ev) { ev.stopPropagation(); });
+        chip.addEventListener('dblclick', function (ev) { ev.stopPropagation(); ev.preventDefault(); var tria = E.selS !== x.ID; E.selS = tria ? x.ID : null; E.selSSafata = tria; E.sel = null; repinta(); });
         caixaS.appendChild(chip);
       });
       zona.appendChild(caixaS);
