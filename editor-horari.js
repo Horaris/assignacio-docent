@@ -2013,8 +2013,9 @@
         opcions: { segons: segons, canviMinim: canviMinim, millora: !!millora, ambSafata: true, frangesESO: graelles().eso.length > 0 }
       };
       avis(); rellotge = setInterval(avis, 1000);
-      return fetch(perm.url + '/resol', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Permis-Motor': perm.permis }, body: JSON.stringify(dades) })
-        .then(function (resp) { return resp.json().catch(function () { return { ok: false, error: 'resposta no vàlida (' + resp.status + ')' }; }); })
+      // En flux: el motor envia una línia cada 15 s mentre calcula (perquè la xarxa no talli la connexió) i al final el resultat
+      return fetch(perm.url + '/resol?flux=1', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Permis-Motor': perm.permis }, body: JSON.stringify(dades) })
+        .then(function (resp) { return llegeixFlux(resp).then(function (j) { return j || { ok: false, error: 'resposta no vàlida (' + resp.status + ')' }; }); })
         .then(function (j) {
           if (!j || !j.ok) throw new Error('El motor ha respost amb un error: ' + (j && j.error || '?'));
           // Comptador d'ús: temps de càlcul d'aquesta crida (l'administrador el veu a Permisos)
@@ -2026,6 +2027,28 @@
       clearInterval(rellotge); A.carregant(false);
       carregaProposta(r.resultat || {}, grups, r, millora);
     }).catch(function (e) { clearInterval(rellotge); A.carregant(false); if (!A.errorSessio(e)) A.toast(e.message, 'error'); });
+  }
+  /** Llegeix la resposta del motor: línies JSON (la darrera és el resultat) o, si el motor és antic, un sol JSON. */
+  function llegeixFlux(resp) {
+    var text = '';
+    var final = function () {
+      try { return JSON.parse(text); } catch (e) { /* línies */ }
+      var linies = text.split('\n').filter(function (l) { return l.trim(); });
+      for (var i = linies.length - 1; i >= 0; i--) {
+        try { var j = JSON.parse(linies[i]); if (j && j.ok !== undefined) return j; } catch (e) { /* següent */ }
+      }
+      return null;
+    };
+    if (!resp.body || !resp.body.getReader) return resp.text().then(function (t) { text = t; return final(); });
+    var lector = resp.body.getReader(), dec = new TextDecoder();
+    var llegeix = function () {
+      return lector.read().then(function (r) {
+        if (r.done) { text += dec.decode(); return final(); }
+        text += dec.decode(r.value, { stream: true });
+        return llegeix();
+      });
+    };
+    return llegeix();
   }
   /** Blocs que el motor ha deixat a la safata, agrupats pel motiu (excés de dades, impossible o falta de temps). */
   function llistaNoColocats(l) {

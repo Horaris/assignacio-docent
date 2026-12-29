@@ -7,14 +7,15 @@ import hashlib
 import hmac
 import json
 import os
+import threading
 import time
 import traceback
 
-from flask import Flask, jsonify, request
+from flask import Flask, Response, jsonify, request
 
 import motor
 
-VERSIO = '2026-12-29a'
+VERSIO = '2026-12-29b'
 app = Flask(__name__)
 
 
@@ -80,11 +81,36 @@ def resol():
             return jsonify(ok=False, error='Hi ha més grups dels que permet el permís'), 403
         opc = dades.setdefault('opcions', {})
         opc['segons'] = min(float(opc.get('segons', 45)), float(perm.get('seg', 280)))
+    if request.args.get('flux') == '1':
+        return Response(resol_en_flux(dades), mimetype='application/x-ndjson',
+                        headers={'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no'})
     try:
         return jsonify(ok=True, versio=VERSIO, resultat=motor.resol(dades))
     except Exception as e:  # no es retorna cap dada d'entrada, només el missatge
         traceback.print_exc()
         return jsonify(ok=False, error='Error del motor: %s' % e), 500
+
+
+def resol_en_flux(dades):
+    """Càlculs llargs: mentre el motor treballa s'envia una línia «{"t": segons}» cada 15 s perquè cap xarxa ni cap
+    servidor intermedi talli la connexió per inactivitat; l'última línia és el resultat."""
+    sortida = {}
+
+    def feina():
+        try:
+            sortida['r'] = dict(ok=True, versio=VERSIO, resultat=motor.resol(dades))
+        except Exception as e:  # no es retorna cap dada d'entrada, només el missatge
+            traceback.print_exc()
+            sortida['r'] = dict(ok=False, error='Error del motor: %s' % e)
+    t0 = time.time()
+    fil = threading.Thread(target=feina, daemon=True)
+    fil.start()
+    yield json.dumps({'t': 0}) + '\n'
+    while fil.is_alive():
+        fil.join(15)
+        if fil.is_alive():
+            yield json.dumps({'t': round(time.time() - t0)}) + '\n'
+    yield json.dumps(sortida.get('r') or dict(ok=False, error='El motor no ha tornat cap resultat')) + '\n'
 
 
 if __name__ == '__main__':
