@@ -616,6 +616,23 @@ var ACCIONS = {
     });
     return { versions: ordre.reverse().slice(0, 300).map(function (id) { return per[id]; }) };
   },
+  /** Canvia el nom d'una versió desada. params: { id, nom, dep } */
+  reanomenaVersio: function (u, p) {
+    if (u.sucre || !potHoraris_(u)) throw errorPublic_('No tens permís per canviar les versions.', 'permis');
+    var id = net(p.id), nom = net(p.nom).slice(0, 80), dep = net(p.dep), deps = horarisDeps_(u);
+    if (deps && deps.indexOf(dep) < 0) throw errorPublic_('No és del teu departament.', 'permis');
+    var sh = llibre_().getSheetByName(PESTANYA_VERSIONS);
+    if (!sh || sh.getLastRow() < 2) throw errorPublic_('No trobo aquesta versió.', 'no_trobat');
+    var ids = sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues(), n = 0, abans = '';
+    ids.forEach(function (r, i) {
+      if (String(r[0]) !== id) return;
+      var c = sh.getRange(i + 2, 4); if (!n) abans = String(c.getValue() || '');
+      c.setNumberFormat('@').setValue(nom); n++;
+    });
+    if (!n) throw errorPublic_('No trobo aquesta versió.', 'no_trobat');
+    registrar_(u, 'Versió de l\'horari: nom canviat', PESTANYA_VERSIONS, id, abans, nom, '');
+    return { ok: true };
+  },
   /**
    * Com estaven els blocs i les sessions d'un departament just després d'una versió (id = '' → abans del primer desat).
    * Només torna els que s'han mogut després; el client els carrega a l'editor com a esborrany.
@@ -1529,7 +1546,7 @@ function mouADotacions_(u, acr, sit, registres) {
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
 /** Versió del codi del servidor: l'app l'ensenya per saber si l'Apps Script publicat és l'últim. */
-var VERSIO_API = '2026-12-27g';
+var VERSIO_API = '2026-12-29a';
 
 var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-', 'Dotacions': 'DOT-' };
 

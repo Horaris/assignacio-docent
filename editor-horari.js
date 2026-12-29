@@ -521,13 +521,13 @@
     }
     var fila = function (etiqueta, nodes) { return el('div', { class: 'ed-pas-fila' }, [el('span', { class: 'ed-pas-etiq', text: etiqueta })].concat(nodes.length ? nodes : [el('span', { class: 'suau', text: 'cap' })])); };
     // Espais: desplegable (del departament i aules de teoria dels seus grups) + cercador de qualsevol espai
-    var selE = el('select', { class: 'ed-pas-esp' }, [el('option', { value: '', text: '🚪 Espais del departament…' }),
+    var selE = el('select', { class: 'ed-pas-esp', title: 'Espais del departament i aules de teoria dels seus grups' }, [el('option', { value: '', text: '🚪 Espais' }),
       el('optgroup', { label: 'Tallers, laboratoris i altres' }, D.espais.map(function (e) { return el('option', { value: e, text: e + (nomEspai(e) ? ' · ' + nomEspai(e) : '') }); })),
       el('optgroup', { label: 'Aules de teoria dels seus grups' }, D.teoria.map(function (e) { return el('option', { value: e, text: e + (nomEspai(e) ? ' · ' + nomEspai(e) : '') }); }))]);
     selE.addEventListener('change', function () { if (selE.value) { obreFinestra({ tipus: 'Aula', element: selE.value }); repinta(); } });
     // Cercador de qualsevol espai: llista pròpia (compacta: número i nom en una línia), no la del navegador
     var totsE = opcionsEntitat('Aula'), dl = null;
-    var cerca = el('input', { type: 'search', class: 'ed-pas-cerca', placeholder: '🔎 Busca un espai…', autocomplete: 'off' });
+    var cerca = el('input', { type: 'search', class: 'ed-pas-cerca', placeholder: '🔍', title: 'Escriu el número o el nom de qualsevol espai', autocomplete: 'off' });
     var llistaE = el('div', { class: 'ed-cerca-llista', hidden: 'hidden' }), triaE = -1;
     var caixaCerca = el('span', { class: 'ed-cerca' }, [cerca, llistaE]);
     function obreEspai(e) { cerca.value = ''; llistaE.hidden = true; obreFinestra({ tipus: 'Aula', element: e }); repinta(); }
@@ -567,13 +567,12 @@
       boto('👥 Obre tots els grups', 'boto-secundari boto-petit', function () { obreMolts(qG); }, 'Obre les finestres de tots els grups del departament, ordenades'),
       boto('👤 Obre tots els profes', 'boto-secundari boto-petit', function () { obreMolts(qD); }, 'Obre les finestres de tot el professorat del departament, ordenades'),
       prepSessions(),
-      boto('⚙️ Genera horari', 'boto-petit', function () { dialegMotor(D.grups); }, 'Calcula amb el motor una proposta d\'horari per als grups del departament (es carrega com a esborrany: la revises i la desas o la descartes)'),
       boto('🂠 Profes en ventall', 'boto-secundari boto-petit', function () { obreMolts(qD, 'ventall'); }, 'Obre el professorat (o col·loca el que ja és obert) un sobre l\'altre, en ventall: cada finestra un 25 % a la dreta i un 5 % avall'),
       boto('▦ Ordena', 'boto-secundari boto-petit', function () { ordenaFinestres(); }, 'Col·loca les finestres: primer els grups de matí i després els de tarda, seguits (dels més joves als més grans, cicle per cicle: 1r i 2n), i a sota el professorat')
     ]);
     return el('div', { class: 'ed-pastilles' }, [
       el('div', { class: 'ed-pas-files' }, [
-        el('div', { class: 'ed-pas-fila' }, [el('span', { class: 'ed-pas-etiq', text: 'Departament' }), selD,
+        el('div', { class: 'ed-pas-fila' }, [selD,
           el('span', { class: 'ed-pas-sep' }), selE, caixaCerca].concat(oberts2)),
         fila('Grups', D.grups.map(function (g) { return pas({ tipus: 'Grup', element: g }, g, nomCurtGrup(g), A.color(g)); })),
         fila('Professorat', D.docs.map(function (a) { return pas({ tipus: 'Docent', element: a }, a, nomCurtDocent(a)); }))]),
@@ -886,7 +885,19 @@
     E.triatAbans = triat;
     E.modeDis = false;
     if (estat) barra.appendChild(estat);
-    var pestanyes = el('div', { class: 'ed-desplegables' });
+    // Botó «Info»: en passar-hi per sobre (o clicar-lo) deixa triar Bloc triat · Conflictes i avisos · Hores per col·locar
+    var nAv = 0, hPend = '';
+    var hC = seccions[1][2] && seccions[1][2].querySelector('h3'), hH = seccions[2][2] && seccions[2][2].querySelector('h3');
+    var mC = hC && hC.textContent.match(/\((\d+)\)/); if (mC) nAv = Number(mC[1]);
+    var mH = hH && hH.textContent.match(/\(([\d.,]+) h pendents\)/); if (mH) hPend = mH[1];
+    var info = el('div', { class: 'ed-info' + (E.obert ? ' obert' : '') });
+    var bInfo = el('button', { type: 'button', class: 'boto-secundari boto-petit ed-info-boto' + (nAv ? ' amb-avis' : ''), title: 'Bloc triat, conflictes i avisos, hores per col·locar' }, [
+      el('span', { text: 'ⓘ Info' }),
+      el('span', { class: 'ed-info-xifres', text: ' (' + nAv + (nAv === 1 ? ' avís' : ' avisos') + (hPend ? ' · ' + hPend + ' h pendents' : ' · tot col·locat') + ')' }),
+      el('span', { class: 'ed-despl-fletxa', text: E.obert ? ' ▴' : ' ▾' })]);
+    bInfo.addEventListener('click', function () { info.classList.toggle('desplegat'); });
+    var pestanyes = el('div', { class: 'ed-desplegables ed-info-menu' });
+    info.appendChild(bInfo); info.appendChild(pestanyes);
     seccions.forEach(function (x) {
       var node = x[2], h3 = node && node.querySelector('h3');
       var text = x[1] || (h3 ? h3.textContent : x[0]);
@@ -907,17 +918,21 @@
       b.addEventListener('click', function () {
         E.obert = E.obert === x[0] ? null : x[0];
         if (x[0] === 'dispo' && E.obert !== 'dispo' && E.modeDis) { E.modeDis = false; repinta(); return; }
+        info.classList.remove('desplegat');
         mostra();
       });
       pestanyes.appendChild(b);
     });
-    barra.appendChild(pestanyes);
+    var lloc = barra.querySelector('.ed-info-lloc');
+    if (lloc) lloc.appendChild(info); else barra.appendChild(info);
     function mostra() {
       Array.prototype.forEach.call(pestanyes.children, function (b, i) {
         var obert = E.obert === seccions[i][0];
         b.classList.toggle('obert', obert);
         b.querySelector('.ed-despl-fletxa').textContent = obert ? '▴' : '▾';
       });
+      info.classList.toggle('obert', !!E.obert);
+      var fl = bInfo.querySelector('.ed-despl-fletxa'); if (fl) fl.textContent = E.obert ? ' ▴' : ' ▾';
       desplegat.innerHTML = '';
       var s = seccions.filter(function (x) { return x[0] === E.obert; })[0];
       if (s && s[2]) { desplegat.appendChild(s[2]); desplegat.classList.add('actiu'); } else desplegat.classList.remove('actiu');
@@ -1403,22 +1418,27 @@
   function pintaPanell(dreta, sel, meus, safata) {
     // Canvis pendents
     var n = nCanvis();
+    if (n && !E.primerCanvi) E.primerCanvi = Date.now();          // per a l'avís de «fa estona que no deses»
+    if (!n) E.primerCanvi = null;
+    var bDesfes = boto('↺ Desfés', 'boto-secundari boto-petit', desfes, E.desfer.length ? 'Desfés: ' + (E.desfer[E.desfer.length - 1].desc || 'darrer canvi') : 'Res a desfer');
+    bDesfes.disabled = !E.desfer.length;
+    var potRefer = (E.refer || []).length && E.refer[E.refer.length - 1].n === E.desfer.length;
+    var bRefes = boto('Refés ↻', 'boto-secundari boto-petit', refes, potRefer ? 'Refés: ' + (E.refer[E.refer.length - 1].desc || 'el que has desfet') : 'Res a refer');
+    bRefes.disabled = !potRefer;
+    var grupsDep = E.dep ? delDepartament(E.dep).grups : [];
+    var bGenera = boto('⚙️ Genera horari', 'boto-petit', function () { dialegMotor(grupsDep); }, 'Calcula amb el motor una proposta d\'horari (es carrega com a esborrany: la revises i la desas o la descartes)');
+    var bDescarta = boto('✕ Descarta', 'boto-secundari boto-petit', function () {
+      if (!n || !window.confirm('Vols descartar els ' + n + ' canvis sense desar?')) return;
+      E.esborrany = {}; E.ses = {}; E.dis = {}; E.desfer = []; E.refer = []; E.selS = null; repinta();
+    }, 'Descarta tots els canvis sense desar');
+    bDescarta.disabled = !n;
+    var bDesa = boto('💾 Desa els canvis', 'boto-petit', desa);
+    bDesa.disabled = !n;
+    var bVersions = boto('🕘 Versions', 'boto-secundari boto-petit', dialegVersions, 'Llista de versions desades: torna a qualsevol d\'elles o canvia\'n el nom');
+    bVersions.disabled = !E.dep;
     var estat = el('div', { class: 'ed-estat' + (n ? ' pendents' : '') }, [
-      el('strong', { text: n ? n + (n === 1 ? ' canvi sense desar' : ' canvis sense desar') : 'Sense canvis pendents' })]);
-    var botons = el('div', { class: 'ed-botons' }, [
-      boto('↶ Desfés', 'boto-secundari boto-petit', desfes, E.desfer.length ? 'Desfés: ' + (E.desfer[E.desfer.length - 1].desc || 'darrer canvi') : 'Res a desfer'),
-      boto('Descarta', 'boto-secundari boto-petit', function () {
-        if (!n || !window.confirm('Vols descartar els ' + n + ' canvis sense desar?')) return;
-        E.esborrany = {}; E.ses = {}; E.dis = {}; E.desfer = []; E.selS = null; repinta();
-      }),
-      nomVersioInput(n),
-      boto('💾 Desa els canvis', 'boto-petit', desa),
-      selectorVersions()
-    ]);
-    botons.childNodes[0].disabled = !E.desfer.length;
-    botons.childNodes[1].disabled = !n;
-    botons.childNodes[2].disabled = !n;
-    estat.appendChild(botons);
+      el('div', { class: 'ed-barra-esq' }, [bDesfes, bRefes, bGenera, el('span', { class: 'ed-info-lloc' })]),
+      el('div', { class: 'ed-barra-dre' }, [bDescarta, bDesa, bVersions, bombolla(n)])]);
     dreta.appendChild(estat);
 
     // Bloc seleccionat
@@ -1745,9 +1765,42 @@
   function desfes() {
     var d = E.desfer.pop();
     if (!d) return;
+    var ara = instantania(); ara.desc = d.desc;
+    E.refer = E.refer || [];
+    E.refer.push({ snap: ara, desc: d.desc, n: E.desfer.length });     // es pot refer mentre no hi hagi cap canvi nou
     E.esborrany = d.esborrany; E.ses = d.ses || {}; E.dis = d.dis || {};
     A.toast('Desfet' + (d.desc ? ': ' + d.desc : ''));
     repinta();
+  }
+  function refes() {
+    var r = (E.refer || []).pop();
+    if (!r) return;
+    if (r.n !== E.desfer.length) { E.refer = []; A.toast('Ja hi ha canvis nous: no es pot refer.', 'error'); repinta(); return; }
+    var d = instantania(); d.desc = r.desc; E.desfer.push(d);
+    E.esborrany = r.snap.esborrany; E.ses = r.snap.ses || {}; E.dis = r.snap.dis || {};
+    A.toast('Refet' + (r.desc ? ': ' + r.desc : ''));
+    repinta();
+  }
+  /** Bombolla d'estat: verd (tot desat), de groc a vermell segons els canvis pendents; vermell intermitent si
+   *  n'hi ha més de 10 o fa 7 minuts que no deses. */
+  function bombolla(n) {
+    var b = el('span', { class: 'ed-bombolla' });
+    pintaBombolla(b, n);
+    if (!E.tBombolla) E.tBombolla = setInterval(function () {
+      var x = document.querySelector('.ed-bombolla'); if (x) pintaBombolla(x, nCanvis());
+      else { clearInterval(E.tBombolla); E.tBombolla = null; }
+    }, 15000);
+    return b;
+  }
+  function pintaBombolla(b, n) {
+    var minutsS = E.primerCanvi ? (Date.now() - E.primerCanvi) / 60000 : 0;
+    b.className = 'ed-bombolla' + (!n ? ' ok' : (n > 10 || minutsS >= 7 ? ' alarma' : ' pendent'));
+    b.textContent = !n ? '✓ Tot desat' : n + (n === 1 ? ' canvi sense desar' : ' canvis sense desar') + (minutsS >= 1 ? ' · ' + Math.floor(minutsS) + ' min' : '');
+    b.title = !n ? 'No hi ha cap canvi pendent' : 'Recorda clicar «💾 Desa els canvis»' + (minutsS >= 7 ? ' (fa ' + Math.floor(minutsS) + ' minuts que no deses)' : '');
+    if (n && n <= 10 && minutsS < 7) {
+      var t = (n - 1) / 9, hue = Math.round(50 - 50 * t);                // 1 canvi: groc · 10 canvis: vermell
+      b.style.background = 'hsl(' + hue + ', 95%, 84%)'; b.style.borderColor = 'hsl(' + hue + ', 80%, 50%)'; b.style.color = 'hsl(' + hue + ', 70%, 22%)';
+    } else { b.style.background = ''; b.style.borderColor = ''; b.style.color = ''; }
   }
 
   /** Deixar un bloc a la franja k d'una graella: si hi ha conflictes, s'obre el diàleg de decisió. */
@@ -2399,6 +2452,47 @@
       s.value = '';
     });
     return s;
+  }
+  /** Finestra de versions: llista dels desats del departament; tornar a una versió o canviar-ne el nom. */
+  function dialegVersions() {
+    var dep = E.dep; if (!dep) return;
+    E.versions = E.versions || {};
+    var cos = el('div', { class: 'ed-versions-llista' }, [el('p', { class: 'suau', text: 'Carregant…' })]);
+    obreModal('🕘 Versions de ' + (departaments().filter(function (d) { return d.id === dep; })[0] || { nom: dep }).nom, [
+      el('p', { class: 'ajuda', text: 'Cada «Desa els canvis» és una versió. Tria\'n una per tornar a aquell horari (es carrega com a esborrany: no es grava res fins que desis). Amb ✏️ li pots posar o canviar el nom.' }),
+      cos
+    ], [opcio('Tanca', '', 'neutra', function () { })]);
+    function pinta(llista) {
+      cos.innerHTML = '';
+      if (!llista.length) { cos.appendChild(el('p', { class: 'suau', text: 'Encara no hi ha cap versió desada.' })); return; }
+      llista.concat([{ id: '__inici' }]).forEach(function (v, i) {
+        var inici = v.id === '__inici';
+        var fila = el('div', { class: 'ed-versio' + (i === 0 ? ' actual' : '') });
+        var text = el('div', { class: 'ed-versio-text' }, inici ? [el('strong', { text: '⏮ Abans del primer desat' })] : [
+          el('strong', { text: v.nom || 'Sense nom' }),
+          el('span', { class: 'suau', text: ' · ' + etiquetaVersio(Object.assign({}, v, { nom: '' })) + (i === 0 ? ' · actual' : '') })]);
+        var bTorna = boto('↩ Torna-hi', 'boto-secundari boto-petit', function () { tancaModal(); carregaVersio(inici ? '' : v.id, inici ? 'abans del primer desat' : etiquetaVersio(v)); });
+        fila.appendChild(text);
+        if (!inici) {
+          var bNom = boto('✏️', 'boto-secundari boto-petit', function () {
+            var inp = el('input', { type: 'text', maxlength: '80', value: v.nom || '', placeholder: 'Nom de la versió', class: 'ed-versio-nom' });
+            var ok = boto('✓', 'boto-petit', function () { desaNom(v, inp.value.trim(), llista); });
+            inp.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); desaNom(v, inp.value.trim(), llista); } if (ev.key === 'Escape') { ev.stopPropagation(); pinta(llista); } });
+            text.innerHTML = ''; text.appendChild(inp); text.appendChild(ok); inp.focus(); inp.select();
+          }, 'Canvia el nom d\'aquesta versió');
+          fila.appendChild(bNom);
+        }
+        fila.appendChild(bTorna);
+        cos.appendChild(fila);
+      });
+    }
+    function desaNom(v, nom, llista) {
+      A.apiDirecta('reanomenaVersio', { id: v.id, nom: nom, dep: dep }).then(function () {
+        v.nom = nom; A.toast('Nom de la versió desat', 'ok'); pinta(llista);
+      }).catch(function (e) { if (!A.errorSessio(e)) A.toast(e.message, 'error'); });
+    }
+    A.apiDirecta('versionsHorari', { dep: dep }).then(function (r) { E.versions[dep] = r.versions || []; pinta(E.versions[dep]); })
+      .catch(function (e) { cos.innerHTML = ''; cos.appendChild(el('p', { class: 'avis avis-alerta', text: e.message })); });
   }
   /** Carrega una versió com a esborrany: no s'escriu res fins que es clica «Desa els canvis». */
   function carregaVersio(id, etiqueta) {

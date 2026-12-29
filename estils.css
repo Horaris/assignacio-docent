@@ -1697,3 +1697,30 @@ body.amb-calaix .ed-barra { top: var(--alt-barra, 68px); }
 .horari-bloc { display: flex; flex-direction: column; }
 .hb-centre { flex: 1; justify-content: center; padding: 10px 0; min-height: 0; box-sizing: border-box; }
 .horari-bloc.curt .hb-centre { padding: 9px 0; gap: 0; line-height: 1.15; }
+
+/* ===== Barra superior de l'editor d'horaris (29/12/2026) ===== */
+.ed-barra .ed-estat { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; width: 100%; }
+.ed-barra-esq, .ed-barra-dre { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ed-info { position: relative; display: inline-block; }
+.ed-info-boto.amb-avis { border-color: #e0a100; }
+.ed-info-xifres { font-weight: 400; opacity: .85; }
+.ed-info-menu { display: none; position: absolute; top: 100%; left: 0; z-index: 60; flex-direction: column; align-items: stretch; gap: 4px;
+  background: #fff; border: 1px solid #cfd6e0; border-radius: 8px; padding: 6px; box-shadow: 0 6px 18px rgba(20,30,50,.18); min-width: 240px; }
+.ed-info:hover .ed-info-menu, .ed-info.desplegat .ed-info-menu { display: flex; }
+.ed-info-menu .ed-despl { justify-content: space-between; width: 100%; }
+/* Bombolla d'estat */
+.ed-bombolla { display: inline-block; padding: 4px 12px; border-radius: 999px; border: 1.5px solid; font-weight: 700; font-size: 12.5px; white-space: nowrap; }
+.ed-bombolla.ok { background: #e3f6e8; border-color: #2e9d55; color: #1c5c34; }
+.ed-bombolla.alarma { animation: ed-alarma 1s steps(1, end) infinite; }
+@keyframes ed-alarma {
+  0%   { background: #d32f2f; color: #fff; border-color: #d32f2f; }
+  50%  { background: #fff; color: #d32f2f; border-color: #d32f2f; }
+}
+/* Finestra de versions */
+.ed-versions-llista { max-height: 60vh; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
+.ed-versio { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border: 1px solid #e2e6ec; border-radius: 6px; }
+.ed-versio.actual { border-color: #2e9d55; background: #f2fbf4; }
+.ed-versio:hover { background: #f5f8fc; }
+.ed-versio-text { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.ed-versio-nom { flex: 1; min-width: 160px; }
+.ed-pas-cerca { width: 150px; }
