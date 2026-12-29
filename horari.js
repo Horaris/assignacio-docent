@@ -1208,10 +1208,12 @@
     b.style.background = c.fons; b.style.borderColor = c.vora; b.style.color = c.text;
     b.style.setProperty('--vora', c.vora);
 
-    var titol = s.codi || (TIPUS[s.tipus] || {}).etiqueta || '';
+    // Tutories de grup: «Tutoria» (les de PFI conserven el codi), sense repetir el nom
+    var tutoriaGrup = s.tipus === 'Tutoria' && !/PFI/i.test(String(s.grup || '') + ' ' + String(s.codi || ''));
+    var titol = tutoriaGrup ? 'Tutoria' : (s.codi || (TIPUS[s.tipus] || {}).etiqueta || '');
     var linies = [];
     linies.push(el('span', { class: 'hb-titol' + (titol.length > 16 ? ' llarg' : ''), text: (TIPUS[s.tipus] && TIPUS[s.tipus].icona ? TIPUS[s.tipus].icona + ' ' : '') + titol }));
-    if (s.tipus !== 'Classe' && s.nom && !s.xips) linies.push(el('span', { class: 'hb-nom', text: netejaNom(s.nom, s.codi) }));
+    if (s.tipus !== 'Classe' && s.nom && !s.xips && !tutoriaGrup && alt >= 80) linies.push(el('span', { class: 'hb-nom', text: netejaNom(s.nom, s.codi) }));
     if (s.grup) linies.push(el('span', { class: 'hb-grup', text: s.grup }));
     if (s.espais) linies.push(el('span', { class: 'hb-aula', text: '🚪 ' + s.espais.replace(/;\s*/g, ' · ') }));
     if (s.agrupat) linies.push(el('span', { class: 'hb-extra', text: '🔗 grups junts' }));

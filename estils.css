@@ -1693,3 +1693,7 @@ body.amb-calaix .ed-barra { top: var(--alt-barra, 68px); }
 /* Tutories: com un bloc de mòdul */
 .ed-fixa.ed-fixa-tutoria { border-style: solid; border-width: 1px 1px 1px 4px; background-image: none; font-weight: 600; }
 .ed-bloc.ed-tutoria .ed-bloc-codi { font-size: 11px; }
+/* Horari: el contingut de cada bloc, centrat verticalment i sense parts amagades */
+.horari-bloc { display: flex; flex-direction: column; }
+.hb-centre { flex: 1; justify-content: center; padding: 10px 0; min-height: 0; box-sizing: border-box; }
+.horari-bloc.curt .hb-centre { padding: 9px 0; gap: 0; line-height: 1.15; }
