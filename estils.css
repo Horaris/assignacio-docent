@@ -1739,3 +1739,14 @@ body.amb-calaix .ed-barra { top: var(--alt-barra, 68px); }
 .ed-capcal .ed-barra .ed-estat { padding: 0; }
 .ed-capcal .ed-pastilles { margin: 0; padding: 8px 0 0; border: 0; border-radius: 0; background: none; }
 .ed-desplegables.ed-tres .ed-despl.obert { background: #1b2f5e; border-color: #1b2f5e; color: #fff; }
+/* Selector de curs: tot el text i un color de fons per a cada estat */
+.curs-select { max-width: none; border-color: rgba(255,255,255,.55); }
+.curs-select.estat-preparacio { background: #c2410c; }
+.curs-select.estat-assignacio { background: #7c3aed; }
+.curs-select.estat-provisionals { background: #0284c7; }
+.curs-select.estat-definitius { background: #15803d; }
+.curs-select.estat-productiu { background: #0f766e; }
+.curs-select.estat-tancat { background: #4b5563; }
+span.curs-select { display: inline-block; cursor: default; }
+.banda-curs { display: none !important; }
+@media (max-width: 1400px) { .logo-gho { display: none; } }

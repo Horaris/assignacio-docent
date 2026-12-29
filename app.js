@@ -581,17 +581,18 @@
     if (!c || !c.curs || !c.curs.Curs) { lloc.hidden = true; return; }
     lloc.hidden = false;
     var llista = (c.cursos || []);
+    var e = estatCurs(), classeEstat = 'estat-' + (e === 'En preparació' ? 'preparacio' : e === 'Assignació de mòduls' ? 'assignacio' : e === 'Horaris provisionals' ? 'provisionals' : e === 'Horaris definitius' ? 'definitius' : e === 'Tancat' ? 'tancat' : 'productiu');
+    var textCurs = function (x) { var ee = x.Estat === 'Actiu' || !x.Estat ? 'Productiu' : x.Estat; return 'Curs ' + x.Curs + ' · ' + (ESTAT_ICONA[ee] || '') + ' ' + ee; };
     if (llista.length > 1) {
-      var s = el('select', { class: 'curs-select', 'aria-label': 'Curs', title: 'Canvia de curs' }, llista.map(function (x) {
-        var o = el('option', { value: x.ID, text: 'Curs ' + x.Curs + (x.Estat !== 'Productiu' && x.Estat !== 'Actiu' ? ' · ' + x.Estat.toLowerCase() : '') });
+      var s = el('select', { class: 'curs-select ' + classeEstat, 'aria-label': 'Curs', title: (ESTAT_TEXT[e] || '') + ' · Canvia de curs' }, llista.map(function (x) {
+        var o = el('option', { value: x.ID, text: textCurs(x) });
         if (x.ID === c.curs.ID) o.selected = true;
         return o;
       }));
       s.addEventListener('change', function () { canviaCurs(s.value); });
       lloc.appendChild(s);
-    } else lloc.appendChild(el('span', { class: 'curs-etiqueta', text: 'Curs ' + c.curs.Curs }));
-    var e = estatCurs();
-    if (e !== 'Productiu') {
+    } else lloc.appendChild(el('span', { class: 'curs-etiqueta curs-select ' + classeEstat, title: ESTAT_TEXT[e] || '', text: textCurs(c.curs) }));
+    if (false) {   // la franja de color de sota la capçalera ja no es mostra: l'estat surt al selector de curs
       banda.hidden = false;
       banda.className = 'banda-curs ' + (e === 'Tancat' ? 'tancat' : e === 'Horaris definitius' ? 'definitiu' : 'preparacio');
       banda.title = ESTAT_TEXT[e] || '';
