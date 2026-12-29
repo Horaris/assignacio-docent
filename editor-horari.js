@@ -701,7 +701,7 @@
       var fl = caixa.querySelector('.ed-pas-files'), b0 = accions.querySelector('button');
       if (!fl || !b0) return;
       var hb = b0.offsetHeight || 26, n = Math.max(2, Math.min(3, Math.round((fl.offsetHeight + 5) / (hb + 5))));
-      accions.style.gridTemplateColumns = 'repeat(' + Math.ceil(accions.querySelectorAll('button').length / n) + ', auto)';
+      accions.style.gridTemplateColumns = 'repeat(' + Math.ceil(accions.children.length / n) + ', auto)';
     });
     return caixa;
   }
