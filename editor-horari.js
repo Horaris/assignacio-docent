@@ -521,19 +521,17 @@
     }
     var fila = function (etiqueta, nodes) { return el('div', { class: 'ed-pas-fila' }, [el('span', { class: 'ed-pas-etiq', text: etiqueta })].concat(nodes.length ? nodes : [el('span', { class: 'suau', text: 'cap' })])); };
     // Espais: desplegable (del departament i aules de teoria dels seus grups) + cercador de qualsevol espai
-    var selE = el('select', { class: 'ed-pas-esp', title: 'Espais del departament i aules de teoria dels seus grups' }, [el('option', { value: '', text: '🚪 Espais' }),
-      el('optgroup', { label: 'Tallers, laboratoris i altres' }, D.espais.map(function (e) { return el('option', { value: e, text: e + (nomEspai(e) ? ' · ' + nomEspai(e) : '') }); })),
-      el('optgroup', { label: 'Aules de teoria dels seus grups' }, D.teoria.map(function (e) { return el('option', { value: e, text: e + (nomEspai(e) ? ' · ' + nomEspai(e) : '') }); }))]);
-    selE.addEventListener('change', function () { if (selE.value) { obreFinestra({ tipus: 'Aula', element: selE.value }); repinta(); } });
     // Cercador de qualsevol espai: llista pròpia (compacta: número i nom en una línia), no la del navegador
     var totsE = opcionsEntitat('Aula'), dl = null;
-    var cerca = el('input', { type: 'search', class: 'ed-pas-cerca', placeholder: '🔍', title: 'Escriu el número o el nom de qualsevol espai', autocomplete: 'off' });
+    var cerca = el('input', { type: 'search', class: 'ed-pas-cerca', placeholder: '🔍 Espai', title: 'Escriu el número o el nom de qualsevol espai', autocomplete: 'off' });
     var llistaE = el('div', { class: 'ed-cerca-llista', hidden: 'hidden' }), triaE = -1;
     var caixaCerca = el('span', { class: 'ed-cerca' }, [cerca, llistaE]);
     function obreEspai(e) { cerca.value = ''; llistaE.hidden = true; obreFinestra({ tipus: 'Aula', element: e }); repinta(); }
     function filtraE() {
       var t = cerca.value.trim().toLowerCase();
       var l = totsE.filter(function (e) { return !t || (e + ' ' + (nomEspai(e) || '')).toLowerCase().indexOf(t) >= 0; });
+      var meus = D.espais.concat(D.teoria);                       // primer, els espais del departament i les aules dels seus grups
+      l.sort(function (x, y) { var a = meus.indexOf(x) < 0 ? 1 : 0, b = meus.indexOf(y) < 0 ? 1 : 0; return a - b; });
       llistaE.innerHTML = ''; triaE = l.length ? 0 : -1;
       l.slice(0, 200).forEach(function (e, i) {
         var o = el('div', { class: 'ed-cerca-op' + (i === 0 ? ' tria' : ''), 'data-e': e }, [el('strong', { text: e }), nomEspai(e) ? el('span', { text: ' · ' + nomEspai(e) }) : null]);
@@ -570,14 +568,23 @@
       boto('🂠 Profes en ventall', 'boto-secundari boto-petit', function () { obreMolts(qD, 'ventall'); }, 'Obre el professorat (o col·loca el que ja és obert) un sobre l\'altre, en ventall: cada finestra un 25 % a la dreta i un 5 % avall'),
       boto('▦ Ordena', 'boto-secundari boto-petit', function () { ordenaFinestres(); }, 'Col·loca les finestres: primer els grups de matí i després els de tarda, seguits (dels més joves als més grans, cicle per cicle: 1r i 2n), i a sota el professorat')
     ]);
-    return el('div', { class: 'ed-pastilles' }, [
+    var caixa = el('div', { class: 'ed-pastilles' }, [
       el('div', { class: 'ed-pas-files' }, [
         el('div', { class: 'ed-pas-fila' }, [selD,
-          el('span', { class: 'ed-pas-sep' }), selE, caixaCerca].concat(oberts2)),
-        fila('Grups', D.grups.map(function (g) { return pas({ tipus: 'Grup', element: g }, g, nomCurtGrup(g), A.color(g)); })),
-        fila('Professorat', D.docs.map(function (a) { return pas({ tipus: 'Docent', element: a }, a, nomCurtDocent(a)); }))]),
+          el('span', { class: 'ed-pas-sep' }), caixaCerca].concat(oberts2)),
+        el('div', { class: 'ed-pas-fila' }, D.grups.map(function (g) { return pas({ tipus: 'Grup', element: g }, g, nomCurtGrup(g), A.color(g)); })
+          .concat(D.grups.length && D.docs.length ? [el('span', { class: 'ed-pas-sep' })] : [])
+          .concat(D.docs.map(function (a) { return pas({ tipus: 'Docent', element: a }, a, nomCurtDocent(a)); })))]),
       accions
     ]);
+    // Els botons de la dreta, en tantes files com en tingui l'esquerra (mínim 2, màxim 3)
+    requestAnimationFrame(function () {
+      var fl = caixa.querySelector('.ed-pas-files'), b0 = accions.querySelector('button');
+      if (!fl || !b0) return;
+      var hb = b0.offsetHeight || 26, n = Math.max(2, Math.min(3, Math.round((fl.offsetHeight + 5) / (hb + 5))));
+      accions.style.gridTemplateColumns = 'repeat(' + Math.ceil(accions.querySelectorAll('button').length / n) + ', auto)';
+    });
+    return caixa;
   }
 
   /* ================= Obrir i ordenar finestres ================= */
@@ -885,23 +892,18 @@
     E.triatAbans = triat;
     E.modeDis = false;
     if (estat) barra.appendChild(estat);
-    // Botó «Info»: en passar-hi per sobre (o clicar-lo) deixa triar Bloc triat · Conflictes i avisos · Hores per col·locar
-    var nAv = 0, hPend = '';
+    // Tres botons a la barra de dalt: 🎯 Bloc triat · ⚠️ Conflictes (N) · 📊 N hores pendents
+    var nAv = 0, hPend = '0';
     var hC = seccions[1][2] && seccions[1][2].querySelector('h3'), hH = seccions[2][2] && seccions[2][2].querySelector('h3');
     var mC = hC && hC.textContent.match(/\((\d+)\)/); if (mC) nAv = Number(mC[1]);
     var mH = hH && hH.textContent.match(/\(([\d.,]+) h pendents\)/); if (mH) hPend = mH[1];
-    var info = el('div', { class: 'ed-info' + (E.obert ? ' obert' : '') });
-    var bInfo = el('button', { type: 'button', class: 'boto-secundari boto-petit ed-info-boto' + (nAv ? ' amb-avis' : ''), title: 'Bloc triat, conflictes i avisos, hores per col·locar' }, [
-      el('span', { text: 'ⓘ Info' }),
-      el('span', { class: 'ed-info-xifres', text: ' (' + nAv + (nAv === 1 ? ' avís' : ' avisos') + (hPend ? ' · ' + hPend + ' h pendents' : ' · tot col·locat') + ')' }),
-      el('span', { class: 'ed-despl-fletxa', text: E.obert ? ' ▴' : ' ▾' })]);
-    bInfo.addEventListener('click', function () { info.classList.toggle('desplegat'); });
-    var pestanyes = el('div', { class: 'ed-desplegables ed-info-menu' });
-    info.appendChild(bInfo); info.appendChild(pestanyes);
+    seccions[1][1] = (nAv ? '⚠️' : '✓') + ' Conflictes' + (nAv ? ' (' + nAv + ')' : '');
+    seccions[2][1] = '📊 ' + hPend + ' hores pendents';
+    var pestanyes = el('div', { class: 'ed-desplegables ed-tres' });
     seccions.forEach(function (x) {
       var node = x[2], h3 = node && node.querySelector('h3');
       var text = x[1] || (h3 ? h3.textContent : x[0]);
-      var b = el('button', { type: 'button', class: 'ed-despl' + (E.obert === x[0] ? ' obert' : '') + (node ? '' : ' buit') + (x[0] === 'conflictes' && /^⚠/.test(text) ? ' amb-avis' : ''),
+      var b = el('button', { type: 'button', class: 'ed-despl' + (E.obert === x[0] ? ' obert' : '') + (node ? '' : ' buit') + (x[0] === 'conflictes' && nAv ? ' amb-avis' : '') + (x[0] === 'hores' && hPend !== '0' ? ' amb-pendent' : ''),
         title: node ? (E.obert === x[0] ? 'Plega' : 'Desplega') : (x[0] === 'bloc' ? 'Fes doble clic a un bloc de l\'horari per triar-lo' : '') }, [
         el('span', { text: text }), el('span', { class: 'ed-despl-fletxa', text: E.obert === x[0] ? '▴' : '▾' })]);
       if (!node) b.disabled = true;
@@ -918,21 +920,18 @@
       b.addEventListener('click', function () {
         E.obert = E.obert === x[0] ? null : x[0];
         if (x[0] === 'dispo' && E.obert !== 'dispo' && E.modeDis) { E.modeDis = false; repinta(); return; }
-        info.classList.remove('desplegat');
         mostra();
       });
       pestanyes.appendChild(b);
     });
     var lloc = barra.querySelector('.ed-info-lloc');
-    if (lloc) lloc.appendChild(info); else barra.appendChild(info);
+    if (lloc) lloc.appendChild(pestanyes); else barra.appendChild(pestanyes);
     function mostra() {
       Array.prototype.forEach.call(pestanyes.children, function (b, i) {
         var obert = E.obert === seccions[i][0];
         b.classList.toggle('obert', obert);
         b.querySelector('.ed-despl-fletxa').textContent = obert ? '▴' : '▾';
       });
-      info.classList.toggle('obert', !!E.obert);
-      var fl = bInfo.querySelector('.ed-despl-fletxa'); if (fl) fl.textContent = E.obert ? ' ▴' : ' ▾';
       desplegat.innerHTML = '';
       var s = seccions.filter(function (x) { return x[0] === E.obert; })[0];
       if (s && s[2]) { desplegat.appendChild(s[2]); desplegat.classList.add('actiu'); } else desplegat.classList.remove('actiu');

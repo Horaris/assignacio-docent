@@ -1724,3 +1724,9 @@ body.amb-calaix .ed-barra { top: var(--alt-barra, 68px); }
 .ed-versio-text { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .ed-versio-nom { flex: 1; min-width: 160px; }
 .ed-pas-cerca { width: 150px; }
+/* Botons de dalt (Bloc triat · Conflictes · hores pendents) i botons de la dreta en files */
+.ed-desplegables.ed-tres { display: flex; gap: 6px; flex-wrap: wrap; margin: 0; }
+.ed-desplegables.ed-tres .ed-despl { width: auto; }
+.ed-despl.amb-pendent { border-color: #e0a100; }
+.ed-pas-accions { grid-auto-flow: row; }
+.ed-pas-cerca { width: 170px; }
