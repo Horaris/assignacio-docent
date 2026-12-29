@@ -630,9 +630,9 @@
     selD.value = E.dep;
     selD.addEventListener('change', function () { canviaDep(selD.value); repinta(); });
     function pas(q, text, titol, color) {
-      var b = el('button', { type: 'button', class: 'ed-pas' + (oberts[clauQ(q)] ? ' oberta' : '') + (E.actiu === clauQ(q) ? ' activa' : ''), text: text, title: titol + (oberts[clauQ(q)] ? ' · oberta' : ' · clica per obrir-ne l\'horari') });
+      var b = el('button', { type: 'button', class: 'ed-pas' + (oberts[clauQ(q)] ? ' oberta' : '') + (E.actiu === clauQ(q) ? ' activa' : ''), text: text, title: titol + (oberts[clauQ(q)] ? ' · oberta: clica per tancar-la' : ' · clica per obrir-ne l\'horari') });
       if (color) { b.style.background = color.fons; b.style.color = color.text; b.style.borderColor = color.vora; }
-      b.addEventListener('click', function () { obreFinestra(q); repinta(); });
+      b.addEventListener('click', function () { if (oberts[clauQ(q)]) tancaFinestra(q); else obreFinestra(q); repinta(); });   // oberta: un clic la tanca
       return b;
     }
     var fila = function (etiqueta, nodes) { return el('div', { class: 'ed-pas-fila' }, [el('span', { class: 'ed-pas-etiq', text: etiqueta })].concat(nodes.length ? nodes : [el('span', { class: 'suau', text: 'cap' })])); };
