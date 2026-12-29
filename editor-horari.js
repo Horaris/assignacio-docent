@@ -850,9 +850,9 @@
     cont.appendChild(esquerra);
     var dreta = el('div');
     var barra = el('div', { class: 'ed-barra' }), desplegat = el('div', { class: 'ed-desplegat' });
-    esquerra.appendChild(barra);
+    // Un sol marc per a la barra de dalt i les pastilles (separades per una línia fina); el desplegable, a sota
+    esquerra.appendChild(el('div', { class: 'ed-capcal' }, [barra, pastilles()]));
     esquerra.appendChild(desplegat);
-    esquerra.appendChild(pastilles());
     var vista = el('div', { class: 'ed-zona-vista' }), zona = el('div', { class: 'ed-zona' });
     vista.appendChild(zona); esquerra.appendChild(vista);
     zona.style.height = (E.llenc || 600) + 'px';
