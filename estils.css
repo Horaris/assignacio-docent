@@ -1674,6 +1674,13 @@ body.amb-calaix .ed-barra { top: var(--alt-barra, 68px); }
 .perm-motor { width: 100%; font-size: 12px; }
 .perm-motor td, .perm-motor th { padding: 3px 6px; }
 .perm-motor-num { width: 78px; text-align: right; }
-/* Finestres: la barra de desplaçament vertical sempre visible; les sessions es poden arrossegar */
-.ed-fin-cos { overflow-y: scroll; }
+/* Finestres: vista compacta amb barra vertical (la de baix només si cal); les sessions es poden arrossegar */
+.ed-fin-cos { display: flex; flex-direction: column; overflow: auto; }
+.ed-fin-graella { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+.ed-fin-graella.compacta { overflow-y: scroll; }
+.ed-fin-graella .horari-dia > .horari-cap, .ed-fin-graella .horari-eix > .horari-cap { position: sticky; top: 0; z-index: 4; background: var(--fons, #fff); }
+.ed-fin-cos > .ed-safata { flex: none; }
 .ed-fixa[draggable="true"] { cursor: grab; }
+/* Diàleg de conflictes: el desplegable de l'aula no surt del marge */
+.ed-accio-amb-camp { grid-template-columns: minmax(0, 1fr) minmax(0, 200px); }
+.ed-accio-amb-camp > select { min-width: 0; max-width: 100%; width: 100%; box-sizing: border-box; }
