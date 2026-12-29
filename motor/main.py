@@ -14,7 +14,7 @@ from flask import Flask, jsonify, request
 
 import motor
 
-VERSIO = '2026-12-27i'
+VERSIO = '2026-12-29a'
 app = Flask(__name__)
 
 
@@ -29,7 +29,7 @@ def permis_valid(clau, token):
         if not hmac.compare_digest(bona, sig):
             return False
         cos = json.loads(base64.urlsafe_b64decode(dades + '=' * (-len(dades) % 4)).decode())
-        return float(cos.get('exp', 0)) > time.time()
+        return cos if float(cos.get('exp', 0)) > time.time() else False
     except Exception:
         return False
 
@@ -40,7 +40,7 @@ def autoritzat():
         return False
     donada = request.headers.get('X-Clau-Motor', '')
     if donada and hmac.compare_digest(clau, donada):
-        return True
+        return {'seg': 280}
     return permis_valid(clau, request.headers.get('X-Permis-Motor', ''))
 
 
@@ -70,9 +70,16 @@ def salut():
 def resol():
     if not autoritzat():
         return jsonify(ok=False, error='No autoritzat'), 401
+    perm = autoritzat()
     dades = request.get_json(silent=True, force=True)
     if not dades or not dades.get('grups'):
         return jsonify(ok=False, error='Falten les dades o els grups'), 400
+    # El permís diu quant temps i quants grups es poden calcular (permisos antics: 280 s, sense límit de grups)
+    if isinstance(perm, dict):
+        if perm.get('ng') and len(dades.get('grups') or []) > int(perm['ng']):
+            return jsonify(ok=False, error='Hi ha més grups dels que permet el permís'), 403
+        opc = dades.setdefault('opcions', {})
+        opc['segons'] = min(float(opc.get('segons', 45)), float(perm.get('seg', 280)))
     try:
         return jsonify(ok=True, versio=VERSIO, resultat=motor.resol(dades))
     except Exception as e:  # no es retorna cap dada d'entrada, només el missatge

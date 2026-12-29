@@ -33,6 +33,9 @@ ESO_PATI = 20                                          # pes: bloc de 2 h d'ESO/
 PES_SAFATA = 5000                                      # un bloc sense col·locar costa molt més que qualsevol preferència
 
 
+# Temps màxim d'un càlcul (el permís de l'Apps Script en limita més: 4 min, o 15 per a l'administrador)
+MAX_SEGONS = 1150
+
 def paquet_de(v):
     """«4ESO Dj 10:10 +1» → paquet «4ESO Dj 10:10», desplaçament 1 sessió respecte de l'inici del paquet."""
     v = str(v or '').strip()
@@ -374,7 +377,7 @@ def resol(dades):
     if not opc.get('ambSessions', True) or opc.get('_fase2'):
         return resol_model(dades)
     t0 = time.time()
-    segons = min(float(opc.get('segons', 45)), 280)
+    segons = min(float(opc.get('segons', 45)), MAX_SEGONS)
     P0 = Problema(dades)
     docs_motor = sorted({p for b in P0.mou for p in b['docents']})
     if not P0.sessions_a_colocar(set(docs_motor)):
@@ -439,7 +442,7 @@ def resol_model(dades):
     if opc.get('_provaExacte') or opc.get('_flexible'):
         return resol_model_un(dades)
     t0 = time.time()
-    segons = min(float(opc.get('segons', 45)), 280)
+    segons = min(float(opc.get('segons', 45)), MAX_SEGONS)
     r = resol_model_un(dict(dades, opcions=dict(opc, _provaExacte=True, segons=max(5, segons * 0.5))))
     if r.get('estat') in ('OPTIMAL', 'FEASIBLE'):
         return r
@@ -468,7 +471,7 @@ def resol_model(dades):
 def resol_model_un(dades):
     t0 = time.time()
     P = Problema(dades)
-    segons = min(float(P.opc.get('segons', 45)), 280)
+    segons = min(float(P.opc.get('segons', 45)), MAX_SEGONS)
     md = cp_model.CpModel()
     x, motius_no = {}, {}
     for b in P.mou:
@@ -893,6 +896,12 @@ def resol_model_un(dades):
         if P.fora_torn(b['grup'], s):
             obj.append(PES_ALTRE_TORN * b['L'] * v)        # hores fora del torn del grup: només les imprescindibles
     md.Minimize(sum(obj))
+    # «Millora l'horari actual»: es parteix de la posició que té cada bloc ara (pista per al solucionador)
+    if P.opc.get('millora'):
+        for (i, d, s_), v in x.items():
+            b = next(bb for bb in mou if bb['id'] == i)
+            if b['ara']:
+                md.AddHint(v, 1 if (d, s_) == b['ara'] else 0)
 
     sv = cp_model.CpSolver()
     sv.parameters.max_time_in_seconds = max(5.0, segons - (time.time() - t0))

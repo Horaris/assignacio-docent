@@ -1928,8 +1928,8 @@
   /* ================= Motor d'horaris (Cloud Run) =================
    * El servidor (Apps Script) crida el motor i torna una proposta; aquí es carrega com a esborrany. */
   function dialegMotor(grupsDep) {
-    if (nCanvis()) { A.toast('Desa o descarta primer els canvis pendents.', 'error'); return; }
-    var rols = (A.estat.perfil && A.estat.perfil.rols) || [], direccio = rols.indexOf('Administrador') >= 0 || rols.indexOf('Equip directiu') >= 0;
+    var rols = (A.estat.perfil && A.estat.perfil.rols) || [], direccio = rols.indexOf('Administrador') >= 0;   // només l'administrador: tots els grups i càlculs llargs
+    var pendents = nCanvis();
     // El motor treballa amb les franges d'FP (matí i tarda); els grups per reptes (p. ex. CEFA) no els pot fer.
     // L'ESO i el Batxillerat hi entren quan fan les mateixes franges que l'FP (des del 2027-28).
     var ambESO = !graelles().eso.length;
@@ -1953,48 +1953,64 @@
       });
       segons.value = abast.value === 'dep' ? '30' : '240';
     };
-    var segons = el('select', {}, [['20', 'Ràpid (20 s)'], ['30', 'Normal (30 s)'], ['60', 'A fons (1 min)'], ['120', 'Molt a fons (2 min)'], ['240', 'Màxim (4 min)']].map(function (o) { return el('option', { value: o[0], text: o[1] }); }));
+    var temps = [['20', 'Ràpid (20 s)'], ['30', 'Normal (30 s)'], ['60', 'A fons (1 min)'], ['120', 'Molt a fons (2 min)'], ['240', 'Màxim (4 min)']]
+      .concat(direccio ? [['600', 'Llarg (10 min)'], ['900', 'Molt llarg (15 min)']] : []);
+    var segons = el('select', {}, temps.map(function (o) { return el('option', { value: o[0], text: o[1] }); }));
     var minim = el('input', { type: 'checkbox' }); minim.checked = true;
     abast.addEventListener('change', pintaCaselles);
     pintaCaselles();
+    function triats() {
+      var grups = Array.prototype.map.call(caixa.querySelectorAll('input:checked'), function (c) { return c.value; });
+      if (!grups.length) { A.toast('Tria almenys un grup.', 'error'); return null; }
+      // ESO/BAT: tot el curs junt (grups-classe i optatives comparteixen alumnat)
+      var cursos = {}; grups.forEach(function (g) { if (esEB(g)) cursos[String(g).slice(0, 4).toUpperCase()] = true; });
+      tots.forEach(function (g) { if (esEB(g) && cursos[String(g).slice(0, 4).toUpperCase()] && grups.indexOf(g) < 0) grups.push(g); });
+      return grups;
+    }
     obreModal('⚙️ Genera horari amb el motor', [
       el('p', { class: 'ajuda', text: 'El motor busca un horari que compleixi totes les regles obligatòries i, tant com pugui, les preferències (desiderates, horari compacte, primeres hores…). No es desa res: la proposta es carrega a l\'editor perquè la revisis. Els grups per reptes (CEFA) no hi surten.' + (ambESO ? ' A l\'ESO i el Batxillerat, quan hi entra un grup hi entra tot el seu curs (grups-classe i optatives), i els blocs d\'un mateix paquet d\'optatives van alhora.' : ' L\'ESO i el Batxillerat no hi surten perquè aquest curs fan unes altres franges.') }),
       direccio ? el('label', { class: 'ed-motor-op' }, ['Quins grups: ', abast]) : null,
       caixa,
       el('label', { class: 'ed-motor-op' }, [minim, ' Canviar el mínim possible respecte de l\'horari actual (si ja en té)']),
-      el('label', { class: 'ed-motor-op' }, ['Temps màxim de càlcul: ', segons])
+      el('label', { class: 'ed-motor-op' }, ['Temps màxim de càlcul: ', segons]),
+      el('p', { class: 'ajuda', text: '«Calcula de nou» busca un horari des de zero. «✨ Millora l\'horari actual» parteix del que veus a la pantalla (també els canvis sense desar) i el va millorant: el pots fer córrer tantes vegades com vulguis, i entremig fixar amb 🔒 el que ja t\'agradi.' })
     ].filter(Boolean), [
-      boto('Calcula', 'boto', function () {
-        var grups = Array.prototype.map.call(caixa.querySelectorAll('input:checked'), function (c) { return c.value; });
-        if (!grups.length) { A.toast('Tria almenys un grup.', 'error'); return; }
-        // ESO/BAT: tot el curs junt (grups-classe i optatives comparteixen alumnat)
-        var cursos = {}; grups.forEach(function (g) { if (esEB(g)) cursos[String(g).slice(0, 4).toUpperCase()] = true; });
-        tots.forEach(function (g) { if (esEB(g) && cursos[String(g).slice(0, 4).toUpperCase()] && grups.indexOf(g) < 0) grups.push(g); });
+      boto('Calcula de nou', 'boto', function () {
+        if (pendents) { A.toast('Per calcular de nou, desa o descarta primer els canvis pendents (o fes servir «Millora l\'horari actual»).', 'error'); return; }
+        var grups = triats(); if (!grups) return;
         tancaModal();
-        executaMotor(grups, Number(segons.value), minim.checked);
+        executaMotor(grups, Number(segons.value), minim.checked, false);
+      }),
+      boto('✨ Millora l\'horari actual', 'boto ed-boto-genera', function () {
+        var grups = triats(); if (!grups) return;
+        tancaModal();
+        executaMotor(grups, Number(segons.value), false, true);
       }),
       boto('Cancel·la', 'boto-secundari', function () { tancaModal(); })
     ]);
   }
-  /** Demana un permís a l'Apps Script i crida directament el motor (Cloud Run) amb les dades que ja té la pantalla. */
-  function executaMotor(grups, segons, canviMinim) {
+  /** Demana un permís a l'Apps Script i crida directament el motor (Cloud Run) amb les dades que ja té la pantalla.
+   *  millora: parteix de l'horari que hi ha a la pantalla (amb els canvis sense desar) i el millora. */
+  function executaMotor(grups, segons, canviMinim, millora) {
+    E.darrerMotor = { grups: grups, segons: segons };
     var tria = function (nom, cols, filtre) {
       return files(nom).filter(filtre || function () { return true; }).map(function (f) { var o = {}; cols.forEach(function (c) { o[c] = f[c] == null ? '' : f[c]; }); return o; });
     };
     var t0 = Date.now(), rellotge = null;
     var avis = function () { A.carregant(true, 'El motor està calculant l\'horari de ' + grups.length + (grups.length === 1 ? ' grup' : ' grups') + '… ' + Math.round((Date.now() - t0) / 1000) + ' s de ' + segons + ' s'); };
     A.carregant(true, 'Demanant permís per fer servir el motor…');
-    A.apiDirecta('permisMotor', { grups: grups }).then(function (perm) {
+    A.apiDirecta('permisMotor', { grups: grups, segons: segons }).then(function (perm) {
+      if (perm.maxSegons && segons > perm.maxSegons) segons = perm.maxSegons;
       var dades = {
         grups: grups,
-        blocs: tria('Blocs', ['ID', 'Actiu', 'Grup', 'Mòdul', 'Durada', 'Modalitat', 'Docent 1', 'Docent 2', 'Espais 1', 'Espais 2', 'Dia', 'Inici', 'Final', 'Fix', 'Franja compartida', 'Paquet']),
-        sessions: tria('Altres sessions', ['ID', 'Actiu', 'Tipus', 'Codi', 'Docent', 'Grup', 'Espai', 'Dia', 'Inici', 'Final', 'Fix']),
+        blocs: (millora ? function (nom, cols) { return blocs().map(function (f) { var o = {}; cols.forEach(function (c) { o[c] = f[c] == null ? '' : f[c]; }); return o; }); } : tria)('Blocs', ['ID', 'Actiu', 'Grup', 'Mòdul', 'Durada', 'Modalitat', 'Docent 1', 'Docent 2', 'Espais 1', 'Espais 2', 'Dia', 'Inici', 'Final', 'Fix', 'Franja compartida', 'Paquet']),
+        sessions: tria('Altres sessions', ['ID', 'Actiu', 'Tipus', 'Codi', 'Docent', 'Grup', 'Espai', 'Dia', 'Inici', 'Final', 'Fix']).map(function (x) { return millora ? efS(x) : x; }),
         espais: tria('Espais', ['ID', 'Tipus', 'També és']),
         moduls: tria('Mòduls', ['Cicle', 'Mòdul', 'Nom']),
         grupsInfo: tria('Grups', ['ID', 'Torn', 'Cicle', 'Per reptes']),
         professorat: tria('Professorat', ['Acrònim', 'Jornada']),          // només la jornada (regla de dies al centre)
         disponibilitat: tria('Disponibilitat', ['Tipus', 'Element', 'Dia', 'Inici', 'Final', 'Nivell', 'Validació']),
-        opcions: { segons: segons, canviMinim: canviMinim, ambSafata: true, frangesESO: graelles().eso.length > 0 }
+        opcions: { segons: segons, canviMinim: canviMinim, millora: !!millora, ambSafata: true, frangesESO: graelles().eso.length > 0 }
       };
       avis(); rellotge = setInterval(avis, 1000);
       return fetch(perm.url + '/resol', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Permis-Motor': perm.permis }, body: JSON.stringify(dades) })
@@ -2008,7 +2024,7 @@
         }, function (e) { throw new Error('No s\'ha pogut connectar amb el motor (' + (e && e.message || e) + '). Si el motor és nou, cal tornar-lo a publicar amb la versió que accepta permisos.'); });
     }).then(function (r) {
       clearInterval(rellotge); A.carregant(false);
-      carregaProposta(r.resultat || {}, grups, r);
+      carregaProposta(r.resultat || {}, grups, r, millora);
     }).catch(function (e) { clearInterval(rellotge); A.carregant(false); if (!A.errorSessio(e)) A.toast(e.message, 'error'); });
   }
   /** Blocs que el motor ha deixat a la safata, agrupats pel motiu (excés de dades, impossible o falta de temps). */
@@ -2030,7 +2046,7 @@
     })).concat([el('p', { class: 'ajuda', text: 'Clica cada línia per veure els blocs. «Més hores que lloc» s\'ha de corregir a les dades (un grup, docent o aula amb més hores que franges); «prou temps» se sol resoldre calculant per parts o amb més temps.' })]));
   }
 
-  function carregaProposta(res, grups, r) {
+  function carregaProposta(res, grups, r, millora) {
     var pos = res.posicions || {}, ids = Object.keys(pos), posS = res.posicionsSessions || {};
     if (!ids.length && !Object.keys(posS).length) {
       obreModal('⚙️ El motor no ha trobat cap horari', [el('p', { text: res.missatge || ('Estat: ' + (res.estat || '?')) }),
@@ -2038,7 +2054,7 @@
         [boto('D\'acord', 'boto', function () { tancaModal(); })]);
       return;
     }
-    var d0 = instantania(); d0.desc = 'Proposta del motor'; E.desfer.push(d0);
+    var d0 = instantania(); d0.desc = millora ? 'Millora del motor' : 'Proposta del motor'; E.desfer.push(d0);
     var n = 0;
     ids.forEach(function (id) {
       var o = original(id); if (!o || !delMeu(o)) return;
@@ -2047,6 +2063,10 @@
       if (minuts(o.Inici) !== minuts(p.Inici)) nou.Inici = p.Inici;
       if (minuts(o.Final) !== minuts(p.Final)) nou.Final = p.Final;
       if (Object.keys(nou).length) { E.esborrany[id] = Object.assign({}, E.esborrany[id] || {}, nou); if (!nou.Dia) E.esborrany[id].Dia = p.Dia; n++; }
+      else if (E.esborrany[id]) {          // torna a la posició original: es treu el canvi d'hora que hi havia a l'esborrany
+        delete E.esborrany[id].Dia; delete E.esborrany[id].Inici; delete E.esborrany[id].Final;
+        if (!Object.keys(E.esborrany[id]).length) delete E.esborrany[id];
+      }
     });
     // Sessions de la safata (dedicacions, guàrdies d'FP, tutories) que el motor ha col·locat
     var nS = 0;
@@ -2076,6 +2096,7 @@
     cos.push(el('p', { class: 'ajuda', text: 'La proposta és a l\'editor com a canvis sense desar. Revisa-la a les finestres; si t\'agrada, clica «💾 Desa els canvis» (es desa com a versió «' + E.nomVersio + '»). Si no, «Descarta la proposta».' + (r && r.limit ? ' Usos d\'avui: ' + r.usos + '/' + r.limit + '.' : '') }));
     obreModal('⚙️ Proposta del motor', cos, [
       boto('Revisa-la', 'boto', function () { tancaModal(); repinta(); }),
+      boto('✨ Millora-ho més', 'boto ed-boto-genera', function () { tancaModal(); repinta(); executaMotor(grups, (E.darrerMotor || {}).segons || 60, false, true); }),
       boto('Descarta la proposta', 'boto-secundari', function () { tancaModal(); desfes(); E.nomVersio = ''; })
     ]);
     repinta();

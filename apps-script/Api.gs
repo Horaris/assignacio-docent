@@ -669,16 +669,19 @@ var ACCIONS = {
    */
   permisMotor: function (u, p) {
     var c = comprovaMotor_(u, p.grups);
-    var cos = Utilities.base64EncodeWebSafe(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 600, u: String(u.real || u.email), n: Utilities.getUuid().slice(0, 8) })).replace(/=+$/, '');
+    // El permís porta el temps màxim (administrador: 15 min; la resta: 4 min) i el nombre de grups: el motor ho comprova
+    var maxSegons = c.admin ? 900 : 240;
+    var cos = Utilities.base64EncodeWebSafe(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 600, u: String(u.real || u.email), n: Utilities.getUuid().slice(0, 8),
+      seg: maxSegons, ng: c.grups.length })).replace(/=+$/, '');
     var sig = Utilities.computeHmacSha256Signature(cos, c.clau).map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');
     registrar_(u, 'Motor d\'horaris: permís de càlcul', 'Blocs', c.grups.join(', '), '', c.grups.length + ' grups', '');
-    return { url: c.url.replace(/\/+$/, ''), permis: cos + '.' + sig, usos: c.usos, limit: c.limit };
+    return { url: c.url.replace(/\/+$/, ''), permis: cos + '.' + sig, usos: c.usos, limit: c.limit, maxSegons: maxSegons };
   },
 
   /** Temps que ha tardat un càlcul del motor (l'app l'envia quan rep la proposta). params: { segons } */
   registraTempsMotor: function (u, p) {
     if (u.sucre || !potHoraris_(u)) return { ok: true };
-    var s = Math.max(0, Math.min(300, Number(p.segons) || 0));
+    var s = Math.max(0, Math.min(1200, Number(p.segons) || 0));
     var o = usMotor_(u.real || u.email);
     o.segons = Math.round(((Number(o.segons) || 0) + s) * 10) / 10;
     desaUsMotor_(u.real || u.email, o);
@@ -1546,7 +1549,7 @@ function mouADotacions_(u, acr, sit, registres) {
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
 /** Versió del codi del servidor: l'app l'ensenya per saber si l'Apps Script publicat és l'últim. */
-var VERSIO_API = '2026-12-29a';
+var VERSIO_API = '2026-12-29b';
 
 var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-', 'Dotacions': 'DOT-' };
 
@@ -2549,12 +2552,13 @@ function filesVersions_() {
 function comprovaMotor_(u, grupsP) {
   if (u.sucre) throw errorPublic_('L\'administrador de sucre no pot fer servir el motor.', 'permis');
   if (!potHoraris_(u)) throw errorPublic_('No tens permís per editar horaris.', 'permis');
-  var direccio = te_(u, 'Administrador') || te_(u, 'Equip directiu');
+  var direccio = te_(u, 'Administrador') || te_(u, 'Equip directiu'), admin = te_(u, 'Administrador');
   var grups = (grupsP || []).map(net).filter(Boolean);
   if (!grups.length) throw errorPublic_('Tria almenys un grup.', 'valor');
   // Els grups d'optativa d'ESO/BAT (3ESOBIA, 4ESO-MAT…) no compten: van amb el seu curs
   var nG = grups.filter(function (g) { g = String(g); return !(/^\d(ESO|BAT)/i.test(g) && !/^\dESO-[A-Z]$/i.test(g) && !/^\dBAT-[A-Z]{2}$/i.test(g)); }).length;
-  if (nG > (direccio ? 150 : 12)) throw errorPublic_('Com a màxim ' + (direccio ? 150 : 12) + ' grups alhora.', 'valor');
+  // Molts grups alhora (tota l'FP, l'ESO i el Batxillerat, tot el centre): només l'administrador
+  if (nG > (admin ? 150 : 12)) throw errorPublic_(admin ? 'Com a màxim 150 grups alhora.' : 'Com a màxim 12 grups alhora (calcular molts grups alhora és cosa de l\'administrador).', 'valor');
   var lim = limitHoraris_(u);
   if (lim) grups.forEach(function (g) { lim.grup(g); });
   var props = PropertiesService.getScriptProperties();
@@ -2568,7 +2572,7 @@ function comprovaMotor_(u, grupsP) {
   props.setProperty(clauUs, String(usos + 1));
   total.n = (Number(total.n) || 0) + 1; total.darrer = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd/MM/yyyy HH:mm');
   desaUsMotor_(u.real || u.email, total);
-  return { grups: grups, url: url, clau: clau, usos: usos + 1, limit: direccio ? null : limitDia };
+  return { grups: grups, url: url, clau: clau, usos: usos + 1, limit: direccio ? null : limitDia, admin: admin };
 }
 
 /* ---------- Comptador d'ús del motor per persona (propietats de l'script: «motorUs|correu» → JSON) ----------
