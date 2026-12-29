@@ -1210,6 +1210,97 @@ var ACCIONS = {
   },
 
   /**
+   * Edita d'un cop un grup de sessions (les hores d'una dedicació, guàrdia o càrrec d'un docent):
+   * params: { ids: [...], docent?, espai?, hores? (quantes n'hi ha d'haver), esborra? }
+   * Si cal treure'n, primer es treuen les de la safata; si cal afegir-ne, es copien de la primera (a la safata, sense candau).
+   */
+  editaSessions: function (u, p) {
+    if (!potHoraris_(u) || u.sucre) throw errorPublic_('No tens permís per modificar els horaris.', 'permis');
+    var ids = (p.ids || []).map(String);
+    if (!ids.length) throw errorPublic_('No hi ha cap sessió per editar.', 'valor');
+    var registres = [], resultat = [];
+    var lock = LockService.getDocumentLock();
+    lock.waitLock(30000);
+    try {
+      var sh = full_('Altres sessions');
+      var valors = sh.getDataRange().getValues(), cap = capcalera_(valors), iId = cap.indexOf('ID'), jA = cap.indexOf('Actiu');
+      var files = [], maxN = 0;
+      for (var i = 1; i < valors.length; i++) {
+        var id = String(valors[i][iId]);
+        var m = id.match(/^SES-(\d+)$/); if (m && Number(m[1]) > maxN) maxN = Number(m[1]);
+        if (ids.indexOf(id) >= 0 && valors[i][jA] !== false) files.push(i);
+      }
+      if (!files.length) throw errorPublic_('Aquestes sessions ja no existeixen. Torna a carregar les dades.', 'no_trobat');
+      var limitS = limitHoraris_(u), primera = filaObjecte_(cap, valors[files[0]]);
+      if (limitS) { if (primera.Docent) limitS.docent(primera.Docent); else limitS.grup(primera.Grup); }
+      var nouDocent = p.docent != null ? net(p.docent) : null, nouEspai = p.espai != null ? net(p.espai) : null;
+      if (nouDocent) {
+        var acrs = llegirPestanya_('Professorat').files.map(function (f) { return String(f['Acrònim'] || ''); });
+        if (acrs.indexOf(nouDocent) < 0) throw errorPublic_('No trobo el docent ' + nouDocent + '.', 'valor');
+        if (limitS) limitS.docent(nouDocent);
+      }
+      var eb = new EscripturaBloc_(sh, cap, valors), ref = (primera.Codi || '') + ' · ' + (primera.Docent || primera.Grup || '');
+      var toca = function (r, k, v, format) {
+        var j = cap.indexOf(k); if (j < 0 || iguals_(valors[r][j], v)) return false;
+        eb.posa(r, j, v, format); return true;
+      };
+      var treure = [];
+      if (p.esborra === true) treure = files.slice();
+      else if (p.hores != null) {
+        var n = Math.max(0, Math.min(40, Math.round(Number(p.hores) || 0)));
+        if (n < files.length) {
+          var iDia = cap.indexOf('Dia');
+          var ordre = files.slice().sort(function (a, b) { return (valors[a][iDia] ? 1 : 0) - (valors[b][iDia] ? 1 : 0) || b - a; });
+          treure = ordre.slice(0, files.length - n);
+        } else if (n > files.length) {
+          var noves = [], vers = cap.indexOf('Versió');
+          for (var k = files.length; k < n; k++) {
+            var fila = valors[files[0]].slice();
+            maxN++;
+            cap.forEach(function (c, j) {
+              if (c === 'ID') fila[j] = 'SES-' + ('00000' + maxN).slice(-5);
+              else if (c === 'Dia' || c === 'Inici' || c === 'Final' || c === 'Fix') fila[j] = '';
+              else if (c === 'Actiu') fila[j] = true;
+              else if (c === 'Darrera modificació') fila[j] = new Date();
+              else if (c === 'Modificat per') fila[j] = u.real || u.email;
+              else if (c === 'Versió') fila[j] = 1;
+              else if (c === 'Docent' && nouDocent) fila[j] = nouDocent;
+              else if (c === 'Espai' && nouEspai != null) fila[j] = nouEspai;
+            });
+            noves.push(fila);
+          }
+          var r0 = sh.getLastRow() + 1;
+          ['Dia', 'Inici', 'Final', 'ID', 'Codi', 'Docent', 'Espai', 'Grup'].forEach(function (c) { var j = cap.indexOf(c); if (j >= 0) sh.getRange(r0, j + 1, noves.length, 1).setNumberFormat('@'); });
+          sh.getRange(r0, 1, noves.length, cap.length).setValues(noves);
+          noves.forEach(function (f) { resultat.push(String(f[iId])); });
+          registres.push([u, 'Sessions afegides', 'Altres sessions', noves.map(function (f) { return f[iId]; }).join(', '), ref + ' · ' + files.length + ' h', ref + ' · ' + n + ' h (les noves, a la safata)', '']);
+        }
+      }
+      files.forEach(function (r) {
+        var canvis = [];
+        if (treure.indexOf(r) >= 0) { eb.posa(r, jA, false, 'General'); canvis.push('Esborrada (Actiu = FALSE)'); }
+        else {
+          if (nouDocent && toca(r, 'Docent', nouDocent, '@')) canvis.push('Docent: ' + nouDocent);
+          if (nouEspai != null && toca(r, 'Espai', nouEspai, '@')) canvis.push('Espai: ' + (nouEspai || '—'));
+        }
+        if (!canvis.length) return;
+        var act = filaObjecte_(cap, valors[r]);
+        eb.control(r, u, (Number(act['Versió']) || 0) + 1);
+        registres.push([u, treure.indexOf(r) >= 0 ? 'Sessió esborrada' : 'Sessió modificada', 'Altres sessions', act.ID, ref, canvis.join(' · '), '']);
+        resultat.push(String(act.ID));
+      });
+      eb.escriu();
+      SpreadsheetApp.flush();
+      var perId = {}; llegirPestanya_('Altres sessions').files.forEach(function (f) { perId[String(f.ID)] = f; });
+      resultat = resultat.map(function (id) { return perId[id]; }).filter(Boolean);
+    } finally {
+      lock.releaseLock();
+      registres.forEach(function (x) { registrar_.apply(null, x); });
+    }
+    return { sessions: resultat };
+  },
+
+  /**
    * Permisos d'edició per persona (només l'administrador). Només toca les columnes "Edició bloquejada" i
    * "Permisos d'edició" d'una fila de Correus d'Equip directiu o de Cap de departament (el rol i el correu no es poden canviar).
    * params: { id, versio, bloquejat (bool), arees (llista d'AREES_EDICIO; buida o absent = totes) }
@@ -1549,7 +1640,7 @@ function mouADotacions_(u, acr, sit, registres) {
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
 /** Versió del codi del servidor: l'app l'ensenya per saber si l'Apps Script publicat és l'últim. */
-var VERSIO_API = '2026-12-29b';
+var VERSIO_API = '2026-12-29c';
 
 var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-', 'Dotacions': 'DOT-' };
 
