@@ -980,6 +980,8 @@
   /** El llenç només creix (no s'encongeix): l'espai que s'ha obert a sota es manté, també després d'F5. */
   function ajustaZona(zona) {
     var alt = E.fin.reduce(function (m, f) { return Math.max(m, f.y + (f.min ? 40 : f.h)); }, 0);
+    // També la mida real de les finestres a la pantalla (poden haver crescut després de calcular-ne l'alçada)
+    Array.prototype.forEach.call(zona.querySelectorAll('.ed-finestra'), function (w) { alt = Math.max(alt, w.offsetTop + w.offsetHeight); });
     creixLlenc(zona, alt);
     desaFinestres();
   }
@@ -1038,6 +1040,9 @@
     E.fin.slice().sort(function (a, b) { return (a.z || 0) - (b.z || 0); }).forEach(function (f) { zona.appendChild(finestra(f, zona)); });
     ajustaZona(zona);
     if (E.ordenaDespres) { var com = E.ordenaDespres; E.ordenaDespres = false; requestAnimationFrame(function () { requestAnimationFrame(com === 'ventall' ? ventallProfes : ordenaFinestres); }); }
+    // Un cop tot dibuixat i ajustat, el llenç s'allarga fins a la finestra de més avall
+    setTimeout(function () { if (zona.isConnected) ajustaZona(zona); }, 600);
+    setTimeout(function () { if (zona.isConnected) ajustaZona(zona); }, 1500);
     var lloc = E.scrollZona || 0;
     vista.scrollTop = lloc;
     requestAnimationFrame(function () { vista.scrollTop = lloc; requestAnimationFrame(function () { restaurant = false; }); });
