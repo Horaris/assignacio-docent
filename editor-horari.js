@@ -683,8 +683,8 @@
       prepSessions(),
       boto('🂠 Profes en ventall', 'boto-secundari boto-petit', function () { obreMolts(qD, 'ventall'); }, 'Obre el professorat (o col·loca el que ja és obert) un sobre l\'altre, en ventall: cada finestra un 25 % a la dreta i un 5 % avall'),
       el('span', { class: 'ed-pas-parella' }, [
-        boto('▦ Ordena', 'boto-secundari boto-petit', function () { ordenaFinestres(); }, 'Col·loca les finestres: primer els grups de matí i després els de tarda, seguits (dels més joves als més grans, cicle per cicle: 1r i 2n), i a sota el professorat'),
-        (function () { var b = boto('', 'boto-secundari boto-petit ed-boto-candaus', function () { dialegCandaus(D); }, 'Posa o treu el cadenat 🔒 a tot el que és de grups o persones que triïs (el que hi ha posat no es mourà; el que és a la safata s\'hi quedarà)'); b.innerHTML = SVG_CANDAU_TANCAT.replace(/width="12" height="12"/, 'width="14" height="14"'); return b; })()
+        (function () { var b = boto('', 'boto-secundari boto-petit ed-boto-candaus', function () { dialegCandaus(D); }, 'Posa o treu el cadenat 🔒 a tot el que és de grups o persones que triïs (el que hi ha posat no es mourà; el que és a la safata s\'hi quedarà)'); b.innerHTML = SVG_CANDAU_TANCAT.replace(/width="12" height="12"/, 'width="14" height="14"'); return b; })(),
+        boto('▦ Ordena', 'boto-secundari boto-petit', function () { ordenaFinestres(); }, 'Col·loca les finestres: primer els grups de matí i després els de tarda, seguits (dels més joves als més grans, cicle per cicle: 1r i 2n), i a sota el professorat')
       ])
     ]);
     var caixa = el('div', { class: 'ed-pastilles' }, [
