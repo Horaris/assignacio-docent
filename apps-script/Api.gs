@@ -1215,7 +1215,8 @@ var ACCIONS = {
    * Si cal treure'n, primer es treuen les de la safata; si cal afegir-ne, es copien de la primera (a la safata, sense candau).
    */
   editaSessions: function (u, p) {
-    if (!potHoraris_(u) || u.sucre) throw errorPublic_('No tens permís per modificar els horaris.', 'permis');
+    // Només l'administrador: les hores de dedicacions, guàrdies i càrrecs surten de la pestanya Càrrecs
+    if (!te_(u, 'Administrador') || u.sucre) throw errorPublic_('Només l\'administrador pot editar les dedicacions, guàrdies i càrrecs.', 'permis');
     var ids = (p.ids || []).map(String);
     if (!ids.length) throw errorPublic_('No hi ha cap sessió per editar.', 'valor');
     var registres = [], resultat = [];
@@ -1640,7 +1641,7 @@ function mouADotacions_(u, acr, sit, registres) {
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
 /** Versió del codi del servidor: l'app l'ensenya per saber si l'Apps Script publicat és l'últim. */
-var VERSIO_API = '2026-12-29c';
+var VERSIO_API = '2026-12-29d';
 
 var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-', 'Dotacions': 'DOT-' };
 

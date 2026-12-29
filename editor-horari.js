@@ -2444,7 +2444,8 @@
         repinta();
       }));
       var so = sessioOriginal(a.ids[0]);
-      if (a.t !== 'Reunió' && so && sessioMeva(so)) td.appendChild(boto('✏️', 'boto-petit boto-secundari', function () {
+      var esAdmin = ((A.estat.perfil && A.estat.perfil.rols) || []).indexOf('Administrador') >= 0;   // varien els valors de Càrrecs
+      if (esAdmin && a.t !== 'Reunió' && so && sessioMeva(so)) td.appendChild(boto('✏️', 'boto-petit boto-secundari', function () {
         if (pendents) { A.toast('Desa primer els canvis de l\'horari («💾 Desa ara»).', 'error'); return; }
         dialegEditaSessions(a, acr);
       }, 'Edita: quantes hores, a quin professor, a quina aula, o esborra-les'));
