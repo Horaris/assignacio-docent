@@ -2184,8 +2184,19 @@
       return files(nom).filter(filtre || function () { return true; }).map(function (f) { var o = {}; cols.forEach(function (c) { o[c] = f[c] == null ? '' : f[c]; }); return o; });
     };
     var t0 = Date.now(), rellotge = null;
-    var avis = function () { A.carregant(true, 'El motor està calculant l\'horari de ' + grups.length + (grups.length === 1 ? ' grup' : ' grups') + '… ' + Math.round((Date.now() - t0) / 1000) + ' s de ' + segons + ' s'); };
-    A.carregant(true, 'Demanant permís per fer servir el motor…');
+    // Capa pròpia del motor: cap altra càrrega de l'app (refresc de dades, sessió…) no la pot amagar mentre calcula
+    var capa = document.getElementById('ed-motor-capa');
+    if (!capa) { capa = el('div', { id: 'ed-motor-capa', class: 'carregant' }, [el('div', { class: 'roda' }), el('span', { class: 'ed-motor-text' })]); document.body.appendChild(capa); }
+    var posaText = function (t) { capa.hidden = false; capa.querySelector('.ed-motor-text').textContent = t; };
+    var avis = function () {
+      var s0 = Math.round((Date.now() - t0) / 1000);
+      posaText('⚙️ El motor està calculant l\'horari de ' + grups.length + (grups.length === 1 ? ' grup' : ' grups') + '… ' + Math.floor(s0 / 60) + ' min ' + (s0 % 60) + ' s'
+        + (segons >= 60 ? ' (fins a ' + Math.round(segons / 60) + ' min de càlcul, i una mica més per preparar-ho)' : ' de ' + segons + ' s') + '. No tanquis ni recarreguis aquesta pestanya.');
+    };
+    var tancaCapa = function () { clearInterval(rellotge); capa.hidden = true; window.removeEventListener('beforeunload', avisSortir); };
+    var avisSortir = function (ev) { ev.preventDefault(); ev.returnValue = ''; return ''; };
+    window.addEventListener('beforeunload', avisSortir);
+    posaText('Demanant permís per fer servir el motor…');
     A.apiDirecta('permisMotor', { grups: grups, segons: segons }).then(function (perm) {
       if (perm.maxSegons && segons > perm.maxSegons) segons = perm.maxSegons;
       var dades = {
@@ -2202,7 +2213,7 @@
       avis(); rellotge = setInterval(avis, 1000);
       // En flux: el motor envia una línia cada 15 s mentre calcula (perquè la xarxa no talli la connexió) i al final el resultat
       return fetch(perm.url + '/resol?flux=1', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Permis-Motor': perm.permis }, body: JSON.stringify(dades) })
-        .then(function (resp) { return llegeixFlux(resp).then(function (j) { return j || { ok: false, error: 'resposta no vàlida (' + resp.status + ')' }; }); })
+        .then(function (resp) { return llegeixFlux(resp).then(function (j) { return j || { ok: false, error: resp.ok ? 'la connexió s\'ha tallat abans que arribés el resultat (el motor potser encara calculava)' : 'resposta no vàlida (' + resp.status + ')' }; }); })
         .then(function (j) {
           if (!j || !j.ok) throw new Error('El motor ha respost amb un error: ' + (j && j.error || '?'));
           // Comptador d'ús: temps de càlcul d'aquesta crida (l'administrador el veu a Permisos)
@@ -2211,9 +2222,15 @@
           return { resultat: j.resultat, usos: perm.usos, limit: perm.limit };
         }, function (e) { throw new Error('No s\'ha pogut connectar amb el motor (' + (e && e.message || e) + '). Si el motor és nou, cal tornar-lo a publicar amb la versió que accepta permisos.'); });
     }).then(function (r) {
-      clearInterval(rellotge); A.carregant(false);
+      tancaCapa();
       carregaProposta(r.resultat || {}, grups, r, millora);
-    }).catch(function (e) { clearInterval(rellotge); A.carregant(false); if (!A.errorSessio(e)) A.toast(e.message, 'error'); });
+    }).catch(function (e) {
+      tancaCapa();
+      if (A.errorSessio(e)) return;
+      obreModal('⚙️ El motor no ha pogut acabar', [el('p', { text: e.message }),
+        el('p', { class: 'ajuda', text: 'Temps que ha estat esperant: ' + Math.round((Date.now() - t0) / 1000) + ' s. Si es repeteix, digues-ho a l\'administrador amb aquest missatge.' })],
+        [boto('D\'acord', 'boto', function () { tancaModal(); })]);
+    });
   }
   /** Llegeix la resposta del motor: línies JSON (la darrera és el resultat) o, si el motor és antic, un sol JSON. */
   function llegeixFlux(resp) {

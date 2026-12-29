@@ -1763,3 +1763,4 @@ span.curs-select { display: inline-block; cursor: default; }
 .ed-bloc-safata .ed-bloc-durada { left: 5px; right: auto; }
 .ed-bloc-safata .ed-h-ini ~ .ed-bloc-durada { left: 52px; }
 .ed-mini .ed-bloc-safata .ed-bloc-durada { left: 5px; }
+#ed-motor-capa { z-index: 9000; }
