@@ -672,12 +672,15 @@
           clicHorari(xg, 'grup', id);
           var ht = suma(o.teoria), ha = suma(o.altres);
           var torn = /tarda/i.test(String(g.Torn || '')) ? 'tarda' : 'matí';
-          cos.appendChild(el('tr', { class: !o.teoria.length ? 'sense-teoria' : '' }, [
+          var editaRef = totes !== totesAsg && editable;          // l'administrador entra aquí l'aula de teoria de referència de cada grup
+          var trG = el('tr', { class: (!o.teoria.length ? 'sense-teoria' : '') + (editaRef ? ' clicable' : ''), title: editaRef ? 'Clica per triar l\'aula de teoria de referència de ' + id : null }, [
             el('td', {}, [xg]),
             el('td', { class: 'torn-llistat' }, [torn === 'tarda' ? llunaEl() : el('span', { class: 'icona-sol', text: '☀\uFE0E' })]),
             el('td', { class: 'hores-llistat', text: ht ? dos(ht) : '' }), pastilles(o.teoria),
             el('td', { class: 'hores-llistat', text: ha ? dos(ha) : '' }), pastilles(o.altres),
-            el('td', { class: 'hores-llistat total', text: dos(ht + ha) })]));
+            el('td', { class: 'hores-llistat total', text: dos(ht + ha) })]);
+          if (editaRef) trG.addEventListener('click', function () { editaReferencia(id, torn, o.teoria[0] || null); });
+          cos.appendChild(trG);
         });
       });
       taula.appendChild(cos);
@@ -687,12 +690,51 @@
       eines.children[0].addEventListener('click', function () { SECCIONS.forEach(function (x) { obert[pref + x[0]] = true; }); refaLl(); });
       eines.children[1].addEventListener('click', function () { SECCIONS.forEach(function (x) { obert[pref + x[0]] = false; }); refaLl(); });
       cont3.appendChild(eines);
-      cont3.appendChild(el('p', { class: 'ajuda', text: (totes === totesAsg ? 'Hores de cada grup a cada espai, segons l\'Assignació de mòduls dels caps de departament.' : 'Hores de cada grup a cada aula, segons les aules de teoria de referència que entra l\'administrador (aquí sota).') + ' Entre parèntesis, hores compartides amb un altre grup al mateix espai i hora. Les aules de teoria amb doble ús compten com a aula de teoria. Els grups sense cap aula de teoria surten amb fons ataronjat.' }));
+      cont3.appendChild(el('p', { class: 'ajuda', text: (totes === totesAsg ? 'Hores de cada grup a cada espai, segons l\'Assignació de mòduls dels caps de departament.' : (editable ? 'Clica un grup per triar-ne l\'aula de teoria de referència i les hores aproximades d\'ús (el motor la fa servir quan un mòdul no té aula). ' : '') + 'L\'apartat de sota mostra el mateix, aula per aula.') + ' Entre parèntesis, hores compartides amb un altre grup al mateix espai i hora. Les aules de teoria amb doble ús compten com a aula de teoria. Els grups sense cap aula de teoria surten amb fons ataronjat.' }));
       cont3.appendChild(taula);
+    }
+
+    /** Tria (o canvia) l'aula de teoria de referència d'un grup i les hores aproximades d'ús. */
+    function editaReferencia(g, torn, actual) {
+      var aules = totes.filter(function (x) { return esTeoria(x.e); });
+      var sel = el('select', {}, [el('option', { value: '', text: '— Sense aula de teoria —' })].concat(aules.map(function (x) {
+        return el('option', { value: String(x.e.ID), text: x.e.ID + (x.e.Nom ? ' · ' + x.e.Nom : '') + ' (' + fmt(ocupades(x.f, torn)) + '/' + fmt(disponibles(x.f, torn)) + ' h ' + torn + ')' });
+      })));
+      sel.value = actual ? String(actual.x.e.ID) : '';
+      var hores = el('input', { type: 'number', min: '0', max: '40', step: '0.5', value: actual ? String(actual.g.h) : '', style: 'width:80px' });
+      var fons = el('div', { class: 'modal-fons' }), ok = el('button', { type: 'button', class: 'boto', text: '💾 Desa' }), no = el('button', { type: 'button', class: 'boto boto-secundari', text: 'Cancel·la' });
+      function surt() { if (fons.parentNode) fons.parentNode.removeChild(fons); }
+      no.addEventListener('click', surt);
+      ok.addEventListener('click', function () {
+        var nova = sel.value, h = num(hores.value);
+        if (nova && !(h > 0)) { A.toast('Posa les hores aproximades d\'ús.', 'error'); return; }
+        surt();
+        // Treu el grup de les aules de teoria on era (aquest torn) i el posa a la nova
+        var canvis = [];
+        totes.forEach(function (x) {
+          if (!esTeoria(x.e)) return;
+          var l = llegeixGrups(x.f['Grups ' + torn]), hi = l.some(function (y) { return y.g === g; });
+          var noms = l.filter(function (y) { return y.g !== g; });
+          if (String(x.e.ID) === nova) noms.push({ g: g, h: h });
+          else if (!hi) return;
+          var c = {}; c['Grups ' + torn] = escriuGrups(noms); canvis.push([x.f, c]);
+        });
+        (function seg(i) {
+          if (i >= canvis.length) { A.toast(nova ? g + ': aula de teoria ' + nova : g + ': sense aula de teoria', 'ok'); repinta(); return; }
+          desa(canvis[i][0], canvis[i][1], function () { seg(i + 1); });
+        })(0);
+      });
+      fons.appendChild(el('div', { class: 'modal' }, [el('h3', { text: '🏫 Aula de teoria de referència · ' + g }),
+        el('p', { class: 'ajuda', text: 'Torn: ' + torn + '. El motor la fa servir quan un mòdul del grup no té cap aula posada a l\'Assignació de mòduls.' }),
+        el('label', { class: 'camp' }, [el('span', { text: 'Aula de teoria' }), sel]),
+        el('label', { class: 'camp' }, [el('span', { text: 'Hores aproximades d\'ús' }), hores]),
+        el('div', { class: 'accions' }, [no, el('span', { class: 'espai' }), ok])]));
+      document.body.appendChild(fons);
     }
 
     /* ---------- Bloc 2: grups i aules de teoria, per plantes (fila = [grups de matí] · espai · [grups de tarda]) ---------- */
     function pintaGrups() {
+      var editable = false;                 // reflex de l'apartat de dalt (aules de teoria de referència): només lectura
       COMP = COMP_REF;
       cont2.innerHTML = '';
       var ORDRE = ['B0', 'B1', 'B2', 'E0', 'E3', 'E4', 'A0', 'A1', 'A2', 'C0', 'C1', 'C2', 'F0', 'L0', 'P0', 'T0'];
