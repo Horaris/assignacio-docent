@@ -1780,3 +1780,4 @@ td.copiable:hover .boto-copia { display: inline-block; }
 .taula-dot .xip-dot.xip-pendent { border-style: dashed; opacity: .8; }
 .xip-espai.preferent { border-color: #2e9d55; background: #e3f6e8; }
 .xip-espai.no-procedeix { border-color: #d97706; background: #fff3dc; }
+.llista-avisos { list-style: none; padding: 0; margin: 8px 0; max-height: 50vh; overflow-y: auto; } .llista-avisos li { padding: 8px 0; border-bottom: 1px solid #eef1f5; } .llista-avisos .suau { font-size: 12px; }

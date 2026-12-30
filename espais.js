@@ -1007,5 +1007,17 @@
   }
 
   window.EspaisOcupacio = { pinta: pinta, reinicia: reinicia, disponible: function () { A = window.App; return !!(A.estat.pestanyes[PEST] || A.estat.pestanyes.Espais); },
-    aulesReferencia: function () { A = window.App; return A.estat.pestanyes[PEST] ? aulesReferencia() : {}; } };
+    aulesReferencia: function () { A = window.App; return A.estat.pestanyes[PEST] ? aulesReferencia() : {}; },
+    /** {aula: {'matí': [grups], 'tarda': [grups]}} de les aules de teoria de referència. */
+    refsPerAula: function () {
+      A = window.App; var out = {};
+      if (!A.estat.pestanyes[PEST]) return out;
+      filesEspais().forEach(function (x) {
+        if (!esTeoria(x.e)) return;
+        var o = { 'matí': [], tarda: [] }, hi = false;
+        TORNS.forEach(function (t) { llegeixGrups(x.f['Grups ' + t[0]]).forEach(function (g) { o[t[0]].push(g.g); hi = true; }); });
+        if (hi) out[String(x.e.ID)] = o;
+      });
+      return out;
+    } };
 })();

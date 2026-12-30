@@ -282,6 +282,12 @@ var ACCIONS = {
    * Fase 5 · Presència: cada usuari envia un senyal periòdic amb on és; retorna qui més hi ha connectat.
    * params: { lloc }
    */
+  /** Marca com a llegits els avisos fins a l'instant t. */
+  avisosLlegits: function (u, p) {
+    PropertiesService.getScriptProperties().setProperty(clauAvisos_() + '|vist|' + String(u.real || u.email).toLowerCase(), String(Number(p.t) || Date.now()));
+    return { ok: true };
+  },
+
   presencia: function (u, p) {
     var cache = CacheService.getScriptCache(), lock = LockService.getScriptLock(), ara = Date.now(), llista = {};
     var real = u.real || u.email;
@@ -296,7 +302,7 @@ var ACCIONS = {
     if (p.versions) pestanyesVisibles_(u).forEach(function (n) { if (n !== 'Registre' && PESTANYES_A_DEMANDA.indexOf(n) < 0) noms.push(n); });
     return { altres: Object.keys(llista).filter(function (k) { return k !== real; }).map(function (k) {
       return { email: k, nom: llista[k].nom, lloc: llista[k].lloc };
-    }), versions: p.versions ? versionsDe_(noms) : null };
+    }), versions: p.versions ? versionsDe_(noms) : null, avisos: avisosPer_(u) };
   },
 
   /** Fase 3 · Marca un docent com a no actiu: la fila passa a "Professorat no actiu". params: { id, motiu } */
@@ -785,7 +791,8 @@ var ACCIONS = {
         var r = fila[String(c.id)];
         if (r === undefined) throw errorPublic_('El bloc ' + c.id + ' ja no existeix. Torna a carregar les dades.', 'no_trobat');
         var actual = filaObjecte_(cap, valors[r]);
-        if (limit) limit.bloc(actual);
+        if (c.desallotja === true) comprovaDesallotja_(u, actual, c);   // aula de teoria de referència: es pot canviar l'aula d'un bloc d'un altre departament
+        else if (limit) limit.bloc(actual);
         if (c.versio !== undefined && c.versio !== null && c.versio !== '' && Number(c.versio) !== (Number(actual['Versió']) || 0)) {
           if (jaAplicat_(actual, c)) { c._jaFet = true; return; }   // un intent anterior (p. ex. després d'un temps d'espera) ja ho va desar
           throw conflicte_(actual, 'el bloc ' + c.id);
@@ -821,7 +828,8 @@ var ACCIONS = {
         });
         if (!abans.length) return;
         eb.control(r, u, (Number(actual['Versió']) || 0) + 1);
-        registres.push([u, 'Horari modificat', 'Blocs', c.id, abans.join(' · '), despres.join(' · '), desferCel_('Blocs', c.id, dif)]);
+        registres.push([u, c.desallotja === true ? 'Aula canviada (aula de teoria de referència d\'un altre grup)' : 'Horari modificat', 'Blocs', c.id, abans.join(' · '), despres.join(' · '), desferCel_('Blocs', c.id, dif)]);
+        if (c._avisDep) afegeixAvis_(c._avisDep, (u.nomReal || u.nom || u.real || u.email) + ' ha canviat l\'aula del bloc ' + actual['Mòdul'] + ' de ' + actual.Grup + ' (' + (actual.Dia || '') + ' ' + (actual.Inici || '') + '): ' + mostra_(actual['Espais 1']) + ' → ' + mostra_(c['Espais 1'] != null ? c['Espais 1'] : actual['Espais 1']) + '. ' + c._avisAula + ' és l\'aula de teoria de referència de ' + c._avisGrups + ' i hi tenen prioritat.', u);
         itemsV.push({ t: 'B', id: String(c.id), fila: actual, dif: dif });
       });
       eb.escriu();
@@ -1641,7 +1649,7 @@ function mouADotacions_(u, acr, sit, registres) {
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
 /** Versió del codi del servidor: l'app l'ensenya per saber si l'Apps Script publicat és l'últim. */
-var VERSIO_API = '2026-12-29d';
+var VERSIO_API = '2026-12-30a';
 
 var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-', 'Dotacions': 'DOT-' };
 
@@ -3054,4 +3062,65 @@ function versionsDe_(noms) {
   try { vals = c ? c.getAll(Object.keys(claus).map(function (n) { return claus[n]; })) : {}; } catch (e) { vals = {}; }
   Object.keys(claus).forEach(function (n) { out[n] = vals[claus[n]] || '0'; });
   return out;
+}
+
+
+/* ================= Avisos als caps (p. ex. quan un altre cap els canvia l'aula d'un bloc) ================= */
+function clauAvisos_() { return 'avisos|' + ((CURS_ && CURS_.ID) || 'curs'); }
+function afegeixAvis_(dep, text, u) {
+  var pr = PropertiesService.getScriptProperties(), k = clauAvisos_(), l = [];
+  try { l = JSON.parse(pr.getProperty(k) || '[]'); } catch (e) { l = []; }
+  l.push({ t: Date.now(), dep: String(dep), text: String(text).slice(0, 600), de: String(u.real || u.email).toLowerCase() });
+  if (l.length > 150) l = l.slice(-150);
+  pr.setProperty(k, JSON.stringify(l));
+}
+function avisosPer_(u) {
+  var deps = horarisDeps_(u);
+  if (!deps || !deps.length) return [];
+  var pr = PropertiesService.getScriptProperties(), k = clauAvisos_(), jo = String(u.real || u.email).toLowerCase();
+  var vist = Number(pr.getProperty(k + '|vist|' + jo) || 0), l = [];
+  try { l = JSON.parse(pr.getProperty(k) || '[]'); } catch (e) { l = []; }
+  return l.filter(function (a) { return a.t > vist && deps.indexOf(a.dep) >= 0 && a.de !== jo; });
+}
+/** Aules de teoria de referència (pestanya «Ocupació espais»): {espai: {'matí': [grups], 'tarda': [grups]}}. */
+function aulesReferencia_() {
+  var out = {}, files = [];
+  try { files = llegirPestanya_('Ocupació espais').files; } catch (e) { return out; }   // el curs encara no té aules de referència
+  var teoria = aulesTeoria_();
+  files.forEach(function (f) {
+    if (f.Actiu === false || !teoria[String(f.ID)]) return;
+    var o = out[String(f.ID)] = { 'matí': [], tarda: [] };
+    ['matí', 'tarda'].forEach(function (t) { String(f['Grups ' + t] || '').split(';').forEach(function (x) { var g = x.split(':')[0].trim(); if (g) o[t].push(g); }); });
+  });
+  return out;
+}
+function aulesTeoria_() {
+  var t = {};
+  llegirPestanya_('Espais').files.forEach(function (e) { if (String(e.Tipus || '') === 'Aula de teoria' || /Aula de teoria/.test(String(e['També és'] || ''))) t[String(e.ID)] = true; });
+  return t;
+}
+/**
+ * Un cap pot treure d'una aula de teoria de referència d'un grup seu el bloc d'un grup d'un altre departament que no la té de
+ * referència, sempre que li posi una altra aula de teoria. Només es pot canviar l'aula (Espais 1 / Espais 2), i no si està fixat.
+ */
+function comprovaDesallotja_(u, actual, c) {
+  Object.keys(c).forEach(function (k) {
+    if (['id', 'versio', 'desallotja', 'Espais 1', 'Espais 2'].indexOf(k) < 0 && k.charAt(0) !== '_') throw errorPublic_('En treure un bloc d\'una aula de referència només se\'n pot canviar l\'aula.', 'permis');
+  });
+  if (actual.Fix === true || String(actual.Fix).toUpperCase() === 'TRUE') throw errorPublic_('El bloc ' + actual.ID + ' està fixat (🔒): no es pot treure de l\'aula.', 'permis');
+  var refs = aulesReferencia_(), deps = horarisDeps_(u), grupsMeus = {}, depBloc = '', torn = /tarda/i.test(String((llegirPestanya_('Grups').files.filter(function (g) { return String(g.ID) === String(actual.Grup); })[0] || {}).Torn || '')) ? 'tarda' : 'matí';
+  llegirPestanya_('Mòduls per grup').files.forEach(function (f) {
+    if (!deps || deps.indexOf(f.Departament) >= 0) grupsMeus[String(f.Grup)] = true;
+    if (String(f.Grup) === String(actual.Grup) && String(f['Mòdul']) === String(actual['Mòdul'])) depBloc = String(f.Departament || '');
+  });
+  var vells = String(actual['Espais 1'] || '').split(/[;,]/).concat(String(actual['Espais 2'] || '').split(/[;,]/)).map(net).filter(Boolean);
+  var nous = String(c['Espais 1'] != null ? c['Espais 1'] : actual['Espais 1'] || '').split(/[;,]/).concat(String(c['Espais 2'] != null ? c['Espais 2'] : actual['Espais 2'] || '').split(/[;,]/)).map(net).filter(Boolean);
+  var treta = vells.filter(function (a) { return nous.indexOf(a) < 0; })[0];
+  var r = treta && refs[treta] ? refs[treta][torn] : [];
+  var meusAmbPrivilegi = r.filter(function (g) { return grupsMeus[g]; });
+  if (!treta || !meusAmbPrivilegi.length) throw errorPublic_('No tens privilegi sobre aquesta aula: no és l\'aula de teoria de referència de cap grup teu.', 'permis');
+  if (r.indexOf(String(actual.Grup)) >= 0) throw errorPublic_(treta + ' també és l\'aula de referència de ' + actual.Grup + ': no el pots treure.', 'permis');
+  var teo = aulesTeoria_(), novaTeoria = nous.filter(function (a) { return vells.indexOf(a) < 0; }).some(function (a) { return teo[a]; });
+  if (!novaTeoria) throw errorPublic_('Cal posar-li una altra aula de teoria.', 'valor');
+  c._avisDep = depBloc; c._avisAula = treta; c._avisGrups = meusAmbPrivilegi.join(', ');
 }

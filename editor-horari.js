@@ -140,7 +140,7 @@
 
   function aplica(id, canvi, desc) {
     var bo = original(id);
-    if (bo && !delMeu(bo)) { A.toast('El bloc ' + bo['Mòdul'] + ' de ' + bo.Grup + ' no és del teu departament: només el pots consultar.', 'error'); return; }
+    if (bo && !delMeu(bo) && !(canvi && canvi.desallotja === true)) { A.toast('El bloc ' + bo['Mòdul'] + ' de ' + bo.Grup + ' no és del teu departament: només el pots consultar.', 'error'); return; }
     var d0 = instantania(); d0.desc = desc || ''; E.desfer.push(d0);
     if (E.desfer.length > 100) E.desfer.shift();
     var o = original(id), nou = Object.assign({}, E.esborrany[id] || {}, canvi);
@@ -2185,6 +2185,7 @@
    *  millora: parteix de l'horari que hi ha a la pantalla (amb els canvis sense desar) i el millora. */
   function executaMotor(grups, segons, canviMinim, millora) {
     E.darrerMotor = { grups: grups, segons: segons };
+    var refsMotor = dadesAulesMotor(grups);
     var tria = function (nom, cols, filtre) {
       return files(nom).filter(filtre || function () { return true; }).map(function (f) { var o = {}; cols.forEach(function (c) { o[c] = f[c] == null ? '' : f[c]; }); return o; });
     };
@@ -2214,7 +2215,7 @@
         professorat: tria('Professorat', ['Acrònim', 'Jornada']),          // només la jornada (regla de dies al centre)
         disponibilitat: tria('Disponibilitat', ['Tipus', 'Element', 'Dia', 'Inici', 'Final', 'Nivell', 'Validació']),
         opcions: { segons: segons, canviMinim: canviMinim, millora: !!millora, ambSafata: true, frangesESO: graelles().eso.length > 0,
-          aulesRef: window.EspaisOcupacio && window.EspaisOcupacio.aulesReferencia ? window.EspaisOcupacio.aulesReferencia() : {} }   // aula de teoria de referència de cada grup (Tauler › Espais)
+          aulesRef: refsMotor.aulesRef, refsAula: refsMotor.refsAula, altPerBloc: refsMotor.altPerBloc }   // aules de teoria de referència (Tauler › Espais)
       };
       avis(); rellotge = setInterval(avis, 1000);
       // En flux: el motor envia una línia cada 15 s mentre calcula (perquè la xarxa no talli la connexió) i al final el resultat
@@ -2237,6 +2238,33 @@
         el('p', { class: 'ajuda', text: 'Temps que ha estat esperant: ' + Math.round((Date.now() - t0) / 1000) + ' s. Si es repeteix, digues-ho a l\'administrador amb aquest missatge.' })],
         [boto('D\'acord', 'boto', function () { tancaModal(); })]);
     });
+  }
+  /** Aules de teoria de referència per al motor: la preferent de cada grup, qui té cada aula, i per a cada bloc sense aula
+   *  (o amb la preferent) les alternatives: aules de referència d'altres grups del mateix departament i torn. */
+  function dadesAulesMotor(grups) {
+    var EO = window.EspaisOcupacio;
+    var out = { aulesRef: EO && EO.aulesReferencia ? EO.aulesReferencia() : {}, refsAula: EO && EO.refsPerAula ? EO.refsPerAula() : {}, altPerBloc: {} };
+    if (!Object.keys(out.refsAula).length) return out;
+    var depDe = {}, grupsDep = {};
+    files('Mòduls per grup').forEach(function (f) {
+      var d = String(f.Departament || ''); depDe[f.Grup + '|' + f['Mòdul']] = d;
+      (grupsDep[d] = grupsDep[d] || {})[String(f.Grup)] = true;
+    });
+    var tornDe = function (g) { var x = files('Grups').filter(function (y) { return String(y.ID) === String(g); })[0]; return x && /tarda/i.test(String(x.Torn || '')) ? 'tarda' : 'matí'; };
+    var sel = {}; grups.forEach(function (g) { sel[String(g)] = true; });
+    blocs().forEach(function (b) {
+      var g = String(b.Grup), pref = out.aulesRef[g];
+      if (!sel[g] || !pref) return;
+      var esps = llista(b['Espais 1']);
+      if (esps.length && !(esps.length === 1 && esps[0] === pref)) return;
+      var dep = depDe[g + '|' + b['Mòdul']], t = tornDe(g), alt = [];
+      Object.keys(out.refsAula).forEach(function (a) {
+        if (a === pref) return;
+        if ((out.refsAula[a][t] || []).some(function (h) { return grupsDep[dep] && grupsDep[dep][h]; })) alt.push(a);
+      });
+      if (alt.length) out.altPerBloc[String(b.ID)] = alt;
+    });
+    return out;
   }
   /** Llegeix la resposta del motor: línies JSON (la darrera és el resultat) o, si el motor és antic, un sol JSON. */
   function llegeixFlux(resp) {
@@ -2301,6 +2329,14 @@
         if (!Object.keys(E.esborrany[id]).length) delete E.esborrany[id];
       }
     });
+    // Aula de teoria triada pel motor: s'escriu al bloc (com si l'hagués posat el cap)
+    var nAules = 0;
+    Object.keys(res.espaisTriats || {}).forEach(function (id) {
+      var o = original(id); if (!o || !delMeu(o)) return;
+      var r = res.espaisTriats[id];
+      if (llista(o['Espais 1']).join('; ') === r) { if (E.esborrany[id]) { delete E.esborrany[id]['Espais 1']; if (!Object.keys(E.esborrany[id]).length) delete E.esborrany[id]; } return; }
+      E.esborrany[id] = Object.assign({}, E.esborrany[id] || {}, { 'Espais 1': r }); nAules++;
+    });
     // Sessions de la safata (dedicacions, guàrdies d'FP, tutories) que el motor ha col·locat
     var nS = 0;
     var posaS = function (id, p) {
@@ -2320,7 +2356,7 @@
     E.nomVersio = 'Motor: ' + grups.join(', ');
     var suma = function (x) { return Object.keys((x && x.obligatories) || {}).reduce(function (t, k) { return t + x.obligatories[k]; }, 0); };
     var cos = [
-      el('p', {}, [el('strong', { text: n + (n === 1 ? ' bloc canvia' : ' blocs canvien') + ' de lloc' + (nS ? ' · ' + nS + ' sessions col·locades o mogudes' : '') + (nSaf ? ' · ' + nSaf + ' blocs o sessions tornen a la safata' : '') }), ' · ' + (res.optim ? 'solució òptima' : 'bona solució') + ' en ' + (res.temps || '?') + ' s']),
+      el('p', {}, [el('strong', { text: n + (n === 1 ? ' bloc canvia' : ' blocs canvien') + ' de lloc' + (nS ? ' · ' + nS + ' sessions col·locades o mogudes' : '') + (nSaf ? ' · ' + nSaf + ' blocs o sessions tornen a la safata' : '') + (nAules ? ' · ' + nAules + ' blocs amb aula de teoria posada pel motor' : '') }), ' · ' + (res.optim ? 'solució òptima' : 'bona solució') + ' en ' + (res.temps || '?') + ' s']),
       el('p', { text: 'Regles obligatòries incomplertes: ara ' + suma(res.ara) + ' → amb la proposta ' + suma(res.nou) })
     ];
     if ((res.noColocats || []).length) cos.push(llistaNoColocats(res.noColocats));
@@ -2641,6 +2677,51 @@
           aplicaVarios(ch.canvis, 'Intercanvi en cadena de ' + b['Mòdul']);
         }));
     }
+    // 2a. Aules de teoria de referència (Tauler › Espais): qui hi té privilegi
+    var refs = window.EspaisOcupacio && window.EspaisOcupacio.refsPerAula ? window.EspaisOcupacio.refsPerAula() : {};
+    var tornB = pos.ini >= 15 * 60 ? 'tarda' : 'matí', senseDret = [], potTreure = [];
+    aula.forEach(function (z) {
+      z.aules.forEach(function (a) {
+        var r = refs[a] && refs[a][tornB]; if (!r || !r.length) return;
+        var jo = r.indexOf(String(b.Grup)) >= 0, ell = z.bloc && r.indexOf(String(z.bloc.Grup)) >= 0;
+        if (!jo && z.bloc && ell) senseDret.push({ a: a, o: z.bloc, r: r });
+        else if (jo && z.bloc && !ell && !esFix(z.bloc)) potTreure.push({ a: a, o: z.bloc });
+      });
+    });
+    if (senseDret.length) {
+      // Sense privilegi: no es pot posar el bloc a l'aula ni fer fora qui la té de referència
+      var sd = senseDret[0];
+      aula = aula.filter(function (z) { return !senseDret.some(function (x) { return x.o === z.bloc; }); });
+      var lliuresT = aulesLliures(b, pos);
+      var selT = el('select', { class: 'cerca' });
+      lliuresT.slice(0, 80).forEach(function (e) { selT.appendChild(el('option', { value: e.ID, text: e.ID + (e.Nom ? ' · ' + e.Nom : '') })); });
+      var accionsS = [];
+      if (lliuresT.length) accionsS.push(el('div', { class: 'ed-accio-amb-camp' }, [opcio('🚪 Col·loca-ho en una altra aula', 'Canvia ' + sd.a + ' per l\'aula triada', 'bona', function () {
+        var nova = selT.value, c2 = Object.assign({}, canvi);
+        ['Espais 1', 'Espais 2'].forEach(function (k) { var l = llista(b[k]); if (l.indexOf(sd.a) >= 0) c2[k] = l.map(function (x) { return x === sd.a ? nova : x; }).join('; '); });
+        aplica(b.ID, c2, 'Moure ' + b['Mòdul'] + ' a una altra aula');
+      }), selT]));
+      accionsS.push(opcio('Cancel·la', 'No mou res', 'neutra', function () { }));
+      obreModal('⛔ ' + sd.a + ' no és l\'aula de referència de ' + b.Grup, [
+        el('p', { text: sd.a + ' és l\'aula de teoria de referència de ' + sd.r.join(', ') + ' (' + tornB + '), i ara hi ha ' + sd.o['Mòdul'] + ' de ' + sd.o.Grup + '. ' + b.Grup + ' no hi té privilegi: no el pots fer fora.' }),
+        el('p', { class: 'ajuda', text: 'Pots posar el bloc en una altra aula lliure a aquesta hora, o deixar-lo on era.' })], accionsS);
+      return;
+    }
+    potTreure.forEach(function (x) {
+      var o = x.o, posO = { Dia: o.Dia, ini: minuts(o.Inici), fi: minuts(o.Final) };
+      var teoria = {}; files('Espais').forEach(function (e) { if (String(e.Tipus || '') === 'Aula de teoria' || /Aula de teoria/.test(String(e['També és'] || ''))) teoria[String(e.ID)] = true; });
+      var lliuresO = aulesLliures(o, posO).filter(function (e) { return teoria[String(e.ID)] && String(e.ID) !== x.a; });
+      if (!lliuresO.length) return;
+      var selO = el('select', { class: 'cerca' });
+      lliuresO.forEach(function (e) { selO.appendChild(el('option', { value: e.ID, text: e.ID + (e.Nom ? ' · ' + e.Nom : '') + (refs[e.ID] && !refs[e.ID][tornB].length ? '' : refs[e.ID] ? ' (referència de ' + refs[e.ID][tornB].join(', ') + ')' : '') })); });
+      accions.push(el('div', { class: 'ed-accio-amb-camp' }, [opcio('🏫 Col·loca-ho i canvia l\'aula de ' + o['Mòdul'] + ' (' + o.Grup + ')',
+        x.a + ' és l\'aula de referència de ' + b.Grup + ': ' + o.Grup + ' passa a l\'aula triada (el seu cap rebrà un avís)', 'bona', function () {
+          var nova = selO.value, c2 = { desallotja: true };
+          ['Espais 1', 'Espais 2'].forEach(function (k) { var l = llista(o[k]); if (l.indexOf(x.a) >= 0) c2[k] = l.map(function (y) { return y === x.a ? nova : y; }).join('; '); });
+          aplicaVarios([{ id: b.ID, canvi: canvi }, { id: o.ID, canvi: c2 }], 'Moure ' + b['Mòdul'] + ' a la seva aula de referència (' + o.Grup + ' a ' + nova + ')');
+        }), selO]));
+    });
+
     // 2. Canviar d'aula si el conflicte és d'aula
     if (aula.length) {
       var lliures = aulesLliures(b, pos), actuals = espaisDe(b);

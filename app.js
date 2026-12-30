@@ -759,7 +759,24 @@
       estat.presencia = r.altres || [];
       pintaPresencia();
       if (r.versions) sincronitza(r.versions);
+      if (r.avisos && r.avisos.length) mostraAvisos(r.avisos);
     }, function () {});
+  }
+  /** Avisos per al cap (p. ex. un altre cap li ha canviat l'aula d'un bloc): es mostren un cop i es marquen com a llegits. */
+  var avisosOberts = false;
+  function mostraAvisos(l) {
+    if (avisosOberts) return;
+    avisosOberts = true;
+    var fons = el('div', { class: 'modal-fons' }), ok = el('button', { type: 'button', class: 'boto', text: 'D\'acord' });
+    var data = function (t) { var d = new Date(t); return d.toLocaleDateString('ca-ES') + ' ' + d.toLocaleTimeString('ca-ES', { hour: '2-digit', minute: '2-digit' }); };
+    fons.appendChild(el('div', { class: 'modal' }, [el('h3', { text: '🔔 ' + (l.length === 1 ? 'Tens un avís' : 'Tens ' + l.length + ' avisos') }),
+      el('ul', { class: 'llista-avisos' }, l.map(function (a) { return el('li', {}, [el('span', { class: 'suau', text: data(a.t) + ' · ' + a.de + ' · ' + a.dep }), el('div', { text: a.text })]); })),
+      el('div', { class: 'accions' }, [el('span', { class: 'espai' }), ok])]));
+    ok.addEventListener('click', function () {
+      fons.remove(); avisosOberts = false;
+      api('avisosLlegits', { t: Math.max.apply(null, l.map(function (a) { return a.t; })) }).catch(function () {});
+    });
+    document.body.appendChild(fons);
   }
   function pintaPresencia() {
     var c = $('presencia');

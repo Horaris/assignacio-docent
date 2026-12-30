@@ -30,6 +30,7 @@ GRUPS_TARDA_H = ('PFIH',)                              # grups amb les franges d
 ESO_PATI = 20                                          # pes: bloc de 2 h d'ESO/BAT partit pel pati
 
 
+PES_AULA_ALT = 300                                     # aula de teoria que no és la preferent del grup (per hora)
 PES_SAFATA = 5000                                      # un bloc sense col·locar costa molt més que qualsevol preferència
 
 
@@ -151,8 +152,16 @@ class Problema:
             esps = llista(b.get('Espais 1'))
             if b.get('Modalitat') in ('Desdoblament', 'Quadrimestral'):
                 esps = sorted(set(esps + llista(b.get('Espais 2'))))
-            if not esps and (self.opc.get('aulesRef') or {}).get(g):
-                esps = [str(self.opc['aulesRef'][g])]       # sense aula: la de teoria de referència del grup (Tauler › Espais)
+            pref = str((self.opc.get('aulesRef') or {}).get(g) or '')
+            cand = []
+            alt = (self.opc.get('altPerBloc') or {}).get(str(b.get('ID'))) or []
+            if pref and (not esps or esps == [pref]) and alt:
+                cand = [pref] + [str(a) for a in alt if str(a) != pref]   # el motor tria: la preferent i, si cal, una del departament
+            elif not esps and pref:
+                esps = [pref]                                # sense aula: la de teoria de referència del grup (Tauler › Espais)
+            tk = 'tarda' if self.torn.get(g) in ('Tarda', 'TardaH') else 'matí'
+            refs_aula = self.opc.get('refsAula') or {}
+            convidat = any(refs_aula.get(e, {}).get(tk) and g not in refs_aula[e][tk] for e in esps)
             dia = DIES.index(b['Dia']) if b.get('Dia') in DIES else None
             ini, fi = mins(b.get('Inici')), mins(b.get('Final'))
             col = dia is not None and ini is not None and fi is not None
@@ -172,7 +181,8 @@ class Problema:
                     continue                                   # a la safata amb 🔒: el motor no el col·loca
                 L = len(ss) if col else max(1, int(round(float(str(b.get('Durada') or 1).replace(',', '.')))))
                 practica = any(t[0] != 'Aula de teoria' and ('Laboratori' in t or 'Taller' in t) for t in (self.tipus_esp.get(e, ['']) for e in esps))
-                self.mou.append(dict(id=b['ID'], grup=g, modul=str(b.get('Mòdul', '')), L=L, docents=docs, espais=esps,
+                self.mou.append(dict(id=b['ID'], grup=g, modul=str(b.get('Mòdul', '')), L=L, docents=docs, espais=[] if cand else esps,
+                                     cand=cand, convidat=convidat,
                                      practica=practica, modalitat=b.get('Modalitat', ''), ara=(dia, ss[0]) if col else None,
                                      **paquet_de(b.get('Paquet'))))
             elif col:
@@ -371,6 +381,8 @@ class Problema:
                 fx = self.esp_fix(e, d, x, y)
                 if len(fx) >= cap or (no11 and self.curs(b['grup']) == 1 and any(self.curs(g) == 1 for g in fx)):
                     return 'l\'espai %s està ocupat' % e
+        if b.get('cand') and all(any(len(self.esp_fix(e, d, x, y)) >= CAPACITAT.get(e, (1, False))[0] for x, y in sess) for e in b['cand']):
+            return 'totes les aules de teoria possibles estan ocupades'
         return None
 
 
@@ -500,7 +512,19 @@ def resol_model_un(dades):
             md.AddExactlyOne(per_bloc[b['id']])
             continue
         md.Add(sum(per_bloc[b['id']]) <= 1)
-        obj.append(PES_SAFATA * (1 - sum(per_bloc[b['id']])))
+        # un bloc en una aula que és de referència d'un altre grup va per darrere: si no hi cap, surt primer
+        obj.append((PES_SAFATA // 2 if b.get('convidat') else PES_SAFATA) * (1 - sum(per_bloc[b['id']])))
+    # ---- Aula de teoria triada pel motor (la preferent del grup sempre que es pugui)
+    ya = {}
+    for b in mou:
+        if b.get('cand'):
+            vs = []
+            for k, r in enumerate(b['cand']):
+                ya[b['id'], r] = md.NewBoolVar('')
+                vs.append(ya[b['id'], r])
+                if k:
+                    obj.append(PES_AULA_ALT * b['L'] * ya[b['id'], r])
+            md.AddExactlyOne(vs)
     # ---- ESO/BAT: els blocs d'un mateix paquet d'optatives comencen alhora
     paquets = collections.defaultdict(list)
     for b in mou:
@@ -866,8 +890,9 @@ def resol_model_un(dades):
                 md.Add(ex >= sum(pres) - maxd)
                 obj.append(P.pesos['jornada_dies'] * ex)
     # ---- Espais: un grup per espai (B200: dos, mai dos de 1r; gimnàs A100: dos)
-    for e in sorted({e for b in mou for e in b['espais']} | {e for sg in SG for e in sg['espais']}):
+    for e in sorted({e for b in mou for e in b['espais']} | {e for sg in SG for e in sg['espais']} | {e for b in mou for e in b.get('cand') or []}):
         be = [b for b in mou if e in b['espais']]
+        bc = [b for b in mou if e in (b.get('cand') or [])]
         tut = [gi for gi, sg in enumerate(SG) if e in sg['espais']]
         cap, no11 = CAPACITAT.get(e, (1, False))
         fesp = {}
@@ -876,6 +901,14 @@ def resol_model_un(dades):
                 for t, (a, z) in enumerate(f):
                     terms = occ_agrupat([b for b in be if P.torn[b['grup']] == tn], d, t) + \
                         [y[gi, d, tn, t] for gi in tut if (gi, d, tn, t) in y]
+                    for b in bc:                               # aula triada pel motor: ocupa si el bloc hi és i ha triat aquesta aula
+                        if P.torn[b['grup']] != tn:
+                            continue
+                        o = occ(b, d, t)
+                        if o:
+                            w = md.NewBoolVar('')
+                            md.Add(w >= sum(o) + ya[b['id'], e] - 1)
+                            terms.append(w)
                     if not terms:
                         continue
                     fesp[d, tn, t] = terms
@@ -926,6 +959,13 @@ def resol_model_un(dades):
             a, z = P.interval(b, d, s)
             pos[i] = {'Dia': DIES[d], 'Inici': hhmm(a), 'Final': hhmm(z), '_d': d, '_s': s}
     res.update(objectiu=sv.ObjectiveValue(), cota=sv.BestObjectiveBound(), optim=(st == cp_model.OPTIMAL))
+    triats = {}
+    for b in mou:
+        if b.get('cand') and b['id'] in pos:
+            r = next((r for r in b['cand'] if sv.Value(ya[b['id'], r])), b['cand'][0])
+            triats[b['id']] = r
+            b['espais'] = [r]                              # per avaluar-ho amb l'aula triada
+    res['espaisTriats'] = triats
     res['ara'] = avalua(P, {b['id']: b['ara'] for b in P.mou if b['ara']})
     res['nou'] = avalua(P, {i: (p['_d'], p['_s']) for i, p in pos.items()})
     res['posicions'] = {i: {k: v for k, v in p.items() if not k.startswith('_')} for i, p in pos.items()}
