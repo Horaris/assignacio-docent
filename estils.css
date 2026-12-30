@@ -1777,3 +1777,4 @@ td.copiable:hover .boto-copia { display: inline-block; }
 .amb-tip { position: relative; }
 .amb-tip:hover::after { content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%); background: #1b2f5e; color: #fff; font-size: 12px; font-weight: 500; padding: 3px 8px; border-radius: 5px; white-space: nowrap; z-index: 50; pointer-events: none; }
 .taula-personal td.tipus-sit { white-space: nowrap; }
+.taula-dot .xip-dot.xip-pendent { border-style: dashed; opacity: .8; }

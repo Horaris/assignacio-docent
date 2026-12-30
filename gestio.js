@@ -359,6 +359,38 @@
       el('span', { class: 'ajuda', text: 'T: 1 = funcionari (D, CS, PP, I) · 2 = laboral (L). Clica una cel·la per triar-hi els acrònims. Pots arrossegar un acrònim entre O. Def, Congelades i Vacants.' })]));
     var cont = el('div', { class: 'gestio-taula' });
     arrel.appendChild(cont);
+
+    // Curs en preparació: la plantilla encara no està validada. Els acrònims es mostren segons la continuïtat:
+    // «?» si està pendent de confirmar, desapareix si no continua, i a O. Real hi surt qui hi és ara (també els nous,
+    // i qui ha canviat d'especialitat surt a la fila que li toca). No es desa res: és com es veu.
+    var prov = cursNou(), extresReal = {};
+    var colReal = COLS_DOT.filter(function (c) { return c.n === 'O. Real'; })[0];
+    function visibles(f, c) {
+      var act = acronimsActius();
+      var l = llistaAcr(f[c.d]);
+      if (!prov) return l;
+      l = l.filter(function (a) {
+        var p = act[a];
+        if (!p) return c.n !== 'O. Real';                       // a O. Real només hi va gent que és al professorat
+        if (continuitat(p) === 'No continua') return false;
+        if (c.n === 'O. Real' && !encaixaDot(p, f, c)) return false;
+        return true;
+      });
+      if (c.n === 'O. Real') (extresReal[f.ID] || []).forEach(function (a) { if (l.indexOf(a) < 0) l.push(a); });
+      return l;
+    }
+    if (prov && colReal) {
+      var jaHi = {};
+      totes.forEach(function (f) { extresReal[f.ID] = []; });
+      totes.forEach(function (f) { visibles(f, colReal).forEach(function (a) { jaHi[a] = true; }); });
+      files('Professorat').forEach(function (p) {
+        var a = String(p['Acrònim'] || '');
+        if (!a || jaHi[a] || p.Vacant === true || continuitat(p) === 'No continua') return;
+        var fila = totes.filter(function (f) { return encaixaDot(p, f, colReal); })[0];
+        if (fila) { extresReal[fila.ID].push(a); jaHi[a] = true; }
+      });
+    }
+    if (prov) arrel.insertBefore(el('p', { class: 'avis avis-info', text: '🛠 Plantilla provisional del curs ' + A.estat.cursos.curs.Curs + ': «?» = pendent de confirmar que continua. Qui no continua no hi surt, i a O. Real hi apareixen els nous i qui ha canviat d\'especialitat. Quan es validi la continuïtat de cada docent (pestanya Professorat), s\'actualitza sol.' }), cont);
     pintaTaula();
 
     function pintaTaula() {
@@ -383,22 +415,26 @@
         if (!quadraFila(f)) dot.appendChild(el('span', { class: 'alerta-cela', text: '⚠' }));
         var tr = el('tr', { class: num(f.Tipus) === 2 ? 'fila-laboral' : null }, [lloc, el('td', { class: 'num-dot', text: num(f.Tipus) === 2 ? '2' : '1', title: num(f.Tipus) === 2 ? 'Laboral (L)' : 'Funcionari (D, CS, PP, I)' }), dot]);
         COLS_DOT.forEach(function (c) {
-          tot[c.n] += num(f[c.n]);
-          var av = avisDot(f, c), td = el('td', { class: 'cela-dot' + (av ? ' avis-dot' : '') + (pot ? ' clicable' : ''), title: av || null });
-          td.appendChild(el('span', { class: 'num-dot', text: fmt(num(f[c.n])) }));
-          var actD = acronimsActius();
-          llistaAcr(f[c.d]).forEach(function (a) {
-            var p = actD[a], sit = p ? ({ PP: 'P', CS: 'C' }[p['Situació']] || String(p['Situació'] || '')) : '', x = xip(a + (sit ? '-' + sit : ''), a, 'xip-dot');
+          var visib = visibles(f, c), actD = acronimsActius();
+          var nCol = prov && c.n === 'O. Real' ? visib.reduce(function (s, a) { return s + (actD[a] ? jornadaDe(actD[a]) : 1); }, 0) : num(f[c.n]);
+          tot[c.n] += nCol;
+          var av = prov ? '' : avisDot(f, c), td = el('td', { class: 'cela-dot' + (av ? ' avis-dot' : '') + (pot ? ' clicable' : ''), title: av || null });
+          td.appendChild(el('span', { class: 'num-dot', text: fmt(nCol) }));
+          visib.forEach(function (a) {
+            var p = actD[a], sit = p ? ({ PP: 'P', CS: 'C' }[p['Situació']] || String(p['Situació'] || '')) : '';
+            var pend = prov && p && continuitat(p) === 'Pendent de confirmar', nou = prov && p && continuitat(p) === 'Nou';
+            var x = xip((pend ? '? ' : nou ? '★ ' : '') + a + (sit ? '-' + sit : ''), a, 'xip-dot' + (pend ? ' xip-pendent' : ''));
+            x.setAttribute('data-acr', a);
             x.title = p ? [p.Nom, p['Cognom 1']].filter(Boolean).join(' ') + (p['Situació'] ? ' · ' + p['Situació'] : '') : 'No és al professorat actiu';
-            x.setAttribute('data-tip', p ? nomComplet(p) + (p['Situació'] ? ' · ' + p['Situació'] : '') : 'No és al professorat actiu');   // es veu de seguida en passar-hi el ratolí
+            x.setAttribute('data-tip', p ? nomComplet(p) + (p['Situació'] ? ' · ' + p['Situació'] : '') + (pend ? ' · pendent de confirmar' : nou ? ' · nou' : '') : 'No és al professorat actiu');   // es veu de seguida en passar-hi el ratolí
             x.classList.add('amb-tip');
             td.appendChild(x);
           });
           if (av) td.appendChild(el('span', { class: 'alerta-cela', text: '⚠' }));
           if (pot) td.addEventListener('click', function () { editorCelaDot(f, c); });
           if (pot && COLS_ARROSSEGA.indexOf(c.n) >= 0) {
-            Array.prototype.forEach.call(td.querySelectorAll('.xip-dot'), function (x, k) {
-              var a = llistaAcr(f[c.d])[k];
+            Array.prototype.forEach.call(td.querySelectorAll('.xip-dot'), function (x) {
+              var a = x.getAttribute('data-acr');
               x.draggable = true; x.classList.add('arrossegable');
               x.addEventListener('dragstart', function (ev) { arrDot = { id: f.ID, col: c.n, acr: a }; ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', a); });
               x.addEventListener('dragend', function () { arrDot = null; Array.prototype.forEach.call(document.querySelectorAll('.drop-dot'), function (n) { n.classList.remove('drop-dot'); }); });
