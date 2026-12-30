@@ -325,7 +325,7 @@
     cos1.appendChild(cont);
     var cont2 = plegable('grups', 'Aules de teoria de referència pels grups');
     pintaTaula();
-    var cont3 = plegable('llistat', 'Ocupació de les Aules de teoria per part dels grups');
+    var cont3 = plegable('llistat', 'Grups amb les seves aules de teoria de referència');
     var cont4 = plegable('llistatAsg', 'Espais ocupats per cada grup introduïts a la pestanya: Assignació de mòduls per part del cap de departament');
     if (hiHaRef) { pintaGrups(); pintaLlistat(cont3, totes, 'l:'); }
     else [cont2, cont3].forEach(function (c) { c.appendChild(el('p', { class: 'buit', text: 'Encara no hi ha la pestanya «' + PEST + '» al full d\'aquest curs: l\'administrador hi ha d\'entrar les aules de teoria de referència.' })); });
