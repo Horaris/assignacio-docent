@@ -272,7 +272,8 @@
       ordre.forEach(function (d) {
         var info = (taula('Departaments').files.filter(function (x) { return x.ID === d; })[0]) || {};
         var plegat = !filtrat && !!st.plegats[d];
-        var fg = el('tr', { class: 'fila-grup clicable', title: plegat ? 'Clica per desplegar' : 'Clica per plegar' }, [el('td', { colspan: String(nCols) }, [
+        var cdg = colorDep(d);
+        var fg = el('tr', { class: 'fila-grup clicable', title: plegat ? 'Clica per desplegar' : 'Clica per plegar', style: 'background:' + cdg.fons }, [el('td', { colspan: String(nCols), style: 'box-shadow: inset 4px 0 0 ' + cdg.vora + '; border-top: 2px solid ' + cdg.vora }, [
           el('span', { class: 'fletxa', text: plegat ? '▸ ' : '▾ ' }), xip(d), ' ', el('span', { text: info.Nom || '' }), el('span', { class: 'suau', text: ' · ' + grups[d].length })])]);
         fg.addEventListener('click', function () { st.plegats[d] = !plegat; pintaTaulaProf(); });
         cos.appendChild(fg);
@@ -389,6 +390,8 @@
           llistaAcr(f[c.d]).forEach(function (a) {
             var p = actD[a], sit = p ? ({ PP: 'P', CS: 'C' }[p['Situació']] || String(p['Situació'] || '')) : '', x = xip(a + (sit ? '-' + sit : ''), a, 'xip-dot');
             x.title = p ? [p.Nom, p['Cognom 1']].filter(Boolean).join(' ') + (p['Situació'] ? ' · ' + p['Situació'] : '') : 'No és al professorat actiu';
+            x.setAttribute('data-tip', p ? nomComplet(p) + (p['Situació'] ? ' · ' + p['Situació'] : '') : 'No és al professorat actiu');   // es veu de seguida en passar-hi el ratolí
+            x.classList.add('amb-tip');
             td.appendChild(x);
           });
           if (av) td.appendChild(el('span', { class: 'alerta-cela', text: '⚠' }));
@@ -739,6 +742,46 @@
       ['Inici docència', 'Incorporació a la docència'], ['Nivell de català'], ['']];
     return c.filter(function (x) { return ['DNI', 'Mòbil', 'Naixement'].indexOf(x[0]) < 0 || hi.indexOf(x[0]) >= 0; });
   }
+  /** Color de cada departament (per distingir-los a la llista). */
+  function colorDep(d) {
+    var h = 0; String(d || '').split('').forEach(function (c) { h = (h * 31 + c.charCodeAt(0)) % 360; });
+    h = (h * 137) % 360;
+    return { fons: 'hsl(' + h + ', 70%, 94%)', vora: 'hsl(' + h + ', 55%, 48%)' };
+  }
+  /** Cel·la amb un botó 📋 (en passar-hi el ratolí) per copiar-ne el valor. */
+  function copiable(td, valor) {
+    valor = String(valor == null ? '' : valor).trim();
+    if (!valor) return td;
+    td.classList.add('copiable');
+    var b = el('button', { type: 'button', class: 'boto-copia', text: '📋', title: 'Copia «' + valor + '»' });
+    b.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      copiaText(valor).then(function () { A.toast('Copiat: ' + valor, 'ok'); }, function () { A.toast('No s\'ha pogut copiar', 'error'); });
+    });
+    td.appendChild(b);
+    return td;
+  }
+  function copiaText(t) {
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(t);
+    return new Promise(function (ok, ko) {
+      var a = el('textarea', { style: 'position:fixed;opacity:0' }); a.value = t; document.body.appendChild(a); a.select();
+      try { document.execCommand('copy') ? ok() : ko(); } catch (e) { ko(e); } a.remove();
+    });
+  }
+  /** Fitxa amb les dades d'una persona (per exemple el substitut): cada dada es pot copiar. */
+  function fitxaPersona(p, s) {
+    var camps = [['Nom', nomComplet(p)], ['Acrònim', p['Acrònim'] || (s && hereta(s) ? s.Titular + ' (hereta el del titular)' : '')], ['Departament', p.Departament],
+      ['DNI', p.DNI], ['Mòbil', p['Mòbil']], ['Correu Biada', p['Correu biada']], ['Correu XTEC', p['Correu XTEC']], ['Naixement', data(p.Naixement)],
+      ['Especialitats', [p['Especialitat 1'], p['Especialitat 2'], p['Especialitat 3']].filter(Boolean).join(', ')], ['Jornada', etiquetaLlista('Jornada', num(p.Jornada)).replace(/ \(.*\)/, '')],
+      ['Situació', p['Situació']]];
+    if (s) camps.push(['Substitueix', s.Titular + ' · ' + (nomSubstitut({ Substitut: s.Titular }) || '')], ['Des del', data(s.Inici)]);
+    var t = el('table', { class: 'taula-fitxa-persona' }, camps.filter(function (c) { return c[1]; }).map(function (c) {
+      return el('tr', {}, [el('th', { text: c[0] }), copiable(el('td', { text: c[1] }), c[1])]);
+    }));
+    obreModal(['🪪 ' + nomComplet(p)], [t,
+      el('p', { class: 'ajuda', text: 'Passa el ratolí per sobre d\'una dada i clica 📋 per copiar-la.' + (p.DNI === undefined ? ' El DNI, el mòbil i la data de naixement només els veu l\'equip directiu.' : '') })],
+      [boto('Tanca', 'boto-secundari', function () { tancaModal(); })], [boto('✏️ Modifica', 'boto', function () { tancaModal(); editorDocent(p); })]);
+  }
   function filaPersonal(f, ctx, perCorreu, cols) {
     var av = avisosDocent(f, ctx, perCorreu), vac = f.Vacant === true;
     var acr = el('td', { class: 'nom' }, [el('strong', { text: f['Acrònim'] || '—' })]);
@@ -748,22 +791,31 @@
     if (dotacions.length > 1) acr.appendChild(el('span', { class: 'etiqueta-petita', title: 'Aquesta persona té ' + dotacions.length + ' dotacions: ' + dotacions.map(function (x) { return x['Acrònim'] + ' (' + x.Departament + ')'; }).join(', '), text: dotacions.length + ' dot.' }));
     substitucions().forEach(function (s) {
       if (s.Estat === 'Tancada') return;
-      if (String(s.Titular) === String(f['Acrònim'])) acr.appendChild(el('span', { class: 'etiqueta-petita etiqueta-baixa', text: '🩹 ' + (hereta(s) ? nomSubstitut(s) : s.Substitut), title: 'De baixa: substituït per ' + nomSubstitut(s) + ' des del ' + data(s.Inici) }));
+      if (String(s.Titular) === String(f['Acrònim'])) {
+        var et = el('span', { class: 'etiqueta-petita etiqueta-baixa clicable', text: '🩹 ' + (hereta(s) ? nomSubstitut(s) : s.Substitut), title: 'De baixa: substituït per ' + nomSubstitut(s) + ' des del ' + data(s.Inici) + ' · clica per veure les dades del substitut' });
+        et.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          var p = hereta(s) ? filaPerId(s.Substitut) : acronimsActius()[String(s.Substitut)];
+          if (p) fitxaPersona(p, s); else A.toast('No trobo el substitut al professorat.', 'error');
+        });
+        acr.appendChild(et);
+      }
       if (String(s.Substitut) === String(f.ID) || (f['Acrònim'] && String(s.Substitut) === String(f['Acrònim']))) acr.appendChild(el('span', { class: 'etiqueta-petita etiqueta-subst', text: '↺ ' + s.Titular, title: 'Substitueix ' + s.Titular + ' des del ' + data(s.Inici) + (hereta(s) ? ' (fa servir el seu acrònim)' : '') }));
     });
     var esp = el('td', {}, [f['Especialitat 1'], f['Especialitat 2'], f['Especialitat 3']].filter(Boolean).map(function (e) { return el('span', { class: 'esp', text: e, title: nomEspecialitat(e) || e }); }));
     function ok(v) { return el('td', { class: 'c', text: v === true || v === 'TRUE' || v === 'Sí' ? '✓' : '' }); }
     var cel = {
-      'Acrònim': acr, 'Nom': el('td', { text: vac ? 'Vacant' : (f.Nom || '') }), 'Cognom 1': el('td', { text: f['Cognom 1'] || '' }), 'Cognom 2': el('td', { text: f['Cognom 2'] || '' }),
+      'Acrònim': acr, 'Nom': copiable(el('td', { text: vac ? 'Vacant' : (f.Nom || '') }), vac ? '' : f.Nom), 'Cognom 1': copiable(el('td', { text: f['Cognom 1'] || '' }), f['Cognom 1']), 'Cognom 2': copiable(el('td', { text: f['Cognom 2'] || '' }), f['Cognom 2']),
       'Especialitats': esp, 'Jornada': el('td', { class: 'suau', text: etiquetaLlista('Jornada', num(f.Jornada)).replace(/ \(.*\)/, '') }),
-      'Tipus': el('td', { class: 'c', text: f['Situació'] || '' }), 'DNI': el('td', { class: 'mono', text: f.DNI || '' }), 'Mòbil': el('td', { class: 'mono', text: f['Mòbil'] || '' }),
-      'Correu Biada': el('td', { class: 'correu' + (correuValid(f['Correu biada']) || vac ? '' : ' alerta'), text: f['Correu biada'] || (vac ? '' : 'sense correu') }),
-      'Correu XTEC': el('td', { class: 'correu', text: f['Correu XTEC'] || '' }), 'Naixement': el('td', { class: 'mono', text: data(f.Naixement) }),
+      'Tipus': el('td', { class: 'c', text: f['Situació'] || '' }), 'DNI': copiable(el('td', { class: 'mono', text: f.DNI || '' }), f.DNI), 'Mòbil': copiable(el('td', { class: 'mono', text: f['Mòbil'] || '' }), f['Mòbil']),
+      'Correu Biada': copiable(el('td', { class: 'correu' + (correuValid(f['Correu biada']) || vac ? '' : ' alerta'), text: f['Correu biada'] || (vac ? '' : 'sense correu') }), f['Correu biada']),
+      'Correu XTEC': copiable(el('td', { class: 'correu', text: f['Correu XTEC'] || '' }), f['Correu XTEC']), 'Naixement': copiable(el('td', { class: 'mono', text: data(f.Naixement) }), data(f.Naixement)),
       '+55': ok(f['Major de 55 a 1/9']), 'Pot gaudir +55': ok(f['Aplica reducció 55+']), 'Inici docència': el('td', { class: 'mono', text: data(f['Incorporació a la docència']) }),
       'Nivell de català': el('td', { class: 'c', text: f['Nivell de català'] || '' }),
       '': el('td', { class: 'avisos-cel' }, av.length ? [el('span', { class: 'avis-icona', title: av.join('\n'), text: '⚠ ' + av.length })] : [])
     };
     var tr = el('tr', { class: 'clicable', title: 'Clica per modificar' }, cols.map(function (c) { return cel[c[0]]; }));
+    var cd = colorDep(f.Departament); tr.style.background = cd.fons; tr.firstChild.style.boxShadow = 'inset 4px 0 0 ' + cd.vora;
     tr.addEventListener('click', function () { editorDocent(f); });
     return tr;
   }

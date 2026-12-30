@@ -1764,3 +1764,15 @@ span.curs-select { display: inline-block; cursor: default; }
 .ed-bloc-safata .ed-h-ini ~ .ed-bloc-durada { left: 52px; }
 .ed-mini .ed-bloc-safata .ed-bloc-durada { left: 5px; }
 #ed-motor-capa { z-index: 9000; }
+/* Professorat: copiar dades i fitxa del substitut */
+td.copiable { position: relative; }
+td.copiable .boto-copia { display: none; position: absolute; right: 2px; top: 50%; transform: translateY(-50%); border: 1px solid #c9d3e0; background: #fff; border-radius: 5px; font-size: 12px; padding: 0 4px; cursor: pointer; line-height: 18px; }
+td.copiable:hover .boto-copia { display: inline-block; }
+.etiqueta-baixa.clicable { cursor: pointer; text-decoration: underline dotted; }
+.taula-fitxa-persona { border-collapse: collapse; width: 100%; }
+.taula-fitxa-persona th { text-align: left; color: #5b6b80; font-weight: 600; padding: 5px 12px 5px 0; width: 130px; }
+.taula-fitxa-persona td { padding: 5px 34px 5px 0; }
+.taula-fitxa-persona tr + tr { border-top: 1px solid #eef1f5; }
+/* Rètol instantani (data-tip) */
+.amb-tip { position: relative; }
+.amb-tip:hover::after { content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%); background: #1b2f5e; color: #fff; font-size: 12px; font-weight: 500; padding: 3px 8px; border-radius: 5px; white-space: nowrap; z-index: 50; pointer-events: none; }
