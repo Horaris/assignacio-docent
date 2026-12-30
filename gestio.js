@@ -773,14 +773,20 @@
     var camps = [['Nom', nomComplet(p)], ['Acrònim', p['Acrònim'] || (s && hereta(s) ? s.Titular + ' (hereta el del titular)' : '')], ['Departament', p.Departament],
       ['DNI', p.DNI], ['Mòbil', p['Mòbil']], ['Correu Biada', p['Correu biada']], ['Correu XTEC', p['Correu XTEC']], ['Naixement', data(p.Naixement)],
       ['Especialitats', [p['Especialitat 1'], p['Especialitat 2'], p['Especialitat 3']].filter(Boolean).join(', ')], ['Jornada', etiquetaLlista('Jornada', num(p.Jornada)).replace(/ \(.*\)/, '')],
-      ['Situació', p['Situació']]];
+      ['Situació', p['Situació'] ? etiquetaLlista('Situació', p['Situació']) : '']];
     if (s) camps.push(['Substitueix', s.Titular + ' · ' + (nomSubstitut({ Substitut: s.Titular }) || '')], ['Des del', data(s.Inici)]);
-    var t = el('table', { class: 'taula-fitxa-persona' }, camps.filter(function (c) { return c[1]; }).map(function (c) {
+    var plens = camps.filter(function (c) { return c[1]; });
+    var t = el('table', { class: 'taula-fitxa-persona' }, plens.map(function (c) {
       return el('tr', {}, [el('th', { text: c[0] }), copiable(el('td', { text: c[1] }), c[1])]);
     }));
     obreModal(['🪪 ' + nomComplet(p)], [t,
       el('p', { class: 'ajuda', text: 'Passa el ratolí per sobre d\'una dada i clica 📋 per copiar-la.' + (p.DNI === undefined ? ' El DNI, el mòbil i la data de naixement només els veu l\'equip directiu.' : '') })],
-      [boto('Tanca', 'boto-secundari', function () { tancaModal(); })], [boto('✏️ Modifica', 'boto', function () { tancaModal(); editorDocent(p); })]);
+      [boto('Tanca', 'boto-secundari', function () { tancaModal(); }),
+        boto('📋 Copia-ho tot', 'boto-secundari', function () {
+          var text = plens.map(function (c) { return c[0] + ': ' + c[1]; }).join('\n');
+          copiaText(text).then(function () { A.toast('Copiades totes les dades', 'ok'); }, function () { A.toast('No s\'ha pogut copiar', 'error'); });
+        })],
+      [boto('✏️ Modifica', 'boto', function () { tancaModal(); editorDocent(p); })]);
   }
   function filaPersonal(f, ctx, perCorreu, cols) {
     var av = avisosDocent(f, ctx, perCorreu), vac = f.Vacant === true;
@@ -806,12 +812,13 @@
     function ok(v) { return el('td', { class: 'c', text: v === true || v === 'TRUE' || v === 'Sí' ? '✓' : '' }); }
     var cel = {
       'Acrònim': acr, 'Nom': copiable(el('td', { text: vac ? 'Vacant' : (f.Nom || '') }), vac ? '' : f.Nom), 'Cognom 1': copiable(el('td', { text: f['Cognom 1'] || '' }), f['Cognom 1']), 'Cognom 2': copiable(el('td', { text: f['Cognom 2'] || '' }), f['Cognom 2']),
-      'Especialitats': esp, 'Jornada': el('td', { class: 'suau', text: etiquetaLlista('Jornada', num(f.Jornada)).replace(/ \(.*\)/, '') }),
-      'Tipus': el('td', { class: 'c', text: f['Situació'] || '' }), 'DNI': copiable(el('td', { class: 'mono', text: f.DNI || '' }), f.DNI), 'Mòbil': copiable(el('td', { class: 'mono', text: f['Mòbil'] || '' }), f['Mòbil']),
+      'Especialitats': copiable(esp, [f['Especialitat 1'], f['Especialitat 2'], f['Especialitat 3']].filter(Boolean).map(function (e) { return e + (nomEspecialitat(e) ? ' ' + nomEspecialitat(e) : ''); }).join(', ')),
+      'Jornada': copiable(el('td', { class: 'suau', text: etiquetaLlista('Jornada', num(f.Jornada)).replace(/ \(.*\)/, '') }), etiquetaLlista('Jornada', num(f.Jornada)).replace(/ \(.*\)/, '')),
+      'Tipus': copiable(el('td', { class: 'tipus-sit', text: f['Situació'] ? etiquetaLlista('Situació', f['Situació']) : '' }), f['Situació'] ? etiquetaLlista('Situació', f['Situació']) : ''), 'DNI': copiable(el('td', { class: 'mono', text: f.DNI || '' }), f.DNI), 'Mòbil': copiable(el('td', { class: 'mono', text: f['Mòbil'] || '' }), f['Mòbil']),
       'Correu Biada': copiable(el('td', { class: 'correu' + (correuValid(f['Correu biada']) || vac ? '' : ' alerta'), text: f['Correu biada'] || (vac ? '' : 'sense correu') }), f['Correu biada']),
       'Correu XTEC': copiable(el('td', { class: 'correu', text: f['Correu XTEC'] || '' }), f['Correu XTEC']), 'Naixement': copiable(el('td', { class: 'mono', text: data(f.Naixement) }), data(f.Naixement)),
-      '+55': ok(f['Major de 55 a 1/9']), 'Pot gaudir +55': ok(f['Aplica reducció 55+']), 'Inici docència': el('td', { class: 'mono', text: data(f['Incorporació a la docència']) }),
-      'Nivell de català': el('td', { class: 'c', text: f['Nivell de català'] || '' }),
+      '+55': ok(f['Major de 55 a 1/9']), 'Pot gaudir +55': ok(f['Aplica reducció 55+']), 'Inici docència': copiable(el('td', { class: 'mono', text: data(f['Incorporació a la docència']) }), data(f['Incorporació a la docència'])),
+      'Nivell de català': copiable(el('td', { class: 'c', text: f['Nivell de català'] || '' }), f['Nivell de català']),
       '': el('td', { class: 'avisos-cel' }, av.length ? [el('span', { class: 'avis-icona', title: av.join('\n'), text: '⚠ ' + av.length })] : [])
     };
     var tr = el('tr', { class: 'clicable', title: 'Clica per modificar' }, cols.map(function (c) { return cel[c[0]]; }));
