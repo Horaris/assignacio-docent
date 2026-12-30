@@ -153,11 +153,8 @@ class Problema:
             if b.get('Modalitat') in ('Desdoblament', 'Quadrimestral'):
                 esps = sorted(set(esps + llista(b.get('Espais 2'))))
             pref = str((self.opc.get('aulesRef') or {}).get(g) or '')
-            cand = []
-            alt = (self.opc.get('altPerBloc') or {}).get(str(b.get('ID'))) or []
-            if pref and (not esps or esps == [pref]) and alt:
-                cand = [pref] + [str(a) for a in alt if str(a) != pref]   # el motor tria: la preferent i, si cal, una del departament
-            elif not esps and pref:
+            cand = []                                        # el motor no tria aules: només comprova encavalcaments i dona preferència
+            if not esps and pref:
                 esps = [pref]                                # sense aula: la de teoria de referència del grup (Tauler › Espais)
             tk = 'tarda' if self.torn.get(g) in ('Tarda', 'TardaH') else 'matí'
             refs_aula = self.opc.get('refsAula') or {}

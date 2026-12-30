@@ -2244,7 +2244,8 @@
   function dadesAulesMotor(grups) {
     var EO = window.EspaisOcupacio;
     var out = { aulesRef: EO && EO.aulesReferencia ? EO.aulesReferencia() : {}, refsAula: EO && EO.refsPerAula ? EO.refsPerAula() : {}, altPerBloc: {} };
-    if (!Object.keys(out.refsAula).length) return out;
+    return out;                                         // el motor no tria aules (només prioritat del grup de referència)
+    /* eslint-disable no-unreachable */
     var depDe = {}, grupsDep = {};
     files('Mòduls per grup').forEach(function (f) {
       var d = String(f.Departament || ''); depDe[f.Grup + '|' + f['Mòdul']] = d;
@@ -2356,7 +2357,7 @@
     E.nomVersio = 'Motor: ' + grups.join(', ');
     var suma = function (x) { return Object.keys((x && x.obligatories) || {}).reduce(function (t, k) { return t + x.obligatories[k]; }, 0); };
     var cos = [
-      el('p', {}, [el('strong', { text: n + (n === 1 ? ' bloc canvia' : ' blocs canvien') + ' de lloc' + (nS ? ' · ' + nS + ' sessions col·locades o mogudes' : '') + (nSaf ? ' · ' + nSaf + ' blocs o sessions tornen a la safata' : '') + (nAules ? ' · ' + nAules + ' blocs amb aula de teoria posada pel motor' : '') }), ' · ' + (res.optim ? 'solució òptima' : 'bona solució') + ' en ' + (res.temps || '?') + ' s']),
+      el('p', {}, [el('strong', { text: n + (n === 1 ? ' bloc canvia' : ' blocs canvien') + ' de lloc' + (nS ? ' · ' + nS + ' sessions col·locades o mogudes' : '') + (nSaf ? ' · ' + nSaf + ' blocs o sessions tornen a la safata' : '') + (nAules ? ' · ' + nAules + ' blocs amb aula canviada' : '') }), ' · ' + (res.optim ? 'solució òptima' : 'bona solució') + ' en ' + (res.temps || '?') + ' s']),
       el('p', { text: 'Regles obligatòries incomplertes: ara ' + suma(res.ara) + ' → amb la proposta ' + suma(res.nou) })
     ];
     if ((res.noColocats || []).length) cos.push(llistaNoColocats(res.noColocats));
