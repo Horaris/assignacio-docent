@@ -26,7 +26,7 @@
   function grupsActius() { return files('Grups').filter(function (g) { return g.Actiu !== false && String(g.Actiu).toUpperCase() !== 'FALSE' && !esOptativa(g.ID); }); }
   function tornOk(g, torn) { var t = tornGrup(g); return !t || t === torn; }
   // Seccions desplegades. En triar la subpestanya Espais: els tres apartats oberts i tot el que hi ha a dins, plegat.
-  var INICI = { dist: true, grups: true, llistat: true };
+  var INICI = { dist: true, grups: true, llistat: true, llistatAsg: true };
   var obert = Object.assign({}, INICI), CLAUS = {};   // CLAUS: totes les seccions plegables que s'han pintat
   function reinicia() { obert = Object.assign({}, INICI); }
   function esObert(k) { CLAUS[k] = true; return !!obert[k]; }
@@ -145,6 +145,87 @@
       });
     });
   }
+  /** Espais segons l'assignació de mòduls (Blocs): per a cada espai, els grups i les hores que hi han posat els caps.
+   *  Mateixa forma que filesEspais(): {e, f} amb f['Grups matí'] = «1CMIE:6; 2CMIE:4»… (només lectura). */
+  function llistaEsp(v) { return String(v || '').split(/[;,]/).map(function (x) { return x.trim(); }).filter(Boolean); }
+  function filesAssignacio() {
+    FRANGES_ = null;
+    var ref = {}, depMod = {}, per = {};
+    files(PEST).forEach(function (f) { ref[String(f.ID)] = f; });
+    files('Mòduls per grup').forEach(function (m) { depMod[m.Grup + '|' + m['Mòdul']] = String(m.Departament || ''); });
+    files('Blocs').forEach(function (b) {
+      var g = String(b.Grup || ''); if (!g) return;
+      var esps = llistaEsp(b['Espais 1']).concat(b.Modalitat === 'Desdoblament' || b.Modalitat === 'Quadrimestral' ? llistaEsp(b['Espais 2']) : []);
+      esps = esps.filter(function (e, i) { return esps.indexOf(e) === i; });
+      var torn = tornGrup(g) || 'matí', dep = depMod[g + '|' + b['Mòdul']] || '', sl = slotsBloc(b);
+      esps.forEach(function (e) {
+        var o = per[e] = per[e] || { 'matí': {}, tarda: {}, dep: { 'matí': {}, tarda: {} }, sl: { 'matí': {}, tarda: {} } };
+        var c = o.sl[torn][g] = o.sl[torn][g] || { set: {}, solt: 0 };
+        if (sl) Object.keys(sl).forEach(function (k) { c.set[k] = sl[k]; });   // a la mateixa hora només compta una vegada
+        else c.solt += num(b.Durada) || 0;                                        // a la safata: la durada
+        if (dep) o.dep[torn][dep] = true;
+      });
+    });
+    Object.keys(per).forEach(function (e) {
+      TORNS.forEach(function (t) {
+        var sg = per[e].sl[t[0]];
+        Object.keys(sg).forEach(function (g) { per[e][t[0]][g] = Object.keys(sg[g].set).reduce(function (s, k) { return s + sg[g].set[k]; }, 0) + sg[g].solt; });
+      });
+    });
+    var out = [], vist = {};
+    files('Espais').forEach(function (e) {
+      var o = per[String(e.ID)];
+      if (!o && e['Assignable a classes'] === false) return;
+      vist[String(e.ID)] = true;
+      out.push({ e: e, f: fila(String(e.ID), o) });
+    });
+    Object.keys(per).forEach(function (id) { if (!vist[id]) out.push({ e: { ID: id, Nom: '(no és a Espais)', Tipus: '' }, f: fila(id, per[id]) }); });
+    function fila(id, o) {
+      var r = ref[id] || {}, f = { ID: id, _asg: true, Pupitres: r.Pupitres, 'Disponibles matí': r['Disponibles matí'], 'Disponibles tarda': r['Disponibles tarda'], Observacions: '' };
+      TORNS.forEach(function (t) {
+        var gs = o ? o[t[0]] : {};
+        f['Grups ' + t[0]] = escriuGrups(Object.keys(gs).map(function (g) { return { g: g, h: gs[g] }; }));
+        f['Departament ' + t[0]] = o ? Object.keys(o.dep[t[0]]).sort().join(', ') : '';
+      });
+      return f;
+    }
+    var ordre = { 'Aula de teoria': 0, 'Taller': 1, 'Laboratori': 2 };
+    return out.sort(function (a, b) {
+      return ((ordre[a.e.Tipus] == null ? 9 : ordre[a.e.Tipus]) - (ordre[b.e.Tipus] == null ? 9 : ordre[b.e.Tipus])) || String(a.e.ID).localeCompare(String(b.e.ID), 'ca', { numeric: true });
+    });
+  }
+  /** Franges d'un bloc col·locat: {«Dilluns|15:00»: hores} (franges sense encavalcar-se; mitja hora = 0,5 h). null si és a la safata. */
+  function minuts(h) { var m = String(h || '').match(/^(\d{1,2}):(\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : null; }
+  var FRANGES_ = null;
+  function franges() {
+    if (!FRANGES_) FRANGES_ = files('Franges horàries').filter(function (f) { return String(f.Actiu).toUpperCase() !== 'FALSE'; })
+      .map(function (f) { return [minuts(f.Inici), minuts(f.Final)]; }).filter(function (x) { return x[0] != null && x[1] > x[0]; })
+      .sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+    return FRANGES_;
+  }
+  function slotsBloc(b) {
+    var a = minuts(b.Inici), z = minuts(b.Final);
+    if (!b.Dia || a == null || z == null || z <= a) return null;
+    var out = {}, fi = -1, n = 0;
+    franges().forEach(function (f) {
+      if (f[0] < a || f[1] > z || f[0] < fi) return;
+      out[b.Dia + '|' + f[0]] = Math.max(0.5, Math.round((f[1] - f[0]) / 55 * 2) / 2); fi = f[1]; n++;
+    });
+    if (!n) out[b.Dia + '|' + a] = num(b.Durada) || 1;
+    return out;
+  }
+  /** Aula de teoria de referència de cada grup (la que l'administrador hi ha posat amb més hores): {grup: espai}. Per al motor. */
+  function aulesReferencia() {
+    var millor = {};
+    filesEspais().forEach(function (x) {
+      if (!esTeoria(x.e)) return;
+      TORNS.forEach(function (t) { llegeixGrups(x.f['Grups ' + t[0]]).forEach(function (g) {
+        if (!millor[g.g] || g.h > millor[g.g].h) millor[g.g] = { e: String(x.e.ID), h: g.h };
+      }); });
+    });
+    var out = {}; Object.keys(millor).forEach(function (g) { out[g] = millor[g].e; });
+    return out;
+  }
   function pct(o, d) { return d ? Math.round(o / d * 100) : (o ? 100 : 0); }
 
   /** Una fila per espai assignable (o amb planificació); els que no tenen fila es creen en desar. */
@@ -198,12 +279,10 @@
     A = window.App;
     var repinta = function () { pinta(arrel, repintaTot); };
     arrel.innerHTML = '';
-    if (!A.estat.pestanyes[PEST]) {
-      arrel.appendChild(el('p', { class: 'buit', text: 'Encara no hi ha la pestanya «' + PEST + '» al full d\'aquest curs.' }));
-      return;
-    }
-    var editable = pot(), totes = filesEspais();
-    calculaCompartides(totes);
+    var hiHaRef = !!A.estat.pestanyes[PEST];
+    var editable = pot() && hiHaRef, totes = filesEspais(), totesAsg = filesAssignacio();
+    calculaCompartides(totesAsg); var COMP_ASG = COMP;
+    calculaCompartides(totes); var COMP_REF = COMP;
     var deps = {};
     totes.forEach(function (x) { TORNS.forEach(function (t) { String(x.f['Departament ' + t[0]] || '').split(/\s*,\s*/).forEach(function (d) { if (d) deps[d] = true; }); }); });
     var tipusL = {};
@@ -238,25 +317,28 @@
       totBar.appendChild(bExp);
     }
     arrel.appendChild(totBar);
-    var cos1 = plegable('dist', 'Distribució d\'espai');
+    var cos1 = plegable('dist', 'Ocupació dels espais pels grups introduïts a la pestanya: Assignació de mòduls per part del cap de departament');
     cos1.appendChild(el('div', { class: 'eines-gestio' }, [cerca, selT, selD,
-      el('span', { class: 'ajuda', text: 'Hores disponibles per defecte: matí ' + DEF['matí'] + ' h, tarda ' + DEF.tarda + ' h (sense el dimarts de 15:00 a 17:45). ' +
-        (editable ? 'Arrossega un grup a una altra aula del mateix torn. Clica una fila per editar-la. Només és planificació: l\'horari no canvia.' : 'Només lectura.') })]));
+      el('span', { class: 'ajuda', text: 'És el reflex de l\'Assignació de mòduls: les aules i les hores que hi posen els caps de departament (només lectura; per canviar-ho, ves a l\'Assignació de mòduls). Hores disponibles per defecte: matí ' + DEF['matí'] + ' h, tarda ' + DEF.tarda + ' h (sense el dimarts de 15:00 a 17:45).' })]));
     var resum = el('div', { class: 'indicadors' });
     cos1.appendChild(resum);
     cos1.appendChild(cont);
-    var cont2 = plegable('grups', 'Grups i aules de teoria');
+    var cont2 = plegable('grups', 'Aules de teoria de referència pels grups');
     pintaTaula();
-    var cont3 = plegable('llistat', 'Aules de cada grup');
-    pintaGrups();
-    pintaLlistat();
-    // Ordre a la pantalla: Aules de cada grup · Grups i aules de teoria · Distribució d'espai
-    [cont3, cont2, cos1].forEach(function (c) { arrel.appendChild(c.parentNode); });
+    var cont3 = plegable('llistat', 'Ocupació de les Aules de teoria per part dels grups');
+    var cont4 = plegable('llistatAsg', 'Espais ocupats per cada grup introduïts a la pestanya: Assignació de mòduls per part del cap de departament');
+    if (hiHaRef) { pintaGrups(); pintaLlistat(cont3, totes, 'l:'); }
+    else [cont2, cont3].forEach(function (c) { c.appendChild(el('p', { class: 'buit', text: 'Encara no hi ha la pestanya «' + PEST + '» al full d\'aquest curs: l\'administrador hi ha d\'entrar les aules de teoria de referència.' })); });
+    pintaLlistat(cont4, totesAsg, 'la:');
+    // Ordre: ocupació de les aules de teoria (referència) · aules de teoria de referència · ocupació segons l'assignació · espais de cada grup segons l'assignació
+    [cont3, cont2, cos1, cont4].forEach(function (c) { arrel.appendChild(c.parentNode); });
 
     function pintaTaula() {
+      var editable = false;                 // reflex de l'assignació: no s'edita aquí
+      COMP = COMP_ASG;
       cont.innerHTML = ''; resum.innerHTML = '';
       var q = A.normalitza(vista.cerca || '');
-      var llista = totes.filter(function (x) {
+      var llista = totesAsg.filter(function (x) {
         if (vista.tipus && x.e.Tipus !== vista.tipus) return false;
         if (vista.dep && !TORNS.some(function (t) { return String(x.f['Departament ' + t[0]] || '').split(/\s*,\s*/).indexOf(vista.dep) >= 0; })) return false;
         if (q && A.normalitza([x.e.ID, x.e.Nom, x.e.Tipus, x.f['Departament matí'], x.f['Departament tarda'], x.f['Grups matí'], x.f['Grups tarda'], x.f.Observacions].join(' ')).indexOf(q) < 0) return false;
@@ -512,7 +594,9 @@
     }
 
     /* ---------- Bloc 3: llistat de grups amb les hores a cada espai (teoria | tallers i laboratoris). Només lectura. ---------- */
-    function pintaLlistat() {
+    function pintaLlistat(cont3, totes, pref) {
+      COMP = totes === totesAsg ? COMP_ASG : COMP_REF;
+      var refaLl = function () { pintaLlistat(cont3, totes, pref); };
       cont3.innerHTML = '';
       var SECCIONS = [['ESO', 'ESO'], ['BAT', 'Batxillerat'], ['CFGB', 'Cicles de grau bàsic'], ['PFI', 'PFI'], ['IFE', 'IFE'],
         ['CFGM', 'Cicles mitjans'], ['CFGS', 'Cicles superiors'], ['CE', 'Curs d\'especialització'], ['', 'Altres grups']];
@@ -563,7 +647,7 @@
       SECCIONS.forEach(function (sec) {
         var l = grups.filter(function (g) { return seccioDe(g) === sec[0]; }).sort(function (a, b) { return ordre(a.ID, b.ID); });
         if (!l.length) return;
-        var clau = 'l:' + sec[0], ob = esObert(clau);
+        var clau = pref + sec[0], ob = esObert(clau);
         var tot = { teoria: { 'matí': 0, tarda: 0 }, altres: { 'matí': 0, tarda: 0 } };
         l.forEach(function (g) {
           var o = per[String(g.ID)]; if (!o) return;
@@ -579,7 +663,7 @@
             el('span', { class: 'n-grups', text: l.length + (l.length === 1 ? ' grup' : ' grups') })])]),
           sumes('teoria', 's-teoria'), sumes('altres', 's-taller'),
           el('td', { class: 'hores-llistat total', text: dos(tot.teoria['matí'] + tot.teoria.tarda + tot.altres['matí'] + tot.altres.tarda) })]);
-        cap.addEventListener('click', function () { obert[clau] = !ob; pintaLlistat(); });
+        cap.addEventListener('click', function () { obert[clau] = !ob; refaLl(); });
         cos.appendChild(cap);
         if (!ob) return;
         l.forEach(function (g) {
@@ -600,15 +684,16 @@
       var eines = el('div', { class: 'eines-plantes' }, [
         el('button', { type: 'button', class: 'boto boto-secundari petit', text: '▾ Desplega-ho tot' }),
         el('button', { type: 'button', class: 'boto boto-secundari petit', text: '▸ Plega-ho tot' })]);
-      eines.children[0].addEventListener('click', function () { SECCIONS.forEach(function (x) { obert['l:' + x[0]] = true; }); pintaLlistat(); });
-      eines.children[1].addEventListener('click', function () { SECCIONS.forEach(function (x) { obert['l:' + x[0]] = false; }); pintaLlistat(); });
+      eines.children[0].addEventListener('click', function () { SECCIONS.forEach(function (x) { obert[pref + x[0]] = true; }); refaLl(); });
+      eines.children[1].addEventListener('click', function () { SECCIONS.forEach(function (x) { obert[pref + x[0]] = false; }); refaLl(); });
       cont3.appendChild(eines);
-      cont3.appendChild(el('p', { class: 'ajuda', text: 'Hores de cada grup a cada espai, segons la planificació de les taules d\'aquí dalt. Entre parèntesis, hores compartides amb un altre grup al mateix espai i hora. Les aules de teoria amb doble ús compten com a aula de teoria. Els grups sense cap aula de teoria surten amb fons ataronjat.' }));
+      cont3.appendChild(el('p', { class: 'ajuda', text: (totes === totesAsg ? 'Hores de cada grup a cada espai, segons l\'Assignació de mòduls dels caps de departament.' : 'Hores de cada grup a cada aula, segons les aules de teoria de referència que entra l\'administrador (aquí sota).') + ' Entre parèntesis, hores compartides amb un altre grup al mateix espai i hora. Les aules de teoria amb doble ús compten com a aula de teoria. Els grups sense cap aula de teoria surten amb fons ataronjat.' }));
       cont3.appendChild(taula);
     }
 
     /* ---------- Bloc 2: grups i aules de teoria, per plantes (fila = [grups de matí] · espai · [grups de tarda]) ---------- */
     function pintaGrups() {
+      COMP = COMP_REF;
       cont2.innerHTML = '';
       var ORDRE = ['B0', 'B1', 'B2', 'E0', 'E3', 'E4', 'A0', 'A1', 'A2', 'C0', 'C1', 'C2', 'F0', 'L0', 'P0', 'T0'];
       var dos = function (h) { var n = Math.round(h * 100) / 100; return (n < 10 ? '0' : '') + String(n).replace('.', ',') + 'h'; };
@@ -879,5 +964,6 @@
     }
   }
 
-  window.EspaisOcupacio = { pinta: pinta, reinicia: reinicia, disponible: function () { A = window.App; return !!A.estat.pestanyes[PEST]; } };
+  window.EspaisOcupacio = { pinta: pinta, reinicia: reinicia, disponible: function () { A = window.App; return !!(A.estat.pestanyes[PEST] || A.estat.pestanyes.Espais); },
+    aulesReferencia: function () { A = window.App; return A.estat.pestanyes[PEST] ? aulesReferencia() : {}; } };
 })();

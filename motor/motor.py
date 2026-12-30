@@ -151,6 +151,8 @@ class Problema:
             esps = llista(b.get('Espais 1'))
             if b.get('Modalitat') in ('Desdoblament', 'Quadrimestral'):
                 esps = sorted(set(esps + llista(b.get('Espais 2'))))
+            if not esps and (self.opc.get('aulesRef') or {}).get(g):
+                esps = [str(self.opc['aulesRef'][g])]       # sense aula: la de teoria de referència del grup (Tauler › Espais)
             dia = DIES.index(b['Dia']) if b.get('Dia') in DIES else None
             ini, fi = mins(b.get('Inici')), mins(b.get('Final'))
             col = dia is not None and ini is not None and fi is not None

@@ -2213,7 +2213,8 @@
         grupsInfo: tria('Grups', ['ID', 'Torn', 'Cicle', 'Per reptes']),
         professorat: tria('Professorat', ['Acrònim', 'Jornada']),          // només la jornada (regla de dies al centre)
         disponibilitat: tria('Disponibilitat', ['Tipus', 'Element', 'Dia', 'Inici', 'Final', 'Nivell', 'Validació']),
-        opcions: { segons: segons, canviMinim: canviMinim, millora: !!millora, ambSafata: true, frangesESO: graelles().eso.length > 0 }
+        opcions: { segons: segons, canviMinim: canviMinim, millora: !!millora, ambSafata: true, frangesESO: graelles().eso.length > 0,
+          aulesRef: window.EspaisOcupacio && window.EspaisOcupacio.aulesReferencia ? window.EspaisOcupacio.aulesReferencia() : {} }   // aula de teoria de referència de cada grup (Tauler › Espais)
       };
       avis(); rellotge = setInterval(avis, 1000);
       // En flux: el motor envia una línia cada 15 s mentre calcula (perquè la xarxa no talli la connexió) i al final el resultat
