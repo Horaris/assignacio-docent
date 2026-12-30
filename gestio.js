@@ -775,9 +775,9 @@
       ['Especialitats', [p['Especialitat 1'], p['Especialitat 2'], p['Especialitat 3']].filter(Boolean).join(', ')], ['Jornada', etiquetaLlista('Jornada', num(p.Jornada)).replace(/ \(.*\)/, '')],
       ['Situació', p['Situació'] ? etiquetaLlista('Situació', p['Situació']) : '']];
     if (s) camps.push(['Substitueix', s.Titular + ' · ' + (nomSubstitut({ Substitut: s.Titular }) || '')], ['Des del', data(s.Inici)]);
-    var plens = camps.filter(function (c) { return c[1]; });
+    var plens = camps.filter(function (c) { return c[1] || c[0] === 'Correu XTEC'; });   // el correu XTEC sempre (buit si no en té)
     var t = el('table', { class: 'taula-fitxa-persona' }, plens.map(function (c) {
-      return el('tr', {}, [el('th', { text: c[0] }), copiable(el('td', { text: c[1] }), c[1])]);
+      return el('tr', {}, [el('th', { text: c[0] }), copiable(el('td', { text: c[1] || '' }), c[1])]);
     }));
     obreModal(['🪪 ' + nomComplet(p)], [t,
       el('p', { class: 'ajuda', text: 'Passa el ratolí per sobre d\'una dada i clica 📋 per copiar-la.' + (p.DNI === undefined ? ' El DNI, el mòbil i la data de naixement només els veu l\'equip directiu.' : '') })],
