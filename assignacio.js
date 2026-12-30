@@ -1381,7 +1381,7 @@
     selQQ.addEventListener('change', function () { actualitza(); });
 
     var d1 = campDocent(ctx, g, function () { return codi; }, b['Docent 1']);
-    var e1 = campEspais(estatEd, 'espais1');
+    var e1 = campEspais(estatEd, 'espais1', g);
     var llegenda1 = el('legend', { text: 'Docent 1' });
     var grup1 = el('fieldset', { class: 'meitat' }, [llegenda1, d1.node, e1]);
 
@@ -1394,7 +1394,7 @@
     var d2 = campDocent(ctx, g, function () { return estatEd.modalitat === 'Desdoblament' ? selMod2.value : estatEd.modalitat === 'Quadrimestral' ? selQMod.value : codi; }, b['Docent 2']);
     selMod2.addEventListener('change', function () { d2.refresca(); });
     var campMod2 = camp('Mòdul de la segona meitat', selMod2);
-    var e2 = campEspais(estatEd, 'espais2');
+    var e2 = campEspais(estatEd, 'espais2', g);
     var llegenda2 = el('legend', { text: 'Docent 2' });
     var grup2 = el('fieldset', { class: 'meitat' }, [llegenda2, campMod2, d2.node, e2]);
     form.appendChild(el('div', { class: 'meitats' }, [grup1, grup2]));
@@ -1588,18 +1588,24 @@
   }
 
   /** Espais: etiquetes + camp amb cerca per afegir-ne. */
-  function campEspais(estatEd, clau) {
+  function campEspais(estatEd, clau, grup) {
     var A2 = window.App, espais = files('Espais').filter(function (e) { return e['Assignable a classes'] !== false; });
     var id = 'dl-espais-' + Math.random().toString(36).slice(2);
     var dl = el('datalist', { id: id });
-    espais.forEach(function (e) { dl.appendChild(el('option', { value: e.ID + ' · ' + e.Nom + (e.Tipus ? ' (' + e.Tipus + ')' : '') })); });
+    // Aules de teoria: la de referència del grup (Tauler › Espais) és la PREFERENT; la resta, «NO procedeix». Tallers i laboratoris, igual.
+    var ref = (window.EspaisOcupacio && window.EspaisOcupacio.aulesReferencia ? window.EspaisOcupacio.aulesReferencia() : {})[String(grup || '')] || '';
+    var esTeo = function (e) { return String(e.Tipus || '') === 'Aula de teoria'; };          // els tallers i laboratoris (encara que també facin de teoria), sense marca
+    var marca = function (e) { return !ref ? '' : String(e.ID) === ref ? ' (PREFERENT)' : esTeo(e) ? ' (NO procedeix)' : ''; };
+    espais.slice().sort(function (a, b) { return (String(b.ID) === ref) - (String(a.ID) === ref); })
+      .forEach(function (e) { dl.appendChild(el('option', { value: e.ID + ' · ' + e.Nom + (e.Tipus ? ' (' + e.Tipus + ')' : '') + marca(e) })); });
     var xips = el('span', { class: 'xips-espais' });
     var inp = el('input', { type: 'text', list: id, placeholder: '+ espai' });
     function pintaXips() {
       xips.innerHTML = '';
       estatEd[clau].forEach(function (eid) {
         var e = espais.filter(function (x) { return x.ID === eid; })[0];
-        var x = el('span', { class: 'xip-espai', title: e ? e.Nom : 'No existeix' }, [eid, ' ']);
+        var m = e ? marca(e) : '';
+        var x = el('span', { class: 'xip-espai' + (m === ' (NO procedeix)' ? ' no-procedeix' : m ? ' preferent' : ''), title: (e ? e.Nom : 'No existeix') + (m === ' (NO procedeix)' ? ' · no és l\'aula de teoria de referència del grup (' + ref + ')' : m ? ' · aula de teoria de referència del grup' : '') }, [eid + (m ? m : ''), ' ']);
         var tanca = el('button', { type: 'button', class: 'treu', text: '×', title: 'Treu' });
         tanca.addEventListener('click', function () { estatEd[clau] = estatEd[clau].filter(function (y) { return y !== eid; }); pintaXips(); });
         x.appendChild(tanca);
