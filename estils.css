@@ -1785,3 +1785,63 @@ td.copiable:hover .boto-copia { display: inline-block; }
 .ed-candau-tria svg { vertical-align: -2px; }
 .ed-color-candau { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; opacity: .6; }
 .ed-color-candau.triat { opacity: 1; font-weight: 600; box-shadow: 0 0 0 2px #1f3366; }
+/* Tauler › Regles del motor */
+.rm { display: grid; gap: 14px; max-width: 1100px; }
+.rm-intro { background: #fff; border: 1px solid var(--vora); border-radius: 12px; padding: 12px 16px; }
+.rm-intro p { margin: 0 0 8px; }
+.rm-llegenda { display: flex; gap: 18px; flex-wrap: wrap; font-size: 14px; }
+.rm-o, .rm-p { display: inline-block; min-width: 18px; text-align: center; font-size: 11px; font-weight: 700; color: #fff; border-radius: 4px; padding: 1px 4px; margin-right: 6px; vertical-align: 1px; }
+.rm-o { background: #c62828; } .rm-p { background: #1976d2; }
+.rm-seccio { background: #fff; border: 1px solid var(--vora); border-left: 6px solid var(--rm-c); border-radius: 12px; padding: 12px 18px 14px; }
+.rm-seccio h2 { font-size: 17px; margin: 0 0 10px; color: var(--rm-c); display: flex; align-items: center; gap: 8px; }
+.rm-seccio h3 { font-size: 15px; margin: 14px 0 8px; color: var(--rm-c); }
+.rm-icona { font-size: 20px; }
+.rm-llista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.rm-regla { display: flex; align-items: baseline; gap: 4px; font-size: 14px; line-height: 1.45; }
+.rm-codi { flex: 0 0 38px; font-family: monospace; font-weight: 700; color: var(--rm-c); }
+.rm-text { flex: 1; }
+.rm-nota { font-size: 13px; color: #444; background: #f6f7f9; border-radius: 8px; padding: 6px 10px; margin: 8px 0 0; }
+.rm-flux { display: flex; align-items: stretch; gap: 8px; flex-wrap: wrap; }
+.rm-pas { flex: 1; min-width: 150px; background: #fff3e0; border: 1px solid #ffcc80; border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; }
+.rm-pas.fi { background: #e8f5e9; border-color: #a5d6a7; }
+.rm-pas small { color: #555; font-size: 12px; }
+.rm-num { width: 26px; height: 26px; border-radius: 50%; background: #e65100; color: #fff; font-weight: 700; display: grid; place-items: center; }
+.rm-pas.fi .rm-num { background: #2e7d32; }
+.rm-fletxa { align-self: center; color: #e65100; font-size: 20px; }
+.rm-candaus { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.rm-cand { border: 1px solid #ddd; border-radius: 10px; padding: 10px; display: grid; grid-template-columns: 22px 1fr; gap: 2px 8px; align-items: center; background: #fafafa; }
+.rm-cand small { grid-column: 2; color: #555; font-size: 12.5px; }
+.rm-cand.v { background: #ffebee; border-color: #ef9a9a; } .rm-cand.b { background: #e8eaf6; border-color: #9fa8da; }
+.rm-crono { margin: 6px 0 12px; }
+.rm-crono-nom { font-size: 13px; font-weight: 600; margin-bottom: 3px; }
+.rm-crono-barra { position: relative; height: 34px; background: #f1f3f6; border-radius: 6px; }
+.rm-fr { position: absolute; top: 3px; bottom: 3px; background: #bbdefb; border: 1px solid #64b5f6; border-radius: 5px; display: grid; place-items: center; font-size: 11.5px; overflow: hidden; margin-left: 1px; }
+.rm-fr.pati { background: #fff8e1; border-color: #ffd54f; color: #8d6e00; }
+.rm-crono-peu { display: flex; justify-content: space-between; font-size: 11px; color: #777; }
+.rm-des { padding: 1px 7px; border-radius: 4px; font-size: 12.5px; font-weight: 600; }
+.rm-des.no { background: #ef5350; color: #fff; } .rm-des.mn { background: #ffa726; color: #fff; } .rm-des.ep { background: #90caf9; } .rm-des.si { background: #66bb6a; color: #fff; }
+.rm-et { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 5px; background: #eceff1; margin-right: 8px; min-width: 52px; text-align: center; }
+.rm-et.ok { background: #e8f5e9; color: #2e7d32; } .rm-et.ko { background: #ffebee; color: #c62828; }
+.rm-dinar, .rm-forats, .rm-setmana, .rm-paquet { margin: 10px 0; display: grid; gap: 5px; }
+.rm-dinar small, .rm-setmana small, .rm-paquet small { color: #555; font-size: 12px; }
+.rm-dinar-fila, .rm-forats > div { display: flex; align-items: center; gap: 3px; }
+.rm-dinar i, .rm-forats i, .rm-setmana i, .rm-paquet i { font-style: normal; font-size: 12px; padding: 5px 8px; border-radius: 5px; min-width: 56px; text-align: center; border: 1px solid #ddd; }
+.rm-dinar i.oc, .rm-forats i.cl { background: #ce93d8; border-color: #ab47bc; color: #fff; }
+.rm-dinar i.lliure { background: #e8f5e9; border-color: #66bb6a; color: #2e7d32; font-weight: 600; }
+.rm-dinar i.mig { min-width: 28px; background: #f5f5f5; color: #999; }
+.rm-forats i.cl { background: #a5d6a7; border-color: #66bb6a; color: #1b5e20; }
+.rm-forats i.pt { background: #fff8e1; border-color: #ffd54f; color: #8d6e00; }
+.rm-forats i.forat { background: repeating-linear-gradient(45deg, #ffebee, #ffebee 4px, #ffcdd2 4px, #ffcdd2 8px); border-color: #e57373; color: #c62828; font-weight: 600; }
+.rm-setmana { grid-auto-flow: column; justify-content: start; align-items: center; }
+.rm-setmana i.ve { background: #ce93d8; border-color: #ab47bc; color: #fff; }
+.rm-setmana i.buit { background: #fff; color: #aaa; border-style: dashed; }
+.rm-paquet { grid-auto-flow: column; justify-content: start; align-items: center; }
+.rm-paquet i { background: #b2ebf2; border-color: #4dd0e1; }
+.rm-b200 { border-collapse: collapse; margin: 10px 0; font-size: 13px; }
+.rm-b200 th, .rm-b200 td { border: 1px solid #ddd; padding: 4px 12px; text-align: center; }
+.rm-b200 td.ok { background: #e8f5e9; color: #2e7d32; font-weight: 700; } .rm-b200 td.ko { background: #ffebee; color: #c62828; font-weight: 700; }
+.rm-ref { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.rm-aula { background: #fce4ec; border: 2px solid #ad1457; border-radius: 10px; padding: 10px 14px; text-align: center; font-weight: 700; color: #ad1457; }
+.rm-aula small { font-weight: 400; color: #555; }
+.rm-ref-txt { display: grid; gap: 6px; font-size: 14px; }
+.rm-buit { display: inline-block; width: 24px; }

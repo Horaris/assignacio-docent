@@ -40,6 +40,7 @@
     var subs = [['resum', 'Resum assignacions']];
     if (incoh) subs.push(['incoherencies', 'Incoherències de dades (' + incoh.length + ')']);
     // Espais: ara és a Horari › 🏫 Espais
+    if (window.ReglesMotor) subs.push(['regles', '⚙️ Regles del motor']);
     // Validació de les desiderates vermelles: el director (cap de personal) i l'administrador
     if ((A.estat.permisos || {}).validaDesiderates && window.Desiderates) {
       var nPend = window.Desiderates.nombrePendents();
@@ -66,6 +67,12 @@
       return;
     }
 
+    if (vista.sub === 'regles') {
+      arrel.appendChild(el('div', { class: 'cap-dep' }, [el('div', { class: 'cap-dep-titol' }, [el('h1', { text: '⚙️ Regles del motor d\'horaris' })])]));
+      var cosR = el('div'); arrel.appendChild(cosR);
+      window.ReglesMotor.pinta(cosR);
+      return;
+    }
     if (vista.sub === 'validacio') {
       arrel.appendChild(el('div', { class: 'cap-dep' }, [el('div', { class: 'cap-dep-titol' }, [el('h1', { text: 'Validació de desiderates' })])]));
       var cosV = el('div');
