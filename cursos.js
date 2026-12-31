@@ -91,10 +91,19 @@
     var nom = el('input', { type: 'text', value: seguent(cursos), maxlength: '9', placeholder: '2027-2028' });
     var actual = A.estat.cursos.curs;
     var origen = el('select', {}, cursos.map(function (c) { var o = el('option', { value: c.ID, text: c.Curs + ' (' + c.Estat.toLowerCase() + ')' }); if (c.ID === actual.ID) o.selected = true; return o; }));
+    var proves = el('input', { type: 'checkbox' });
+    var campNom = el('label', { class: 'camp' }, [el('span', { text: 'Curs' }), nom]);
+    var queNou, queProves = el('div', { class: 'cursos-que', style: 'display:none' }, [
+      el('p', {}, [el('strong', { text: 'Còpia de proves: ' }), 'es copia tot el curs triat tal com és ara (blocs, horaris, sessions, desiderates…) en un full nou que es diu «… (proves)».']),
+      el('p', {}, ['Hi pots provar el motor i desar sense tocar el curs de debò. Es crea «En preparació»: només el veuen l\'administrador i l\'equip directiu. Quan no el necessitis, l\'esborres o el tornes a crear.'])]);
+    proves.addEventListener('change', function () {
+      nom.value = proves.checked ? '' : seguent(cursos); campNom.style.display = proves.checked ? 'none' : ''; queNou.style.display = proves.checked ? 'none' : ''; queProves.style.display = proves.checked ? '' : 'none'; });
     obreModal('Nou curs', [
-      el('label', { class: 'camp' }, [el('span', { text: 'Curs' }), nom]),
+      el('label', { class: 'camp camp-xec' }, [proves, el('span', { text: ' 🧪 Còpia de proves d\'un curs (ho copia tot, també els horaris)' })]),
+      campNom,
       el('label', { class: 'camp' }, [el('span', { text: 'Es copia del curs' }), origen]),
-      el('div', { class: 'cursos-que' }, [
+      queProves,
+      queNou = el('div', { class: 'cursos-que' }, [
         el('p', {}, [el('strong', { text: 'Es copia: ' }), 'departaments, especialitats, cicles, grups, mòduls, matèries, espais, franges, reunions, configuració, professorat i places de càrrec.']),
         el('p', {}, [el('strong', { text: 'Comença buit: ' }), 'blocs (els caps els poden copiar del curs anterior), guàrdies, reunions i dedicacions, substitucions, desiderates i registre.']),
         el('p', {}, [el('strong', { text: 'Professorat: ' }), 'els definitius surten com a «Continua» i la resta, «Pendent de confirmar».']),
@@ -103,9 +112,10 @@
       boto('Cancel·la', 'boto-secundari', tancaModal),
       boto('Crea el curs', '', function () {
         var n = nom.value.trim();
-        if (!/^\d{4}-\d{4}$/.test(n)) { A.toast('El curs ha de ser com 2027-2028.', 'error'); return; }
+        if (proves.checked) n = (cursos.filter(function (c) { return c.ID === origen.value; })[0] || {}).Curs + ' (proves)';
+        else if (!/^\d{4}-\d{4}$/.test(n)) { A.toast('El curs ha de ser com 2027-2028.', 'error'); return; }
         tancaModal();
-        crida('nouCurs', { curs: n, origen: origen.value }, 'Creant el curs ' + n + '… (pot tardar una mica)').then(function () {
+        crida('nouCurs', { curs: n, origen: origen.value, proves: proves.checked }, 'Creant el curs ' + n + '… (pot tardar una mica)').then(function () {
           A.toast('Curs ' + n + ' creat. Obre\'l amb «Obre a l\'app».', 'ok');
         }).catch(function () {});
       })
@@ -139,7 +149,7 @@
         tancaModal();
         var tornar = A.estat.cursos.curs && A.estat.cursos.curs.ID === c.ID;
         crida('esborraCurs', { id: c.ID }, 'Esborrant…').then(function () {
-          return crida('nouCurs', { curs: c.Curs, origen: origen.ID }, 'Creant de nou el curs ' + c.Curs + '…');
+          return crida('nouCurs', { curs: c.Curs, origen: origen.ID, proves: / \(proves\)$/.test(c.Curs) }, 'Creant de nou el curs ' + c.Curs + '…');
         }).then(function (r) {
           A.toast('Curs ' + c.Curs + ' tornat a crear', 'ok');
           if (tornar) { var nou = (r.cursos || []).filter(function (x) { return x.Curs === c.Curs; })[0]; if (nou) A.canviaCurs(nou.ID); }

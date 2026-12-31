@@ -1845,3 +1845,4 @@ td.copiable:hover .boto-copia { display: inline-block; }
 .rm-aula small { font-weight: 400; color: #555; }
 .rm-ref-txt { display: grid; gap: 6px; font-size: 14px; }
 .rm-buit { display: inline-block; width: 24px; }
+.camp.camp-xec { display: flex; flex-direction: row; align-items: center; gap: 6px; font-weight: 600; }

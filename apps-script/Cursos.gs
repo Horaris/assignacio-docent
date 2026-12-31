@@ -151,9 +151,13 @@ function registraMestre_(u, accio, id, abans, despres) {
  */
 function nouCurs_(u, p) {
   nomesAdmin_(u); calMestre_();
-  var nom = String(p.curs || '').trim();
-  if (!/^\d{4}-\d{4}$/.test(nom) || Number(nom.slice(5)) !== Number(nom.slice(0, 4)) + 1) throw errorPublic_('El curs ha de tenir el format 2027-2028.', 'valor');
   var cursos = llegirCursos_();
+  // Còpia de proves: una còpia exacta d'un curs (amb blocs, sessions i horaris) per provar-hi el motor; es diu «2026-2027 (proves)»
+  var proves = p.proves === true;
+  var origenP = proves ? (cursos.filter(function (c) { return c.ID === p.origen; })[0] || CURS_) : null;
+  if (proves && (!origenP || / \(proves\)$/.test(origenP.Curs))) throw errorPublic_('Tria un curs que no sigui de proves.', 'valor');
+  var nom = proves ? origenP.Curs + ' (proves)' : String(p.curs || '').trim();
+  if (!proves && (!/^\d{4}-\d{4}$/.test(nom) || Number(nom.slice(5)) !== Number(nom.slice(0, 4)) + 1)) throw errorPublic_('El curs ha de tenir el format 2027-2028.', 'valor');
   if (cursos.some(function (c) { return c.Curs === nom; })) throw errorPublic_('Ja existeix el curs ' + nom + '.', 'valor');
   var origen = cursos.filter(function (c) { return c.ID === p.origen; })[0] || CURS_;
   if (!origen) throw errorPublic_('Tria de quin curs es copia.', 'valor');
@@ -166,7 +170,10 @@ function nouCurs_(u, p) {
     carpeta = carpeta.hasNext() ? carpeta.next() : DriveApp.getRootFolder();
     fitxer = DriveApp.getFileById(origen.Full).makeCopy('Gestió horaris ' + nom, carpeta);
     var ss = SpreadsheetApp.openById(fitxer.getId());
-    preparaFullCursNou_(ss, nom);
+    if (proves) {                                               // es deixa tot igual; només es treuen els permisos (són al full mestre)
+      var correus = ss.getSheetByName('Correus');
+      if (correus && ss.getSheets().length > 1) ss.deleteSheet(correus);
+    } else preparaFullCursNou_(ss, nom);
     copiaProteccions_(SpreadsheetApp.openById(origen.Full), ss);   // la còpia només deixa editar el propietari
 
     var sh = mestre_().getSheetByName('Cursos'), v = sh.getDataRange().getValues(), cap = capcalera_(v), existents = {};
@@ -178,7 +185,7 @@ function nouCurs_(u, p) {
     sh.appendRow(cap.map(function (c) { return c in fila ? fila[c] : ''; }));
     SpreadsheetApp.flush();
   } finally { lock.releaseLock(); }
-  registraMestre_(u, 'Curs nou', id, origen.Curs, nom + ' · ' + fitxer.getUrl());
+  registraMestre_(u, proves ? 'Curs de proves' : 'Curs nou', id, origen.Curs, nom + ' · ' + fitxer.getUrl());
   MESTRE_ = undefined;
   CURS_._tots = llegirCursos_();
   return infoCursos_(u);
