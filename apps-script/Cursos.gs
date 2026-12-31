@@ -94,7 +94,24 @@ function preparaCurs_(demanat) {
 /** Qui pot entrar a cada curs. */
 function potVeureCurs_(u, c) {
   if (te_(u, 'Administrador') || te_(u, 'Equip directiu')) return true;
-  return c.Estat !== 'En preparació';      // en preparació, ningú més no el veu
+  if (c.Estat === 'En preparació') return false;      // en preparació, ningú més no el veu
+  if (esCursProves_(c)) { var a = accesProves_(c); return te_(u, 'Cap de departament') ? (a.veuCaps || a.veuProf) : a.veuProf; }
+  return true;
+}
+/** Cursos de proves («2026-2027 (proves)»): per defecte, ni els caps ni el professorat no els veuen ni els editen,
+ *  sigui quin sigui l'estat. L'administrador ho pot obrir a Cursos (columna «Accés proves»: veuCaps, editaCaps, veuProf, editaProf). */
+var ACCES_PROVES = ['veuCaps', 'editaCaps', 'veuProf', 'editaProf'];
+function esCursProves_(c) { return !!c && / \(proves\)$/.test(String(c.Curs || '')); }
+function accesProves_(c) {
+  var t = String((c && c['Accés proves']) || ''), o = {};
+  ACCES_PROVES.forEach(function (k) { o[k] = t.split(/[,; ]+/).indexOf(k) >= 0; });
+  return o;
+}
+/** En un curs de proves, qui no és administrador ni equip directiu només pot consultar si l'administrador no li ho ha obert. */
+function potEditarProves_(u) {
+  if (!esCursProves_(CURS_) || te_(u, 'Administrador') || te_(u, 'Equip directiu')) return true;
+  var a = accesProves_(CURS_);
+  return te_(u, 'Cap de departament') ? a.editaCaps : a.editaProf;
 }
 
 /**
@@ -115,6 +132,8 @@ function comprovaCurs_(u, accio, token, suplanta) {
     u.nom = nom; if (real) { u.real = real; u.nomReal = nomReal; u.suplantat = suplantat; }
     if (!u.rols.length) throw errorPublic_('El correu ' + u.email + ' no té accés a l\'aplicació en aquest curs.', 'sense_rol');
   }
+  if (ACCIONS_LECTURA.indexOf(accio) < 0 && accio !== 'avisosLlegits' && !potEditarProves_(u))
+    throw errorPublic_('El curs ' + CURS_.Curs + ' és de proves: només el pots consultar.', 'curs_tancat');
   if (ACCIONS_LECTURA.indexOf(accio) < 0 && CURS_.Estat === 'Tancat' && !te_(u, 'Administrador'))
     throw errorPublic_('El curs ' + CURS_.Curs + ' està tancat: només es pot consultar.', 'curs_tancat');
   return u;
@@ -125,6 +144,7 @@ function infoCursos_(u) {
   if (!teMestre_()) return { curs: { ID: '', Curs: String(configuracio_('curs_actiu', '') || ''), Estat: 'Productiu' }, cursos: [], mestre: false, estats: ESTATS_CURS };
   var pub = function (c) {
     var o = { ID: c.ID, Curs: c.Curs, Estat: c.Estat, 'Per defecte': c['Per defecte'], 'Visible al professorat': c['Visible al professorat'], "Curs d'origen": c["Curs d'origen"] || '' };
+    if (esCursProves_(c)) { o.proves = true; o.accesProves = accesProves_(c); o.potEditar = c === CURS_ || c.ID === (CURS_ && CURS_.ID) ? potEditarProves_(u) : undefined; }
     if (te_(u, 'Administrador')) o.url = 'https://docs.google.com/spreadsheets/d/' + c.Full + '/edit';
     return o;
   };
@@ -315,6 +335,16 @@ function desaCurs_(u, p) {
     sh.getRange(2, cap.indexOf('Estat') + 1, Math.max(sh.getMaxRows() - 1, 1), 1)
       .setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(ESTATS_CURS, true).build());
     celEstat.setValue(p.Estat); canvis.push('Estat: ' + p.Estat);
+  }
+  if ('Accés proves' in p) {
+    if (!esCursProves_(abans)) throw errorPublic_('Només els cursos de proves tenen aquests permisos.', 'valor');
+    var vals = String(p['Accés proves'] || '').split(/[,; ]+/).filter(function (x) { return ACCES_PROVES.indexOf(x) >= 0; });
+    if (vals.indexOf('editaCaps') >= 0 && vals.indexOf('veuCaps') < 0) vals.push('veuCaps');      // qui edita, també veu
+    if (vals.indexOf('editaProf') >= 0 && vals.indexOf('veuProf') < 0) vals.push('veuProf');
+    asseguraColumna_(sh, 'Accés proves', '@');
+    v = sh.getDataRange().getValues(); cap = capcalera_(v);
+    sh.getRange(r + 1, cap.indexOf('Accés proves') + 1).setValue(vals.join(', '));
+    canvis.push('Accés proves: ' + (vals.join(', ') || 'cap'));
   }
   ['Per defecte', 'Visible al professorat'].forEach(function (k) {
     if (!(k in p)) return;

@@ -1846,3 +1846,8 @@ td.copiable:hover .boto-copia { display: inline-block; }
 .rm-ref-txt { display: grid; gap: 6px; font-size: 14px; }
 .rm-buit { display: inline-block; width: 24px; }
 .camp.camp-xec { display: flex; flex-direction: row; align-items: center; gap: 6px; font-weight: 600; }
+.acces-proves { margin-top: 6px; padding: 6px 8px; background: #f3f0ff; border: 1px dashed #9575cd; border-radius: 8px; font-size: 12.5px; display: grid; gap: 3px; max-width: 440px; }
+.acces-proves-tit { font-weight: 600; color: #5e35b1; }
+.acces-proves-fila { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.acces-proves-fila > .suau { min-width: 140px; }
+.acces-proves-xec { cursor: pointer; white-space: nowrap; }

@@ -76,7 +76,7 @@
         acc.appendChild(boto('Esborra', 'boto-petit boto-perill', function () { esborra(c); }));
       }
       cos.appendChild(el('tr', { class: actual ? 'curs-actual' : '' }, [
-        el('td', {}, [el('strong', { text: c.Curs })]), el('td', {}, [est]), el('td', { class: 'centre' }, [def]),
+        el('td', {}, [el('strong', { text: c.Curs }), c.proves ? accesProves(c) : null]), el('td', {}, [est]), el('td', { class: 'centre' }, [def]),
         el('td', { class: 'suau', text: origen ? origen.Curs : '' }),
         el('td', {}, [c.url ? el('a', { href: c.url, target: '_blank', rel: 'noopener', text: 'Obre ↗' }) : null]), acc]));
     });
@@ -85,6 +85,29 @@
     arrel.appendChild(el('div', { class: 'cursos-llegenda' }, A.ESTATS_CURS.map(function (e, i) {
       return el('p', {}, [el('strong', { text: e[1] + ' ' + (i + 1) + '. ' + e[0] + ': ' }), e[2]]);
     }).concat([el('p', {}, [el('strong', { text: 'Per defecte: ' }), 'el curs que s\'obre en entrar. Si qui entra no hi té accés (per exemple, un curs en preparació), se li obre el curs productiu.'])])));
+  }
+
+  /** Curs de proves: per defecte, ni els caps ni el professorat no el veuen ni l'editen; l'administrador ho pot obrir. */
+  function accesProves(c) {
+    var a = c.accesProves || {}, caixa = el('div', { class: 'acces-proves' }, [el('div', { class: 'acces-proves-tit', text: '🧪 Curs de proves · accés (fora de l\'administrador i l\'equip directiu)' })]);
+    var xec = function (k, text, tip) {
+      var i = el('input', { type: 'checkbox' }); i.checked = !!a[k];
+      i.addEventListener('change', function () {
+        var nou = Object.assign({}, a); nou[k] = i.checked;
+        if (k === 'editaCaps' && i.checked) nou.veuCaps = true;
+        if (k === 'editaProf' && i.checked) nou.veuProf = true;
+        if (k === 'veuCaps' && !i.checked) nou.editaCaps = false;
+        if (k === 'veuProf' && !i.checked) nou.editaProf = false;
+        crida('desaCurs', { id: c.ID, 'Accés proves': Object.keys(nou).filter(function (x) { return nou[x]; }).join(', ') }, 'Desant…').catch(function () { i.checked = !i.checked; });
+      });
+      return el('label', { class: 'acces-proves-xec', title: tip }, [i, el('span', { text: ' ' + text })]);
+    };
+    caixa.appendChild(el('div', { class: 'acces-proves-fila' }, [el('span', { class: 'suau', text: 'Caps de departament:' }),
+      xec('veuCaps', 'el veuen', 'Els caps el poden obrir i consultar (segons l\'estat del curs)'), xec('editaCaps', 'el poden editar', 'Els caps hi poden fer canvis (segons l\'estat del curs)')]));
+    caixa.appendChild(el('div', { class: 'acces-proves-fila' }, [el('span', { class: 'suau', text: 'Professorat:' }),
+      xec('veuProf', 'el veu', 'El professorat el pot obrir i consultar (segons l\'estat del curs)'), xec('editaProf', 'el pot editar', 'El professorat hi pot fer canvis (desiderates…)')]));
+    if (c.Estat === 'En preparació') caixa.appendChild(el('div', { class: 'suau', text: 'Mentre és «En preparació», igualment només el veieu l\'administrador i l\'equip directiu.' }));
+    return caixa;
   }
 
   function formulariNou(cursos) {
