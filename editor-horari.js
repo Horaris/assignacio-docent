@@ -53,14 +53,27 @@
   function duesParts(b) { return b.Modalitat === 'Desdoblament' || b.Modalitat === 'Quadrimestral'; }
   function espaisDe(b) { return llista(b['Espais 1']).concat(duesParts(b) ? llista(b['Espais 2']) : []).filter(function (x, i, v) { return v.indexOf(x) === i; }); }
   function nCanvis() { return Object.keys(E.esborrany).length + Object.keys(E.ses).length + Object.keys(E.dis).length; }
-  function esFix(b) { return !!b && (b.Fix === true || String(b.Fix).toUpperCase() === 'TRUE'); }
+  /** Candau: 0 obert · 1 vermell (qualsevol el pot treure) · 2 blau marí (només l'administrador el pot treure). */
+  function nivellFix(v) { var t = String(v == null ? '' : v).trim().toUpperCase(); return t === 'ADMIN' ? 2 : v === true || t === 'TRUE' ? 1 : 0; }
+  function valorFix(n) { return n === 2 ? 'ADMIN' : n === 1; }
+  function esFix(b) { return !!b && nivellFix(b.Fix) > 0; }
+  function esFixAdmin(b) { return !!b && nivellFix(b.Fix) === 2; }
+  function esAdminEd() { return ((A.estat.perfil && A.estat.perfil.rols) || []).indexOf('Administrador') >= 0; }
+  /** Següent estat del candau en clicar-lo: l'administrador fa obert → vermell → blau marí → obert; la resta, obert ↔ vermell. */
+  function seguentFix(x) { var n = nivellFix(x && x.Fix); return esAdminEd() ? valorFix((n + 1) % 3) : n === 2 ? null : valorFix(n ? 0 : 1); }
+  function descFix(v, nom) { var n = nivellFix(v); return (n === 2 ? 'Fixar (blau marí) ' : n === 1 ? 'Fixar ' : 'Desfixar ') + nom; }
   /** Candau: tancat vermell (fixat: el motor no el toca) o obert gris (es pot fixar). */
   var SVG_CANDAU_TANCAT = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="#c62828" stroke-width="2"/><rect x="2.5" y="7" width="11" height="8" rx="1.5" fill="#d32f2f"/><circle cx="8" cy="11" r="1.3" fill="#fff"/></svg>';
+  var SVG_CANDAU_ADMIN = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="#14254a" stroke-width="2"/><rect x="2.5" y="7" width="11" height="8" rx="1.5" fill="#1f3366"/><circle cx="8" cy="11" r="1.3" fill="#fff"/></svg>';
   var SVG_CANDAU_OBERT = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M5 7V5a3 3 0 0 1 5.8-1" fill="none" stroke="#777" stroke-width="2"/><rect x="2.5" y="7" width="11" height="8" rx="1.5" fill="#9e9e9e"/><circle cx="8" cy="11" r="1.3" fill="#fff"/></svg>';
   function candau(fixat, potCanviar, fn) {
-    var c = el('span', { class: 'ed-candau' + (fixat ? ' tancat' : ' obert'), role: potCanviar ? 'button' : null, tabindex: potCanviar ? '0' : null,
-      title: fixat ? 'Fixat: el generador d\'horaris no el mourà' + (potCanviar ? '. Clica per desfixar-lo.' : '') : 'Clica per fixar-lo: el generador d\'horaris no el mourà' });
-    c.innerHTML = fixat ? SVG_CANDAU_TANCAT : SVG_CANDAU_OBERT;
+    var adm = fixat === 2 || fixat === 'ADMIN';
+    if (adm && !esAdminEd()) potCanviar = false;       // el blau marí només el treu l'administrador
+    var c = el('span', { class: 'ed-candau' + (adm ? ' tancat admin' : fixat ? ' tancat' : ' obert'), role: potCanviar ? 'button' : null, tabindex: potCanviar ? '0' : null,
+      title: adm ? 'Fixat per l\'administrador (candau blau marí): el generador no el mourà i només l\'administrador el pot desfixar' + (potCanviar ? '. Clica per desfixar-lo.' : '')
+        : fixat ? 'Fixat: el generador d\'horaris no el mourà' + (potCanviar ? (esAdminEd() ? '. Clica per posar-hi el candau blau marí (només el pot treure l\'administrador).' : '. Clica per desfixar-lo.') : '')
+        : 'Clica per fixar-lo: el generador d\'horaris no el mourà' });
+    c.innerHTML = adm ? SVG_CANDAU_ADMIN : fixat ? SVG_CANDAU_TANCAT : SVG_CANDAU_OBERT;
     if (potCanviar) {
       var fes = function (ev) { ev.stopPropagation(); ev.preventDefault(); fn(); };
       c.addEventListener('click', fes);
@@ -134,7 +147,7 @@
     var o = sessioOriginal(id), nou = Object.assign({}, E.ses[id] || {}, canvi);
     if (nou.esborra === false) delete nou.esborra;
     ['Dia', 'Inici', 'Final'].forEach(function (k) { if (k in nou && o && String(o[k] == null ? '' : o[k]) === String(nou[k])) delete nou[k]; });
-    if ('Fix' in nou && o && esFix(o) === (nou.Fix === true)) delete nou.Fix;
+    if ('Fix' in nou && o && nivellFix(o.Fix) === nivellFix(nou.Fix)) delete nou.Fix;
     if (Object.keys(nou).length) E.ses[id] = nou; else delete E.ses[id];
   }
 
@@ -146,7 +159,7 @@
     var o = original(id), nou = Object.assign({}, E.esborrany[id] || {}, canvi);
     Object.keys(nou).forEach(function (k) {
       var a = o[k], b = nou[k];
-      if (k === 'Franja compartida' || k === 'Fix' || k === 'Actiu' ? (a !== false && k === 'Actiu' ? true : a === true) === (b !== false && k === 'Actiu' ? true : b === true)
+      if (k === 'Fix' ? nivellFix(a) === nivellFix(b) : k === 'Franja compartida' || k === 'Actiu' ? (a !== false && k === 'Actiu' ? true : a === true) === (b !== false && k === 'Actiu' ? true : b === true)
         : k === 'Durada' ? num(a) === num(b) : String(a == null ? '' : a) === String(b == null ? '' : b)) delete nou[k];
     });
     if (Object.keys(nou).length) E.esborrany[id] = nou; else delete E.esborrany[id];
@@ -230,6 +243,7 @@
   }
   function confirmaBuida(obj, nom) {
     var bl = obj.bl, ss = obj.ss;
+    if (!esAdminEd()) { bl = bl.filter(function (x) { return !esFixAdmin(x); }); ss = ss.filter(function (x) { return !esFixAdmin(x); }); }   // el candau blau marí només el treu l'administrador
     if (!bl.length && !ss.length) { tancaModal(); A.toast('No hi ha res col·locat a l\'horari de ' + nom + ' (les reunions no compten).'); repinta(); return; }
     var fB = bl.filter(esFix).length, fS = ss.filter(esFix).length;
     var fes = function (ambFixats) {
@@ -786,6 +800,14 @@
     var pD = D.docs.map(function (a) { return pastilla('D|' + a, a); });
     var marca = function (llista, v) { llista.forEach(function (p) { var k = p.getAttribute('data-clau'); if (v) triats[k] = true; else delete triats[k]; p.classList.toggle('triat', v); }); resum(); };
     var info = el('p', { class: 'suau' });
+    var blau = false, triaColor = null;
+    if (esAdminEd()) {          // l'administrador tria el color del candau
+      var bV = el('button', { type: 'button', class: 'boto-secundari boto-petit ed-color-candau triat' }), bB = el('button', { type: 'button', class: 'boto-secundari boto-petit ed-color-candau' });
+      bV.innerHTML = SVG_CANDAU_TANCAT + ' Vermell'; bB.innerHTML = SVG_CANDAU_ADMIN + ' Blau marí (només el pot treure l\'administrador)';
+      var posa = function (v) { blau = v; bV.classList.toggle('triat', !v); bB.classList.toggle('triat', v); };
+      bV.addEventListener('click', function () { posa(false); }); bB.addEventListener('click', function () { posa(true); });
+      triaColor = el('div', { class: 'ed-candau-fila' }, [el('strong', { text: 'Color del candau ' }), bV, bB]);
+    }
     function objectiu() {
       var g = {}, d = {};
       Object.keys(triats).forEach(function (k) { var x = k.split('|'); (x[0] === 'G' ? g : d)[x[1]] = true; });
@@ -805,11 +827,12 @@
       if (!o.bl.length && !o.ss.length) { A.toast('No hi ha res a fixar: tria algun grup o alguna persona.', 'error'); return; }
       tancaModal();
       var d0 = instantania(); d0.desc = (fixa ? 'Posar' : 'Treure') + ' candaus'; E.desfer.push(d0); E.refer = [];
-      o.bl.forEach(function (x) { if (esFix(x) !== fixa) { E.esborrany[x.ID] = Object.assign({}, E.esborrany[x.ID] || {}, { Fix: fixa }); netejaFix(x.ID); } });
+      var v = fixa ? (esAdminEd() && blau ? 'ADMIN' : true) : false, adm = esAdminEd();
+      o.bl.forEach(function (x) { if (!adm && esFixAdmin(x)) return; if (nivellFix(x.Fix) !== nivellFix(v)) { E.esborrany[x.ID] = Object.assign({}, E.esborrany[x.ID] || {}, { Fix: v }); netejaFix(x.ID); } });
       o.ss.forEach(function (x) {
-        if (esFix(x) === fixa) return;
-        E.ses[x.ID] = Object.assign({}, E.ses[x.ID] || {}, { Fix: fixa });
-        var so = sessioOriginal(x.ID); if (so && esFix(so) === fixa) { delete E.ses[x.ID].Fix; if (!Object.keys(E.ses[x.ID]).length) delete E.ses[x.ID]; }
+        if ((!adm && esFixAdmin(x)) || nivellFix(x.Fix) === nivellFix(v)) return;
+        E.ses[x.ID] = Object.assign({}, E.ses[x.ID] || {}, { Fix: v });
+        var so = sessioOriginal(x.ID); if (so && nivellFix(so.Fix) === nivellFix(v)) { delete E.ses[x.ID].Fix; if (!Object.keys(E.ses[x.ID]).length) delete E.ses[x.ID]; }
       });
       A.toast(fixa ? '🔒 Fixat: el que hi ha posat no es mourà i el que és a la safata s\'hi quedarà. Recorda desar.' : '🔓 Candaus trets: el generador ja ho pot moure. Recorda desar.', 'ok');
       repinta();
@@ -820,8 +843,8 @@
       el('div', { class: 'ed-candau-pastilles' }, pG),
       el('div', { class: 'ed-candau-fila' }, [el('strong', { text: 'Professorat ' }), boto('Tots', 'boto-secundari boto-petit', function () { marca(pD, true); }), boto('Cap', 'boto-secundari boto-petit', function () { marca(pD, false); })]),
       el('div', { class: 'ed-candau-pastilles' }, pD),
-      info
-    ], [
+      triaColor, info
+    ].filter(Boolean), [
       boto('🔒 Executa', 'boto', function () { executa(true); }),
       boto('🔓 Treu els candaus', 'boto-secundari', function () { executa(false); }),
       boto('Cancel·la', 'boto-secundari', function () { tancaModal(); repinta(); })
@@ -832,15 +855,16 @@
   /** Una finestra flotant amb l'horari (editable) d'un docent, grup o aula, i la seva safata. */
   /** Botó de la capçalera: fixa (o desfixa) tot el que hi ha posat a la finestra i és teu. */
   function botoFixaTot(f, sel, ambHora) {
-    var bl = ambHora.filter(delMeu);
-    var ses = files('Altres sessions').map(efS).filter(function (x) { return !(E.ses[x.ID] || {}).esborra && teHora(x) && sessioDe(x, sel) && sessioMeva(x) && sesFixable(x); });
+    var adm = esAdminEd();
+    var bl = ambHora.filter(function (x) { return delMeu(x) && (adm || !esFixAdmin(x)); });
+    var ses = files('Altres sessions').map(efS).filter(function (x) { return !(E.ses[x.ID] || {}).esborra && teHora(x) && sessioDe(x, sel) && sessioMeva(x) && sesFixable(x) && (adm || !esFixAdmin(x)); });
     if (!bl.length && !ses.length) return null;
     var tots = bl.every(esFix) && ses.every(esFix);
     var b = boto('', 'ed-fin-b ed-fin-candau', function (ev) {
       if (ev) ev.stopPropagation();
       var d = instantania(); d.desc = (tots ? 'Desfixar' : 'Fixar') + ' tot ' + f.element; E.desfer.push(d);
       bl.forEach(function (x) { if (esFix(x) === tots) E.esborrany[x.ID] = Object.assign({}, E.esborrany[x.ID] || {}, { Fix: !tots }); netejaFix(x.ID); });
-      ses.forEach(function (x) { if (esFix(x) === tots) { E.ses[x.ID] = Object.assign({}, E.ses[x.ID] || {}, { Fix: !tots }); var o = sessioOriginal(x.ID); if (o && esFix(o) === !tots) { delete E.ses[x.ID].Fix; if (!Object.keys(E.ses[x.ID]).length) delete E.ses[x.ID]; } } });
+      ses.forEach(function (x) { if (esFix(x) === tots) { E.ses[x.ID] = Object.assign({}, E.ses[x.ID] || {}, { Fix: !tots }); var o = sessioOriginal(x.ID); if (o && nivellFix(o.Fix) === nivellFix(!tots)) { delete E.ses[x.ID].Fix; if (!Object.keys(E.ses[x.ID]).length) delete E.ses[x.ID]; } } });
       A.toast(tots ? 'Desfixat: el generador ja pot moure els blocs i sessions d\'aquesta finestra.' : '🔒 Fixat tot el que hi ha posat a ' + f.element + ': el generador no ho mourà. Recorda desar.', 'ok');
       repinta();
     }, tots ? 'Tot fixat. Clica per desfixar-ho tot' : 'Fixa tot el que hi ha posat en aquesta finestra (el generador no ho mourà)');
@@ -854,7 +878,7 @@
   }
   function netejaFix(id) {
     var o = original(id), c = E.esborrany[id];
-    if (o && c && 'Fix' in c && esFix(o) === (c.Fix === true)) { delete c.Fix; if (!Object.keys(c).length) delete E.esborrany[id]; }
+    if (o && c && 'Fix' in c && nivellFix(o.Fix) === nivellFix(c.Fix)) { delete c.Fix; if (!Object.keys(c).length) delete E.esborrany[id]; }
   }
 
   function finestra(f, zona) {
@@ -1530,8 +1554,8 @@
     var fix = esFix(b), aliè = !delMeu(b);
     var fk = E.pintantFin || null;
     var d = el('div', { class: 'ed-bloc nivell-' + niv + (E.esborrany[b.ID] ? ' modificat' : '') + (E.sel === b.ID && marcaAqui() ? ' seleccionat' : '') + (E.ressalta === b.ID && /^Docent\|/.test(fk || '') ? ' ressaltat' : '') + (fix || aliè ? ' fix' : '') + (aliè ? ' alie' : ''), draggable: fix || aliè ? 'false' : 'true', tabindex: '0' });
-    if (aliè) d.appendChild(el('span', { class: 'ed-cadenat', text: fix ? '🔒' : '👁', title: 'D\'un altre departament: només consulta' + (fix ? ' (fixat)' : '') }));
-    else d.appendChild(candau(fix, true, function () { aplica(b.ID, { Fix: !fix }, (fix ? 'Desfixar ' : 'Fixar ') + b['Mòdul']); repinta(); }));
+    if (aliè) d.appendChild(el('span', { class: 'ed-cadenat', text: esFixAdmin(b) ? '🔐' : fix ? '🔒' : '👁', title: 'D\'un altre departament: només consulta' + (fix ? ' (fixat)' : '') }));
+    else d.appendChild(candau(nivellFix(b.Fix), true, function () { var v = seguentFix(b); if (v === null) return; aplica(b.ID, { Fix: v }, descFix(v, b['Mòdul'])); repinta(); }));
     d.style.top = (ini - min) * PX + 1 + 'px'; d.style.height = Math.max((fi - ini) * PX - 3, 16) + 'px';
     d.style.left = 'calc(' + left + '% + 2px)'; d.style.width = 'calc(' + w + '% - 4px)';
     d.style.background = c.fons; d.style.borderColor = c.vora; d.style.color = c.text;
@@ -1577,7 +1601,7 @@
       d.classList.add('ed-fixa-tutoria'); d.style.background = ct.fons; d.style.borderColor = ct.vora; d.style.color = ct.text;
     }
     if (s.Tipus === 'Reunió') d.appendChild(candau(true, false));      // el motor no les mou mai; a mà, sí (amb avís)
-    else if (!c.esborra && sessioMeva(s) && sesFixable(s)) d.appendChild(candau(fixS, true, function () { aplicaSessio(s.ID, { Fix: !fixS }, (fixS ? 'Desfixar ' : 'Fixar ') + (s.Codi || 'la sessió')); repinta(); }));
+    else if (!c.esborra && sessioMeva(s) && sesFixable(s)) d.appendChild(candau(nivellFix(s.Fix), true, function () { var v = seguentFix(s); if (v === null) return; aplicaSessio(s.ID, { Fix: v }, descFix(v, s.Codi || 'la sessió')); repinta(); }));
     // Es pot moure com un bloc: arrossegant-la, o clicant-la i després clicant una franja (si és teva i no està fixada)
     var movible = !c.esborra && sessioMeva(s) && (!fixS || s.Tipus === 'Reunió');
     function tria(ev) { ev.stopPropagation(); var t = E.selS !== s.ID; E.selS = t ? s.ID : null; E.selSSafata = t && movible; E.sel = null; repinta(); }
@@ -1661,8 +1685,11 @@
         else p.appendChild(el('p', { class: 'ed-ok', text: '✓ Sense conflictes a la posició actual' }));
         if (!delMeu(b)) p.appendChild(el('p', { class: 'avis avis-info', text: '👁 Aquest bloc és d\'un altre departament: el pots consultar, però no moure\'l.' }));
         else p.appendChild(el('div', { class: 'ed-botons' }, [
+          esFixAdmin(b) && !esAdminEd() ? el('span', { class: 'suau', text: '🔐 Fixat per l\'administrador: només ell el pot desfixar.' }) :
           boto(esFix(b) ? '🔓 Desfixa' : '🔒 Fixa', 'boto-secundari boto-petit', function () { aplica(b.ID, { Fix: !esFix(b) }, (esFix(b) ? 'Desfixar ' : 'Fixar ') + b['Mòdul']); repinta(); },
             esFix(b) ? 'El bloc es podrà tornar a moure' : 'El bloc no es podrà moure ni intercanviar fins que el desfixis'),
+          esAdminEd() && !esFixAdmin(b) ? boto('🔐 Fixa (blau marí)', 'boto-secundari boto-petit', function () { aplica(b.ID, { Fix: 'ADMIN' }, descFix('ADMIN', b['Mòdul'])); repinta(); },
+            'Candau blau marí: només l\'administrador el pot treure') : null,
           unibles(b).length ? boto('🔗 Uneix-los en un sol bloc', 'boto-petit', function () {
             var cad = unibles(b), d0 = instantania(); d0.desc = 'Unir ' + b['Mòdul']; E.desfer.push(d0);
             var nou = uneix(cad); E.sel = null; E.selS = null;   // un cop units, el bloc deixa d'estar marcat
@@ -1739,8 +1766,8 @@
       // Candau (a dalt a la dreta): amb 🔒 el bloc es queda a la safata i el generador no el col·loca
       var fixSb = esFix(sb);
       if (fixSb) { it.classList.add('fix'); it.setAttribute('draggable', 'false'); }
-      if (delMeu(original(sb.ID) || sb)) it.appendChild(candau(fixSb, true, function () { aplica(sb.ID, { Fix: !fixSb }, (fixSb ? 'Desfixar ' : 'Fixar ') + sb['Mòdul']); repinta(); }));
-      else if (fixSb) it.appendChild(candau(true, false));
+      if (delMeu(original(sb.ID) || sb)) it.appendChild(candau(nivellFix(sb.Fix), true, function () { var v = seguentFix(sb); if (v === null) return; aplica(sb.ID, { Fix: v }, descFix(v, sb['Mòdul'])); repinta(); }));
+      else if (fixSb) it.appendChild(candau(nivellFix(sb.Fix), false));
       it.addEventListener('dragstart', function (ev) { if (esFix(sb)) { ev.preventDefault(); A.toast('🔒 Aquest bloc està fixat a la safata: treu-li el cadenat per col·locar-lo.', 'error'); return; } iniciaArrossegament(sb.ID, ev); });
       it.addEventListener('dragend', acabaArrossegament);
       var fkS = E.pintantFin || null;
@@ -1765,8 +1792,8 @@
       it.style.height = '58px';
       var fixX = esFix(x);
       if (fixX) { it.classList.add('fix'); it.setAttribute('draggable', 'false'); }
-      if (sessioMeva(sessioOriginal(x.ID) || x) && sesFixable(x)) it.appendChild(candau(fixX, true, function () { aplicaSessio(x.ID, { Fix: !fixX }, (fixX ? 'Desfixar ' : 'Fixar ') + (x.Codi || 'la tutoria')); repinta(); }));
-      else if (fixX) it.appendChild(candau(true, false));
+      if (sessioMeva(sessioOriginal(x.ID) || x) && sesFixable(x)) it.appendChild(candau(nivellFix(x.Fix), true, function () { var v = seguentFix(x); if (v === null) return; aplicaSessio(x.ID, { Fix: v }, descFix(v, x.Codi || 'la tutoria')); repinta(); }));
+      else if (fixX) it.appendChild(candau(nivellFix(x.Fix), false));
       it.addEventListener('dragstart', function (ev) { if (esFix(x)) { ev.preventDefault(); A.toast('🔒 Aquesta tutoria està fixada a la safata: treu-li el cadenat per col·locar-la.', 'error'); return; } iniciaArrossegamentSessio(x.ID, ev); });
       it.addEventListener('dragend', acabaArrossegament);
       it.addEventListener('click', function (ev) { ev.stopPropagation(); });
@@ -1810,8 +1837,10 @@
     else {
       botons.push(boto('🗑 Esborra aquesta sessió', 'boto-perill boto-petit', function () { aplicaSessio(ss.ID, { esborra: true }, 'Esborrar ' + ss.Codi + ' ' + ss.Dia + ' ' + ss.Inici); repinta(); }));
       if (!esFix(ss)) botons.push(boto('🕑 Canvia el dia o l\'hora…', 'boto-secundari boto-petit', function () { dialegHoraSessio(ss); }));
-      if (sesFixable(ss)) botons.push(boto(esFix(ss) ? '🔓 Desfixa' : '🔒 Fixa', 'boto-secundari boto-petit', function () { aplicaSessio(ss.ID, { Fix: !esFix(ss) }, (esFix(ss) ? 'Desfixar ' : 'Fixar ') + (ss.Codi || 'la sessió')); repinta(); },
+      if (sesFixable(ss) && esFixAdmin(ss) && !esAdminEd()) botons.push(el('span', { class: 'suau', text: '🔐 Fixada per l\'administrador: només ell la pot desfixar.' }));
+      else if (sesFixable(ss)) botons.push(boto(esFix(ss) ? '🔓 Desfixa' : '🔒 Fixa', 'boto-secundari boto-petit', function () { aplicaSessio(ss.ID, { Fix: !esFix(ss) }, (esFix(ss) ? 'Desfixar ' : 'Fixar ') + (ss.Codi || 'la sessió')); repinta(); },
         esFix(ss) ? 'El generador d\'horaris la podrà tornar a col·locar' : 'El generador d\'horaris no la mourà'));
+      if (sesFixable(ss) && esAdminEd() && !esFixAdmin(ss)) botons.push(boto('🔐 Fixa (blau marí)', 'boto-secundari boto-petit', function () { aplicaSessio(ss.ID, { Fix: 'ADMIN' }, descFix('ADMIN', ss.Codi || 'la sessió')); repinta(); }, 'Candau blau marí: només l\'administrador el pot treure'));
       if (teHora(ss) && !esFix(ss)) botons.push(boto('📥 Treu a la safata', 'boto-secundari boto-petit', function () { aplicaSessio(ss.ID, { Dia: '', Inici: '', Final: '' }, 'Treure ' + (ss.Codi || 'la sessió') + ' a la safata'); E.selS = null; repinta(); }));
     }
     // Totes les sessions iguals (mateix codi i docent)
@@ -2073,7 +2102,7 @@
     var b0 = cad[0], dur = 0;
     cad.forEach(function (x) { dur += num(x.Durada); });
     var nou = { Dia: b0.Dia, Inici: b0.Inici, Final: cad[cad.length - 1].Final, Durada: Math.round(dur * 100) / 100 };
-    if (cad.some(esFix)) nou.Fix = true;
+    if (cad.some(esFix)) nou.Fix = cad.some(esFixAdmin) ? 'ADMIN' : true;
     var o = original(b0.ID), net0 = Object.assign({}, E.esborrany[b0.ID] || {}, nou);
     Object.keys(net0).forEach(function (k) { if (k === 'Durada' ? num(o[k]) === num(net0[k]) : String(o[k] == null ? '' : o[k]) === String(net0[k] == null ? '' : net0[k])) delete net0[k]; });
     if (Object.keys(net0).length) E.esborrany[b0.ID] = net0; else delete E.esborrany[b0.ID];
@@ -2207,8 +2236,8 @@
       if (perm.maxSegons && segons > perm.maxSegons) segons = perm.maxSegons;
       var dades = {
         grups: grups,
-        blocs: (millora ? function (nom, cols) { return blocs().map(function (f) { var o = {}; cols.forEach(function (c) { o[c] = f[c] == null ? '' : f[c]; }); return o; }); } : tria)('Blocs', ['ID', 'Actiu', 'Grup', 'Mòdul', 'Durada', 'Modalitat', 'Docent 1', 'Docent 2', 'Espais 1', 'Espais 2', 'Dia', 'Inici', 'Final', 'Fix', 'Franja compartida', 'Paquet']),
-        sessions: tria('Altres sessions', ['ID', 'Actiu', 'Tipus', 'Codi', 'Docent', 'Grup', 'Espai', 'Dia', 'Inici', 'Final', 'Fix']).map(function (x) { return millora ? efS(x) : x; }),
+        blocs: (millora ? function (nom, cols) { return blocs().map(function (f) { var o = {}; cols.forEach(function (c) { o[c] = f[c] == null ? '' : f[c]; }); return o; }); } : tria)('Blocs', ['ID', 'Actiu', 'Grup', 'Mòdul', 'Durada', 'Modalitat', 'Docent 1', 'Docent 2', 'Espais 1', 'Espais 2', 'Dia', 'Inici', 'Final', 'Fix', 'Franja compartida', 'Paquet']).map(function (x) { return esFixAdmin(x) ? Object.assign({}, x, { Fix: true }) : x; }),
+        sessions: tria('Altres sessions', ['ID', 'Actiu', 'Tipus', 'Codi', 'Docent', 'Grup', 'Espai', 'Dia', 'Inici', 'Final', 'Fix']).map(function (x) { x = millora ? efS(x) : x; return esFixAdmin(x) ? Object.assign({}, x, { Fix: true }) : x; }),
         espais: tria('Espais', ['ID', 'Tipus', 'També és']),
         moduls: tria('Mòduls', ['Cicle', 'Mòdul', 'Nom']),
         grupsInfo: tria('Grups', ['ID', 'Torn', 'Cicle', 'Per reptes']),
@@ -2902,7 +2931,8 @@
       E.esborrany = {}; E.ses = {}; E.dis = {}; E.sel = null; E.selS = null;
       var nb = 0, ns = 0, noRec = 0, alie = 0;
       var igual = function (k, a, b) {
-        if (k === 'Franja compartida' || k === 'Fix') return (a === true) === (b === true);
+        if (k === 'Fix') return nivellFix(a) === nivellFix(b);
+        if (k === 'Franja compartida') return (a === true) === (b === true);
         if (k === 'Inici' || k === 'Final') return minuts(a) === minuts(b) || String(a == null ? '' : a) === String(b == null ? '' : b);
         if (k === 'Durada') return num(a) === num(b);
         if (k === 'Actiu') return (a !== false) === (b !== false && String(b) !== 'false');

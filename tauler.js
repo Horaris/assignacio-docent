@@ -39,7 +39,7 @@
     // Subpestanyes: Resum assignacions · Incoherències de dades · Espais (les dues últimes, administració i equip directiu)
     var subs = [['resum', 'Resum assignacions']];
     if (incoh) subs.push(['incoherencies', 'Incoherències de dades (' + incoh.length + ')']);
-    if ((te('Administrador') || te('Equip directiu')) && window.EspaisOcupacio && window.EspaisOcupacio.disponible()) subs.push(['espais', 'Espais']);
+    // Espais: ara és a Horari › 🏫 Espais
     // Validació de les desiderates vermelles: el director (cap de personal) i l'administrador
     if ((A.estat.permisos || {}).validaDesiderates && window.Desiderates) {
       var nPend = window.Desiderates.nombrePendents();

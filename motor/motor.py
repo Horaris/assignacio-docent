@@ -81,7 +81,7 @@ def hhmm(m):
 
 
 def cert(v):
-    return v is True or str(v).strip().upper() in ('TRUE', 'VERDADERO', 'CERT', '1', 'SÍ', 'SI')
+    return v is True or str(v).strip().upper() in ('TRUE', 'VERDADERO', 'CERT', '1', 'SÍ', 'SI', 'ADMIN')
 
 
 def llista(v):

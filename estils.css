@@ -1781,3 +1781,7 @@ td.copiable:hover .boto-copia { display: inline-block; }
 .xip-espai.preferent { border-color: #2e9d55; background: #e3f6e8; }
 .xip-espai.no-procedeix { border-color: #d97706; background: #fff3dc; }
 .llista-avisos { list-style: none; padding: 0; margin: 8px 0; max-height: 50vh; overflow-y: auto; } .llista-avisos li { padding: 8px 0; border-bottom: 1px solid #eef1f5; } .llista-avisos .suau { font-size: 12px; }
+.ed-candau.tancat.admin { box-shadow: 0 0 0 1px rgba(31,51,102,.5); }
+.ed-candau-tria svg { vertical-align: -2px; }
+.ed-color-candau { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; opacity: .6; }
+.ed-color-candau.triat { opacity: 1; font-weight: 600; box-shadow: 0 0 0 2px #1f3366; }

@@ -564,7 +564,7 @@ var ACCIONS = {
         var sufix = function (k) { return b0.Modalitat === 'Quadrimestral' ? '|' + k : ''; };
         var nou = { Durada: durada, Final: txtHora(fi), 'Espais 1': (perDocent[String(b0['Docent 1'] || '') + sufix('Docent 1')] || []).join('; ') };
         if (b0.Modalitat === 'Desdoblament' || b0.Modalitat === 'Quadrimestral') nou['Espais 2'] = (perDocent[String(b0['Docent 2'] || '') + sufix('Docent 2')] || []).join('; ');
-        if (bl.some(function (b) { return b.Fix === true; })) nou.Fix = true;
+        if (bl.some(function (b) { return valorFix_(b.Fix) === 'ADMIN'; })) nou.Fix = 'ADMIN'; else if (bl.some(function (b) { return valorFix_(b.Fix) === true; })) nou.Fix = true;
         plans.push({ b0: b0, nou: nou, resta: bl.slice(1) });
         bl.slice(1).forEach(function (b) { esborrar.push(b); });
       });
@@ -793,6 +793,7 @@ var ACCIONS = {
         var actual = filaObjecte_(cap, valors[r]);
         if (c.desallotja === true) comprovaDesallotja_(u, actual, c);   // aula de teoria de referència: es pot canviar l'aula d'un bloc d'un altre departament
         else if (limit) limit.bloc(actual);
+        comprovaFixAdmin_(u, actual, c, 'El bloc ' + (actual['Mòdul'] || c.id) + ' de ' + (actual.Grup || ''));
         if (c.versio !== undefined && c.versio !== null && c.versio !== '' && Number(c.versio) !== (Number(actual['Versió']) || 0)) {
           if (jaAplicat_(actual, c)) { c._jaFet = true; return; }   // un intent anterior (p. ex. després d'un temps d'espera) ja ho va desar
           throw conflicte_(actual, 'el bloc ' + c.id);
@@ -819,10 +820,11 @@ var ACCIONS = {
           if (!(k in c)) return;
           var j = cap.indexOf(k); if (j < 0) return;
           var esBool = k === 'Franja compartida' || k === 'Fix' || k === 'Actiu';
-          var v = k === 'Actiu' ? !(c[k] === false || String(c[k]).toLowerCase() === 'false') : esBool ? c[k] === true
+          var v = k === 'Actiu' ? !(c[k] === false || String(c[k]).toLowerCase() === 'false') : k === 'Fix' ? valorFix_(c[k]) : esBool ? c[k] === true
             : k === 'Durada' ? Number(String(c[k]).replace(',', '.')) : String(c[k] == null ? '' : c[k]);
           if (k === 'Durada' ? Number(String(valors[r][j]).replace(',', '.')) === v : iguals_(valors[r][j], v)) return;
           var vell = valors[r][j];
+          if (k === 'Fix' && valorFix_(vell) === v) return;
           eb.posa(r, j, v, !esBool && k !== 'Durada' ? '@' : 'General');
           abans.push(k + ': ' + mostra_(vell)); despres.push(k + ': ' + mostra_(v)); dif[k] = [vell, v];
         });
@@ -1161,6 +1163,7 @@ var ACCIONS = {
         if (r === undefined) throw errorPublic_('La sessió ' + c.id + ' ja no existeix. Torna a carregar les dades.', 'no_trobat');
         var actual = filaObjecte_(cap, valors[r]);
         if (limitS) { if (actual.Docent) limitS.docent(actual.Docent); else limitS.grup(actual.Grup); }
+        comprovaFixAdmin_(u, actual, c, 'La sessió ' + (actual.Codi || c.id));
         if (c.versio !== undefined && c.versio !== null && c.versio !== '' && Number(c.versio) !== (Number(actual['Versió']) || 0)) {
           if (jaAplicat_(actual, c)) { c._jaFet = true; return; }
           throw conflicte_(actual, 'la sessió ' + c.id);
@@ -1192,11 +1195,11 @@ var ACCIONS = {
             abans.push(k + ': ' + mostra_(vell)); despres.push(k + ': ' + mostra_(v)); dif[k] = [vell, v];
           });
           if ('Fix' in c) {
-            var jF = cap.indexOf('Fix'), vF = c.Fix === true;
-            if (jF >= 0 && (valors[r][jF] === true) !== vF) {
+            var jF = cap.indexOf('Fix'), vF = valorFix_(c.Fix);
+            if (jF >= 0 && valorFix_(valors[r][jF]) !== vF) {
               var vFv = valors[r][jF];
               eb.posa(r, jF, vF, 'General');
-              abans.push('Fix: ' + mostra_(vFv)); despres.push('Fix: ' + (vF ? 'TRUE' : 'FALSE')); dif.Fix = [vFv, vF];
+              abans.push('Fix: ' + mostra_(vFv)); despres.push('Fix: ' + (vF === 'ADMIN' ? 'ADMIN' : vF ? 'TRUE' : 'FALSE')); dif.Fix = [vFv, vF];
             }
           }
         }
@@ -1649,7 +1652,7 @@ function mouADotacions_(u, acr, sit, registres) {
 var COLUMNES_NO_EDITABLES = ['ID', 'Darrera modificació', 'Modificat per', 'Versió', 'Major de 55 a 1/9'];
 var PESTANYES_NO_EDITABLES = ['Registre'];
 /** Versió del codi del servidor: l'app l'ensenya per saber si l'Apps Script publicat és l'últim. */
-var VERSIO_API = '2026-12-30a';
+var VERSIO_API = '2026-12-31a';
 
 var PREFIX_ID = { 'Professorat': 'DOC-', 'Professorat no actiu': 'DOC-', 'Càrrecs': 'PLA-', 'Correus': 'COR-', 'Blocs': 'BLO-', 'Disponibilitat': 'DIS-', 'Substitucions': 'SUB-', 'Dotacions': 'DOT-' };
 
@@ -2374,7 +2377,8 @@ function jaAplicat_(actual, c) {
   return claus.every(function (k) {
     if (k === 'esborra') return c.esborra === true ? actual.Actiu === false : true;
     var a = actual[k], v = c[k];
-    if (k === 'Fix' || k === 'Franja compartida') return (a === true) === (v === true);
+    if (k === 'Fix') return valorFix_(a) === valorFix_(v);
+    if (k === 'Franja compartida') return (a === true) === (v === true);
     if (k === 'Actiu') return (a !== false) === !(v === false || String(v).toLowerCase() === 'false');
     if (k === 'Durada') return Number(String(a).replace(',', '.')) === Number(String(v).replace(',', '.'));
     return iguals_(a, String(v == null ? '' : v));
@@ -2386,6 +2390,16 @@ function marcaControl_(sh, cap, n, u, versio) {
     var j = cap.indexOf(x[0]);
     if (j >= 0) sh.getRange(n, j + 1).setValue(x[1]);
   });
+}
+
+/** Candau (columna «Fix»): false · true (vermell) · 'ADMIN' (blau marí: només l'administrador el pot treure). */
+function valorFix_(v) { var t = String(v == null ? '' : v).trim().toUpperCase(); return t === 'ADMIN' ? 'ADMIN' : (v === true || t === 'TRUE'); }
+function esAdministrador_(u) { return (u.rols || []).indexOf('Administrador') >= 0; }
+/** Un no administrador no pot tocar res que porti el candau blau marí, ni posar-lo. */
+function comprovaFixAdmin_(u, actual, c, nom) {
+  if (esAdministrador_(u)) return;
+  if (valorFix_(actual.Fix) === 'ADMIN') throw errorPublic_(nom + ' està fixat per l\'administrador (candau blau marí): només l\'administrador el pot canviar.', 'permis');
+  if ('Fix' in c && valorFix_(c.Fix) === 'ADMIN') throw errorPublic_('Només l\'administrador pot posar el candau blau marí.', 'permis');
 }
 
 function iguals_(a, b) {
@@ -2596,7 +2610,8 @@ function llegirPestanyaDelFull_(ss, nom) {
  */
 var PESTANYA_VERSIONS = 'Versions horari';
 function valorVersio_(k, v) {
-  if (k === 'Franja compartida' || k === 'Fix' || k === 'Actiu') return v === true || String(v).toLowerCase() === 'true';
+  if (k === 'Fix') return valorFix_(v);
+  if (k === 'Franja compartida' || k === 'Actiu') return v === true || String(v).toLowerCase() === 'true';
   if (v instanceof Date) return (k === 'Inici' || k === 'Final') ? Utilities.formatDate(v, Session.getScriptTimeZone(), 'H:mm') : mostra_(v);
   return v === null || v === undefined ? '' : String(v);
 }
@@ -2841,6 +2856,7 @@ function esDesfeible_(o) { return !!operacioDesfer_(o); }
 /** Converteix un valor tal com es mostrava al registre (text) al tipus de la columna. */
 function deTextDesfer_(nom, col, s) {
   var def = columnesDe(nom).filter(function (c) { return c.nom === col; })[0], t = def ? def.tipus : 'text';
+  if (col === 'Fix' && String(s).toUpperCase() === 'ADMIN') return 'ADMIN';
   if (t === 'bool') return s === 'true';
   if (t === 'num' || t === 'pct') { if (s === '') return ''; var n = Number(String(s).replace(',', '.')); return isNaN(n) ? s : n; }
   if (t === 'data') { var m = String(s).match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1])) : s; }
@@ -3107,7 +3123,7 @@ function comprovaDesallotja_(u, actual, c) {
   Object.keys(c).forEach(function (k) {
     if (['id', 'versio', 'desallotja', 'Espais 1', 'Espais 2'].indexOf(k) < 0 && k.charAt(0) !== '_') throw errorPublic_('En treure un bloc d\'una aula de referència només se\'n pot canviar l\'aula.', 'permis');
   });
-  if (actual.Fix === true || String(actual.Fix).toUpperCase() === 'TRUE') throw errorPublic_('El bloc ' + actual.ID + ' està fixat (🔒): no es pot treure de l\'aula.', 'permis');
+  if (valorFix_(actual.Fix)) throw errorPublic_('El bloc ' + actual.ID + ' està fixat (🔒): no es pot treure de l\'aula.', 'permis');
   var refs = aulesReferencia_(), deps = horarisDeps_(u), grupsMeus = {}, depBloc = '', torn = /tarda/i.test(String((llegirPestanya_('Grups').files.filter(function (g) { return String(g.ID) === String(actual.Grup); })[0] || {}).Torn || '')) ? 'tarda' : 'matí';
   llegirPestanya_('Mòduls per grup').files.forEach(function (f) {
     if (!deps || deps.indexOf(f.Departament) >= 0) grupsMeus[String(f.Grup)] = true;
